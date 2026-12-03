@@ -1,0 +1,152 @@
+{
+  "initial": {
+    "bytes": 389622,
+    "gzip": 124659,
+    "files": [
+      "assets/index-D03FJC_v.js"
+    ]
+  },
+  "routes": {
+    "src/pages/about/ui/about-page/AboutPage.tsx": {
+      "bytes": 393977,
+      "gzip": 126715,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/AboutPage-Blnj9TqH.js",
+        "assets/HeroImage-Dsbfbmmb.js",
+        "assets/Surface-Ch7N-zHf.js"
+      ]
+    },
+    "src/pages/chat/ui/messages-route/MessagesRoute.tsx": {
+      "bytes": 409391,
+      "gzip": 132531,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/MessagesRoute-qaVpDffb.js",
+        "assets/EmptyState-D2fGD4Nw.js",
+        "assets/Input-BthWth1b.js",
+        "assets/reselect-NCCDNIWx.js"
+      ]
+    },
+    "src/pages/listing-create/ui/listing-create-route/ListingCreateRoute.tsx": {
+      "bytes": 421756,
+      "gzip": 138165,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/ListingCreateRoute-CwLWGfsh.js",
+        "assets/use-tag-catalog-CfqRD1ZP.js",
+        "assets/use-form-feedback-LiDSEWF5.js",
+        "assets/use-focus-after-update-D3h7oKzs.js",
+        "assets/IconButton-D6DSpbKW.js",
+        "assets/Textarea-BJp8pbyA.js",
+        "assets/Input-BthWth1b.js",
+        "assets/ListingCard-C9rNCsRq.js"
+      ]
+    },
+    "src/pages/listing-details/ui/listing-route/ListingRoute.tsx": {
+      "bytes": 427661,
+      "gzip": 138741,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/ListingRoute-Fe4BApzM.js",
+        "assets/IconButton-D6DSpbKW.js",
+        "assets/Dialog-DZefVEMQ.js",
+        "assets/Surface-Ch7N-zHf.js",
+        "assets/PersonSummary-CT6-oplh.js",
+        "assets/use-saved-listing-HETaOQEv.js",
+        "assets/reselect-NCCDNIWx.js"
+      ]
+    },
+    "src/pages/profile/ui/profile-edit-route/ProfileEditRoute.tsx": {
+      "bytes": 403046,
+      "gzip": 130939,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/ProfileEditRoute-DbIiTf7l.js",
+        "assets/use-form-feedback-LiDSEWF5.js",
+        "assets/Textarea-BJp8pbyA.js",
+        "assets/Input-BthWth1b.js",
+        "assets/Surface-Ch7N-zHf.js",
+        "assets/helper-DOWKVL2A.js",
+        "assets/listing-card-ePsoj6y8.js"
+      ]
+    },
+    "src/pages/profile/ui/profile-route/ProfileRoute.tsx": {
+      "bytes": 411399,
+      "gzip": 134806,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/ProfileRoute-BKMeBEvV.js",
+        "assets/use-saved-listing-HETaOQEv.js",
+        "assets/reselect-NCCDNIWx.js",
+        "assets/PersonSummary-CT6-oplh.js",
+        "assets/IconButton-D6DSpbKW.js",
+        "assets/CreateListingButton-CE7z-M4M.js",
+        "assets/EmptyState-D2fGD4Nw.js",
+        "assets/use-focus-after-update-D3h7oKzs.js",
+        "assets/ListingCard-C9rNCsRq.js",
+        "assets/ListingCardWithSave-DgOiGFXV.js",
+        "assets/helper-DOWKVL2A.js",
+        "assets/listing-card-ePsoj6y8.js"
+      ]
+    },
+    "src/pages/search/ui/search-route/SearchRoute.tsx": {
+      "bytes": 422134,
+      "gzip": 139106,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/SearchRoute-DiGhtIA_.js",
+        "assets/Dialog-DZefVEMQ.js",
+        "assets/use-form-feedback-LiDSEWF5.js",
+        "assets/Input-BthWth1b.js",
+        "assets/use-tag-catalog-CfqRD1ZP.js",
+        "assets/use-saved-listing-HETaOQEv.js",
+        "assets/reselect-NCCDNIWx.js",
+        "assets/ListingCardWithSave-DgOiGFXV.js",
+        "assets/ListingCard-C9rNCsRq.js",
+        "assets/IconButton-D6DSpbKW.js",
+        "assets/EmptyState-D2fGD4Nw.js",
+        "assets/listing-card-ePsoj6y8.js"
+      ]
+    },
+    "src/pages/sign-in/ui/sign-in-route/SignInRoute.tsx": {
+      "bytes": 396258,
+      "gzip": 127886,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/SignInRoute-CBy-64v9.js",
+        "assets/use-form-feedback-LiDSEWF5.js",
+        "assets/Input-BthWth1b.js",
+        "assets/Surface-Ch7N-zHf.js"
+      ]
+    },
+    "src/pages/sign-up/ui/sign-up-route/SignUpRoute.tsx": {
+      "bytes": 397334,
+      "gzip": 128290,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/SignUpRoute-Cd0DCoiX.js",
+        "assets/use-form-feedback-LiDSEWF5.js",
+        "assets/Input-BthWth1b.js",
+        "assets/Surface-Ch7N-zHf.js"
+      ]
+    },
+    "src/pages/welcome/ui/home-route/HomeRoute.tsx": {
+      "bytes": 408385,
+      "gzip": 133447,
+      "files": [
+        "assets/index-D03FJC_v.js",
+        "assets/HomeRoute-Cu5x4YSh.js",
+        "assets/HeroImage-Dsbfbmmb.js",
+        "assets/CreateListingButton-CE7z-M4M.js",
+        "assets/EmptyState-D2fGD4Nw.js",
+        "assets/use-saved-listing-HETaOQEv.js",
+        "assets/reselect-NCCDNIWx.js",
+        "assets/ListingCardWithSave-DgOiGFXV.js",
+        "assets/ListingCard-C9rNCsRq.js",
+        "assets/IconButton-D6DSpbKW.js",
+        "assets/listing-card-ePsoj6y8.js"
+      ]
+    }
+  }
+}

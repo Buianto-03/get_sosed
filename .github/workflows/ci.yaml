@@ -58,6 +58,10 @@ jobs:
         working-directory: client
         run: npm run build
 
+      - name: Проверить бюджеты JS
+        working-directory: client
+        run: npm run check:bundle
+
   docker-client:
     runs-on: ubuntu-latest
     steps:
