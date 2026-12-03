@@ -463,8 +463,8 @@ ListingCreatePage, шаги публикации, соответствующие
 
 **Статус:** DONE. [Результаты проверок](client-optimization-progress.md#o14-единая-сущность-listing).
 
-После O14 HTTP-адреса перенесены на `/api/listings`. Клиент преобразует имена
-полей серверных ответов при чтении HTTP.
+После O14 HTTP-адреса перенесены на `/api/listings`. Сервер отдаёт `listingId`,
+`photos` и `listing`, а клиент проверяет эти поля при чтении HTTP.
 
 **Файлы:** `entities/advert`, `entities/listing`, потребители карточек/галереи,
 entity UI-контракты и client/ARCH.md.
