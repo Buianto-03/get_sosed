@@ -17,8 +17,9 @@ export const authSlice = createSlice({
       state.user = { ...action.payload.user, status: UserStatus.Logged };
     },
     updateUser: (state, action: PayloadAction<BackendUserT>) => {
-      if (state.user.status === UserStatus.Logged && state.user.id === action.payload.id)
+      if (state.user.status === UserStatus.Logged && state.user.id === action.payload.id) {
         state.user = { ...action.payload, status: UserStatus.Logged };
+      }
     },
     setAccessToken: (state, action: PayloadAction<string>) => {
       state.accessToken = action.payload;

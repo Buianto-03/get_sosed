@@ -1,5 +1,5 @@
 import React from 'react';
-import type { TagCatalog } from '@entities/advert/model/tag-catalog';
+import { getTagCatalogView, getTagLabel, type TagCatalog } from '@entities/listing/model';
 import { ListingCard, ListingCardVariant } from '@entities/listing/ui/listing-card/ListingCard';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import type { UploadAreaPhoto } from '@shared/ui/upload-area/UploadArea';
@@ -11,8 +11,6 @@ export interface ReviewStepProps {
   tagCatalog: TagCatalog;
   photos: UploadAreaPhoto[];
   publishState: ListingCreatePublishState;
-  saved: boolean;
-  onSavedChange: (saved: boolean) => void;
 }
 
 export function ReviewStep({
@@ -20,10 +18,9 @@ export function ReviewStep({
   tagCatalog,
   photos,
   publishState,
-  saved,
-  onSavedChange,
 }: ReviewStepProps): JSX.Element {
   const mainPhoto = photos.find(({ isMain }) => isMain);
+  const catalogView = getTagCatalogView(tagCatalog.tags);
 
   return (
     <div className={styles.review_step}>
@@ -36,14 +33,12 @@ export function ReviewStep({
           imageAlt: mainPhoto?.file.name ?? 'Главное фото объявления',
           city: draft.city,
           metro: draft.metro ? `м. ${draft.metro}` : '',
-          tags: draft.tagIds.map(
-            (id) => tagCatalog.tags.find((tag) => tag.id === id)?.name ?? `#${id}`,
-          ),
+          tags: draft.tagIds.map((id) => getTagLabel(catalogView, id)),
         }}
         variant={ListingCardVariant.Profile}
-        saved={saved}
+        saved={false}
         saveDisabled
-        onSavedChange={onSavedChange}
+        onSavedChange={() => undefined}
         onOpen={() => undefined}
       />
       <dl className={styles.review_step__details}>

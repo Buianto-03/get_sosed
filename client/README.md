@@ -54,3 +54,16 @@ Shared styles live in `src/shared/styles/`. For visual conventions and reusable 
 | `npm run build` | Type-checks the client and writes the Vite build to `../server/dist`. |
 
 When running the server from the repository, Express can serve the built client from `server/dist/`. In Docker, Nginx serves the client files.
+
+## Performance budgets
+
+Run `npm run build` followed by `npm run check:bundle`; CI runs both.
+The build emits a Vite manifest. The report at `../server/dist/bundle-report.json`
+counts entry JS plus each lazy route's static dependencies once, in raw bytes
+and per-file gzip (level 6). CSS, media, API and external map SDK are excluded.
+For custom build output: `node scripts/bundle-report.mjs /absolute/dist`.
+The baseline in `scripts/bundle-budget.json` allows 5% growth; changed lazy
+entries also require review. After investigating a change, explicitly update
+with `node scripts/bundle-report.mjs ../server/dist --record` and document why.
+See [O16](../docs/client-optimization-progress.md#o16-бюджеты-и-документация)
+for results, media/collection/interaction budgets and reproduction commands.

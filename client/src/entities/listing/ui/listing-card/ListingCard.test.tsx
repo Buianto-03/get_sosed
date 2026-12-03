@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ListingCard, ListingCardVariant, type ListingCardData } from './ListingCard';
+import type { ListingCardData } from '../../model/listing-card';
+import { ListingCard, ListingCardVariant } from './ListingCard';
 
 const listing: ListingCardData = {
   title: 'Светлая квартира рядом с парком',
@@ -14,7 +15,12 @@ const listing: ListingCardData = {
   tags: ['Для некурящих', 'Тихие вечера'],
 };
 
-function CardHarness({ data, onOpen }: { data: ListingCardData; onOpen: () => void }): JSX.Element {
+interface CardHarnessProps {
+  data: ListingCardData;
+  onOpen: () => void;
+}
+
+function CardHarness({ data, onOpen }: CardHarnessProps): JSX.Element {
   const [saved, setSaved] = useState(false);
   return (
     <ListingCard

@@ -6,11 +6,11 @@ export enum MenuPlacement {
   End = 'end',
 }
 
-export type MenuItem = {
+export interface MenuItem {
   label: string;
   onSelect: () => void;
   disabled?: boolean;
-};
+}
 
 export interface MenuProps {
   label: string;

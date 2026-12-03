@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import { logoutThunk } from '@features/logout/thunks';
 import { UserStatus } from '@entities/session/model/authModel';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { RoutePattern } from '@shared/config/routes';
 import { MobileNavigation } from '@widgets/mobile-navigation/MobileNavigation';
-import { selectAuthUser } from '@entities/session/model/authSelector';
+import { selectAuthUser } from '@entities/session/model/authSelectors';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { SiteLayout } from '../site-layout/SiteLayout';
 import { getAvailableRoutes, mobileItems } from './helper';
 

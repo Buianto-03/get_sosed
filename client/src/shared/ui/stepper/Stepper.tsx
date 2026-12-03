@@ -14,12 +14,12 @@ export enum StepStatus {
   Disabled = 'disabled',
 }
 
-export type StepOption = {
+export interface StepOption {
   id: string;
   label: string;
   description?: string;
   disabled?: boolean;
-};
+}
 
 export interface StepperProps {
   steps: StepOption[];

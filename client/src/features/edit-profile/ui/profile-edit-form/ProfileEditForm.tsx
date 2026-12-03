@@ -12,7 +12,7 @@ import { Textarea } from '@shared/ui/textarea/Textarea';
 import { validateProfileEdit, type ProfileEditValues, type ProfileEditErrors } from './helper';
 import styles from './ProfileEditForm.module.scss';
 
-export type ProfileEditData = {
+export interface ProfileEditData {
   name: string;
   city?: string;
   intent?: string;
@@ -21,7 +21,7 @@ export type ProfileEditData = {
   avatarUrl?: string;
   age?: string;
   phoneNumber?: string;
-};
+}
 
 export interface ProfileEditFormProps {
   profile: ProfileEditData | null;

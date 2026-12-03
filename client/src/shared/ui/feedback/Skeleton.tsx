@@ -7,13 +7,13 @@ export enum SkeletonShape {
   Circle = 'circle',
 }
 
-export type SkeletonProps = {
+export interface SkeletonProps {
   shape?: SkeletonShape;
   width?: string | number;
   height?: string | number;
   animated?: boolean;
   className?: string;
-};
+}
 
 export function Skeleton({
   shape = SkeletonShape.Rectangle,

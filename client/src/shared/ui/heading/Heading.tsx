@@ -18,12 +18,12 @@ export enum HeadingSize {
   Sm = 'sm',
 }
 
-export type HeadingProps = {
+export interface HeadingProps {
   level: HeadingLevel;
   size?: HeadingSize;
   children: ReactNode;
   className?: string;
-};
+}
 
 export function Heading({
   level,

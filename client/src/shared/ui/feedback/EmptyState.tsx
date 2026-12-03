@@ -1,13 +1,13 @@
 import React, { type ReactNode } from 'react';
 import styles from './EmptyState.module.scss';
 
-export type EmptyStateProps = {
+export interface EmptyStateProps {
   title: string;
   description?: string;
   icon?: ReactNode;
   action?: ReactNode;
   className?: string;
-};
+}
 
 export function EmptyState({
   title,

@@ -21,7 +21,7 @@ export const headerRoutes: Record<HeaderPage, string> = {
   post: routes.listingCreate,
 };
 
-export type HeaderNavItem = { page: HeaderPage; label: string };
+export interface HeaderNavItem { page: HeaderPage; label: string }
 
 export const primaryItems: HeaderNavItem[] = [
   { page: 'home', label: 'Главная' },

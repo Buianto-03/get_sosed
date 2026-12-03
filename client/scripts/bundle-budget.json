@@ -1,0 +1,16 @@
+{
+  "growth": 0.05,
+  "initial": 124659,
+  "routes": {
+    "src/pages/about/ui/about-page/AboutPage.tsx": 126715,
+    "src/pages/chat/ui/messages-route/MessagesRoute.tsx": 132531,
+    "src/pages/listing-create/ui/listing-create-route/ListingCreateRoute.tsx": 138165,
+    "src/pages/listing-details/ui/listing-route/ListingRoute.tsx": 138741,
+    "src/pages/profile/ui/profile-edit-route/ProfileEditRoute.tsx": 130939,
+    "src/pages/profile/ui/profile-route/ProfileRoute.tsx": 134806,
+    "src/pages/search/ui/search-route/SearchRoute.tsx": 139106,
+    "src/pages/sign-in/ui/sign-in-route/SignInRoute.tsx": 127886,
+    "src/pages/sign-up/ui/sign-up-route/SignUpRoute.tsx": 128290,
+    "src/pages/welcome/ui/home-route/HomeRoute.tsx": 133447
+  }
+}

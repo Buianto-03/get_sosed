@@ -63,7 +63,9 @@ it('submits sign-in once while pending and returns to the complete destination a
   open('/sign-in?returnTo=%2Flistings%3Fcity%3DМосква%23results');
   fillSignIn();
   const form = screen.getByRole('button', { name: 'Войти' }).closest('form');
-  if (!form) throw new Error('Missing sign-in form');
+  if (!form) {
+    throw new Error('Missing sign-in form');
+  }
   fireEvent.submit(form); // Enter submits the same form event.
   fireEvent.submit(form);
   expect(post).toHaveBeenCalledTimes(1);

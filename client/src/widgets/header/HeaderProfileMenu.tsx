@@ -6,12 +6,12 @@ import { RoutePattern } from '@shared/config/routes';
 import { headerRoutes, type HeaderPage } from './navigation';
 import styles from './SiteHeader.module.scss';
 
-type HeaderProfileMenuProps = {
+interface HeaderProfileMenuProps {
   name: string;
   avatarUrl?: string;
   onSignOut?: () => void;
   availableRoutes?: readonly HeaderPage[];
-};
+}
 
 export function HeaderProfileMenu({
   name,
