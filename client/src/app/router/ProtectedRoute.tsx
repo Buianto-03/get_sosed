@@ -10,11 +10,11 @@ import {
 } from '@shared/lib/navigation/safe-return-to';
 import { useAppSelector } from '../store/hooks';
 
-type ProtectedRouteProps = {
+interface ProtectedRouteProps {
   access: 'logged' | 'guest';
   children?: JSX.Element;
   redirect?: RoutePattern.SignIn;
-};
+}
 
 export default function ProtectedRoute({
   children,
@@ -24,7 +24,9 @@ export default function ProtectedRoute({
   const status = useAppSelector((state) => state.auth.user.status);
   const location = useLocation();
 
-  if (status === UserStatus.Pending) return <Spinner label="Проверяем сессию" />;
+  if (status === UserStatus.Pending) {
+    return <Spinner label="Проверяем сессию" />;
+  }
   if (access === 'logged' && status !== UserStatus.Logged) {
     const returnTo = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to={getAuthenticationPath(redirect, returnTo)} replace />;

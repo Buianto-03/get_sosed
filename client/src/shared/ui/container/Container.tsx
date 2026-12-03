@@ -12,12 +12,12 @@ export enum ContainerWidth {
   Wide = 'wide',
 }
 
-export type ContainerProps = {
+export interface ContainerProps {
   as?: ContainerElement;
   width?: ContainerWidth;
   children: ReactNode;
   className?: string;
-};
+}
 
 export function Container({
   as = ContainerElement.Div,

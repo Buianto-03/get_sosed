@@ -26,10 +26,14 @@ export type DeleteLikeResult = z.infer<typeof deleteLikeSchema>;
 
 export type LikeType = z.infer<typeof likeSchema>;
 
-export type LikeSliceType = {
+export interface LikeSliceType {
   likes: LikeType[];
   requests: Record<string, boolean>;
   readRequestId: string | null;
   listingId: number | null;
   userId: number | null;
-};
+}
+
+export interface LikesRoot {
+  likes: LikeSliceType;
+}

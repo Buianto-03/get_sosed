@@ -19,10 +19,10 @@ import {
 } from './navigation';
 import styles from './SiteHeader.module.scss';
 
-export type SiteHeaderProps = {
+export interface SiteHeaderProps {
   onSignOut?: () => void;
   availableRoutes?: readonly HeaderPage[];
-};
+}
 
 export function SiteHeader({ onSignOut, availableRoutes }: SiteHeaderProps): JSX.Element {
   const user = useAppSelector(selectAuthUser);
@@ -42,10 +42,14 @@ export function SiteHeader({ onSignOut, availableRoutes }: SiteHeaderProps): JSX
   useEffect(() => setMobileMenuOpen(false), [userName]);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return undefined;
+    if (!mobileMenuOpen) {
+      return undefined;
+    }
 
     const handlePointerDown = (event: MouseEvent): void => {
-      if (!rootRef.current?.contains(event.target as Node)) setMobileMenuOpen(false);
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setMobileMenuOpen(false);
+      }
     };
     const handleEscape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {

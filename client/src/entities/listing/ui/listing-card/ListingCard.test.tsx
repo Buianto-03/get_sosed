@@ -15,7 +15,12 @@ const listing: ListingCardData = {
   tags: ['Для некурящих', 'Тихие вечера'],
 };
 
-function CardHarness({ data, onOpen }: { data: ListingCardData; onOpen: () => void }): JSX.Element {
+interface CardHarnessProps {
+  data: ListingCardData;
+  onOpen: () => void;
+}
+
+function CardHarness({ data, onOpen }: CardHarnessProps): JSX.Element {
   const [saved, setSaved] = useState(false);
   return (
     <ListingCard

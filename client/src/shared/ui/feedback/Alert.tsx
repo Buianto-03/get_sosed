@@ -9,12 +9,12 @@ export enum AlertVariant {
   Error = 'error',
 }
 
-export type AlertProps = {
+export interface AlertProps {
   variant?: AlertVariant;
   title?: string;
   children: ReactNode;
   className?: string;
-};
+}
 
 const variantIcons: Record<AlertVariant, ReactNode> = {
   [AlertVariant.Info]: <LuInfo aria-hidden="true" />,

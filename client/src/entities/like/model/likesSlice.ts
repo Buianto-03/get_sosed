@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { LikeSliceType } from './like';
+import type { LikeSliceType } from './likesModel';
 import { deleteLikeThunk, getLikesThunk, setLikeThunk } from './likesThunk';
 
 const initialState: LikeSliceType = {

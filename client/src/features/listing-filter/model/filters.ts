@@ -36,8 +36,11 @@ export function writeFilters(current: URLSearchParams, filters: AppliedFilters):
     tags: [...new Set(filters.tagIds)].join(','),
   };
   Object.entries(values).forEach(([key, value]) => {
-    if (value) params.set(key, value);
-    else params.delete(key);
+    if (value) {
+      params.set(key, value);
+    } else {
+      params.delete(key);
+    }
   });
   return params;
 }

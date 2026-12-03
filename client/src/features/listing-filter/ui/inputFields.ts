@@ -1,7 +1,7 @@
 import { InputType } from '@shared/ui/input/Input';
 import type { SearchFilterValues } from '../model/searchFilterValues';
 
-type InputField = {
+interface InputField {
   name: keyof Pick<
     SearchFilterValues,
     'priceFrom' | 'priceTo' | 'roomsFrom' | 'roomsTo' | 'district' | 'metro'
@@ -11,7 +11,7 @@ type InputField = {
   placeholder: string;
   type?: InputType;
   min?: string;
-};
+}
 
 export const inputFields: InputField[] = [
   {

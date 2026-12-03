@@ -1,12 +1,12 @@
 import React from 'react';
 import styles from './ListingContextCard.module.scss';
 
-export type ListingContextCardProps = {
+export interface ListingContextCardProps {
   title: string;
   price: number | null;
   imageUrl?: string;
   onOpen?: () => void;
-};
+}
 
 export function ListingContextCard({
   title,

@@ -2,7 +2,7 @@ import React from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { NotFoundPage } from '@pages/not-found/ui/not-found-page/NotFoundPage';
 import { RoutePattern, routes } from '@shared/config/routes';
-import AppLayout from '@app/layouts/app-layout/AppLayout';
+import AppLayout from '../layouts/app-layout/AppLayout';
 import ProtectedRoute from './ProtectedRoute';
 
 const AboutPage = React.lazy(() => import('@pages/about/ui/about-page/AboutPage'));

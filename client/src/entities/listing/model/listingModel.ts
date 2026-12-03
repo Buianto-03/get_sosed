@@ -67,7 +67,7 @@ export const filteredListingPageSchema = listingPageSchema
 
 export type ListingPage = z.infer<typeof listingPageSchema>;
 
-export type ListingFilters = {
+export interface ListingFilters {
   priceFrom: number;
   priceTo: number;
   city: string;
@@ -75,7 +75,7 @@ export type ListingFilters = {
   metro: string;
   roomsFrom: number;
   roomsTo: number;
-};
+}
 
 export type TagType = z.infer<typeof tagSchema>;
 
@@ -107,15 +107,15 @@ export interface ListingSearchState {
   requestId: string | null;
 }
 
-export type ListingState = {
+export interface ListingState {
   search: ListingSearchState;
   chosenListing: Listing | null;
   populars: Listing[];
   detailStatus: ListingDetailStatus;
   detailRequestId: string | null;
-};
+}
 
-export type PostListingType = {
+export interface PostListingType {
   title: string;
   body: string;
   price: string;
@@ -129,4 +129,4 @@ export type PostListingType = {
   address: string;
   // title, body, price, floor, square, rooms, city, district, address, metro
   coordinates: string;
-};
+}

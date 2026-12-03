@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { shallowEqual } from 'react-redux';
 import { useAppDispatch, useAppSelector } from '@app/store/hooks';
-import type { LikeType } from '@entities/like/model/like';
+import type { LikeType } from '@entities/like/model/likesModel';
+import { selectLikesForListing } from '@entities/like/model/likesSelectors';
 import { getLikesThunk } from '@entities/like/model/likesThunk';
 import { isRequestCanceled } from '@shared/api/cancellation';
 
@@ -24,7 +25,7 @@ export function useInterestedPeople(
 ): InterestedPeopleResult {
   const dispatch = useAppDispatch();
   const people = useAppSelector(
-    (state) => (state.likes.listingId === listingId ? state.likes.likes : []),
+    (state) => selectLikesForListing(state, listingId),
     shallowEqual,
   );
   const [status, setStatus] = useState(InterestedPeopleStatus.Loading);

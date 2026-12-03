@@ -19,13 +19,13 @@ export enum SurfacePadding {
   Lg = 'lg',
 }
 
-export type SurfaceProps = {
+export interface SurfaceProps {
   as?: SurfaceElement;
   tone?: SurfaceTone;
   padding?: SurfacePadding;
   children: ReactNode;
   className?: string;
-};
+}
 
 export function Surface({
   as = SurfaceElement.Div,

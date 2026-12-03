@@ -4,11 +4,11 @@ import { API_URL } from '../config/env';
 import { isRequestCanceled, waitForRefresh } from './cancellation';
 
 type RetriedRequest = InternalAxiosRequestConfig & { sent?: boolean };
-type AuthBridge = {
+interface AuthBridge {
   getAccessToken: () => string;
   refreshAccessToken: () => Promise<string>;
   onUnauthorized: () => void;
-};
+}
 
 let authBridge: AuthBridge | undefined;
 let refreshPromise: Promise<string> | undefined;

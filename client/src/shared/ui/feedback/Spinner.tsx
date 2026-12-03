@@ -7,11 +7,11 @@ export enum SpinnerSize {
   Lg = 'lg',
 }
 
-export type SpinnerProps = {
+export interface SpinnerProps {
   size?: SpinnerSize;
   label?: string;
   className?: string;
-};
+}
 
 export function Spinner({
   size = SpinnerSize.Md,

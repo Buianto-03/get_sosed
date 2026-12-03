@@ -13,7 +13,9 @@ export function TagCatalogFeedback({ catalog }: TagCatalogFeedbackProps): JSX.El
   if (catalog.state === TagCatalogState.Loading) {
     return <p role="status">Загрузка условий проживания…</p>;
   }
-  if (catalog.state !== TagCatalogState.Error) return null;
+  if (catalog.state !== TagCatalogState.Error) {
+    return null;
+  }
 
   return (
     <div className={styles.tag_catalog_feedback}>

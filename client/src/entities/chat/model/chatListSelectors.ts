@@ -1,6 +1,8 @@
 import type { ChatStatus, ChatListSlice, ChatListType, DialogHistory } from './chatListModel';
 
-type ChatRoot = { chatList: ChatListSlice };
+interface ChatRoot {
+  chatList: ChatListSlice;
+}
 
 export const selectChatRows = (state: ChatRoot): ChatListType[] => state.chatList.chatList;
 export const selectChatListStatus = (state: ChatRoot): ChatStatus => state.chatList.status;

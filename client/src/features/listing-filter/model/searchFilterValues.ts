@@ -40,11 +40,14 @@ export function toAppliedFilters(values: SearchFilterValues): AppliedFilters {
 }
 export function validateSearch(values: SearchFilterValues): string {
   const numbers = [values.priceFrom, values.priceTo, values.roomsFrom, values.roomsTo];
-  if (numbers.some((value) => value && (!Number.isSafeInteger(Number(value)) || Number(value) < 0)))
+  if (numbers.some((value) => value && (!Number.isSafeInteger(Number(value)) || Number(value) < 0))) {
     return 'Введите целые неотрицательные числа.';
-  if (values.priceFrom && values.priceTo && Number(values.priceFrom) > Number(values.priceTo))
+  }
+  if (values.priceFrom && values.priceTo && Number(values.priceFrom) > Number(values.priceTo)) {
     return 'Цена от не может быть больше цены до.';
-  if (values.roomsFrom && values.roomsTo && Number(values.roomsFrom) > Number(values.roomsTo))
+  }
+  if (values.roomsFrom && values.roomsTo && Number(values.roomsFrom) > Number(values.roomsTo)) {
     return 'Количество комнат от не может быть больше значения до.';
+  }
   return '';
 }

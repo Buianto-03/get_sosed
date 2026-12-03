@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routes } from '@shared/config/routes';
+import { routes } from '../../config/routes';
 import {
   getAuthenticationPath,
   getPostAuthDestination,

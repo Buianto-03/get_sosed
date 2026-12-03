@@ -24,6 +24,7 @@ module.exports = {
   ignorePatterns: ['dist', '.eslintrc.cjs'],
   plugins: ['@typescript-eslint', '@stylistic', 'react', 'react-hooks'],
   rules: {
+    curly: ['error', 'all'],
     '@typescript-eslint/default-param-last': 'off',
     'default-param-last': 'off',
     'no-void': 'off',

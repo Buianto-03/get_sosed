@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import likesReducer, { resetLikes } from './likesSlice';
 import { deleteLikeThunk, getLikesThunk, setLikeThunk } from './likesThunk';
-import { deleteLikeSchema } from './like';
+import { deleteLikeSchema } from './likesModel';
 
 describe('likesSlice', () => {
   it('deduplicates likes and deletes by listing ID even when already absent on server', () => {

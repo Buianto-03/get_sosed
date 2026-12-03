@@ -1,23 +1,23 @@
-type GeoObjectPoint = {
+interface GeoObjectPoint {
   pos: string;
-};
+}
 
-  type GeoObject = {
-    Point: GeoObjectPoint;
-  };
+interface GeoObject {
+  Point: GeoObjectPoint;
+}
 
-  type FeatureMember = {
-    GeoObject: GeoObject;
-  };
+interface FeatureMember {
+  GeoObject: GeoObject;
+}
 
-  type GeoObjectCollection = {
-    featureMember: FeatureMember[];
-  };
+interface GeoObjectCollection {
+  featureMember: FeatureMember[];
+}
 
-  type ResponseData = {
-    GeoObjectCollection: GeoObjectCollection;
-  };
+interface ResponseData {
+  GeoObjectCollection: GeoObjectCollection;
+}
 
-export type ApiResponse = {
+export interface ApiResponse {
   response: ResponseData;
-};
+}

@@ -13,14 +13,14 @@ import {
 } from '../profile-listings-section/ProfileListingsSection';
 import styles from './ProfilePage.module.scss';
 
-export type ProfileDetails = {
+export interface ProfileDetails {
   name: string;
   city?: string;
   intent?: string;
   description?: string;
   habits?: readonly string[];
   avatarUrl?: string;
-};
+}
 
 export interface ProfilePageProps {
   profile: ProfileDetails | null;

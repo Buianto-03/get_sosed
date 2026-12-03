@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LuImage, LuStar, LuTrash2 } from 'react-icons/lu';
-import { useFocusAfterUpdate } from '@shared/lib/focus/use-focus-after-update';
+import { useFocusAfterUpdate } from '../../lib/focus/use-focus-after-update';
 import { ButtonSize } from '../button/Button';
 import { IconButton } from '../button/IconButton';
 import { FilePicker, FilePickerAccept } from '../file-picker/FilePicker';

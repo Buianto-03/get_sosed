@@ -6,13 +6,13 @@ export enum TabsOrientation {
   Vertical = 'vertical',
 }
 
-export type TabOption = {
+export interface TabOption {
   id: string;
   label: string;
   disabled?: boolean;
-};
+}
 
-export type TabsProps = {
+export interface TabsProps {
   id: string;
   label: string;
   tabs: TabOption[];
@@ -20,7 +20,7 @@ export type TabsProps = {
   onValueChange: (value: string) => void;
   orientation?: TabsOrientation;
   className?: string;
-};
+}
 
 export function Tabs({
   id,
@@ -44,15 +44,23 @@ export function Tabs({
     const selectedIndex = enabledTabs.findIndex((tab) => tab.id === value);
     let nextIndex = selectedIndex;
 
-    if (isForward) nextIndex = (selectedIndex + 1) % enabledTabs.length;
-    else if (isBackward) nextIndex = (selectedIndex - 1 + enabledTabs.length) % enabledTabs.length;
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = enabledTabs.length - 1;
-    else return;
+    if (isForward) {
+      nextIndex = (selectedIndex + 1) % enabledTabs.length;
+    } else if (isBackward) {
+      nextIndex = (selectedIndex - 1 + enabledTabs.length) % enabledTabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = enabledTabs.length - 1;
+    } else {
+      return;
+    }
 
     event.preventDefault();
     const nextTab = enabledTabs[nextIndex];
-    if (!nextTab) return;
+    if (!nextTab) {
+      return;
+    }
     onValueChange(nextTab.id);
     document.getElementById(`${id}-tab-${nextTab.id}`)?.focus();
   };

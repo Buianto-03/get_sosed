@@ -1,5 +1,4 @@
-import { routes } from '@shared/config/routes';
-import type { RoutePattern } from '@shared/config/routes';
+import { routes, type RoutePattern } from '../../config/routes';
 
 const authenticationPaths = new Set([routes.signIn.toLowerCase(), routes.signUp.toLowerCase()]);
 const returnToOrigin = 'https://get-sosed.invalid';
@@ -16,7 +15,9 @@ export function getSafeReturnTo(value: string | null): string | null {
     return null;
   }
 
-  if (destination.origin !== returnToOrigin) return null;
+  if (destination.origin !== returnToOrigin) {
+    return null;
+  }
 
   let decodedPathname: string;
   try {
@@ -26,7 +27,9 @@ export function getSafeReturnTo(value: string | null): string | null {
   }
 
   const normalizedPathname = decodedPathname.replace(/\/+$/, '').toLowerCase() || '/';
-  if (authenticationPaths.has(normalizedPathname)) return null;
+  if (authenticationPaths.has(normalizedPathname)) {
+    return null;
+  }
 
   return `${destination.pathname}${destination.search}${destination.hash}`;
 }
@@ -40,7 +43,9 @@ export function getAuthenticationPath(
   returnTo: string | null,
 ): string {
   const safeReturnTo = getSafeReturnTo(returnTo);
-  if (!safeReturnTo) return destination;
+  if (!safeReturnTo) {
+    return destination;
+  }
 
   const search = new URLSearchParams({ returnTo: safeReturnTo });
   return `${destination}?${search.toString()}`;

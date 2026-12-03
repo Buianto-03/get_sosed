@@ -28,10 +28,10 @@ export const userSchema = z.object({
 
 export type BackendUserT = z.infer<typeof userSchema>;
 
-export type LoginForm = {
+export interface LoginForm {
   email: string;
   password: string;
-};
+}
 
 export enum UserStatus {
   Pending = 'pending',
@@ -51,11 +51,10 @@ export const authSchema = z.object({
 
 export type AuthSchemaT = z.infer<typeof authSchema>;
 
-export type AuthState = {
+export interface AuthState {
   accessToken: string;
   user: UserT;
-  // userProfile: BackendUserT['UserProfile']
-};
+}
 
 export const signUpSchema = z.object({
   name: z.string(),

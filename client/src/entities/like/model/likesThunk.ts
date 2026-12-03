@@ -1,6 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import likeService from '../api/likeService';
-import type { LikeType } from './like';
+import type { LikeType } from './likesModel';
 
 export const getLikesThunk = createAsyncThunk(
   'likes/getLikesThunk',

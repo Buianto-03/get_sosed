@@ -1,7 +1,12 @@
 import type { AxiosInstance } from 'axios';
 import axiosInstance from '@shared/api/client';
 import type { ReadOptions } from '@shared/api/cancellation';
-import { deleteLikeSchema, likeSchema, type DeleteLikeResult, type LikeType } from '../model/like';
+import {
+  deleteLikeSchema,
+  likeSchema,
+  type DeleteLikeResult,
+  type LikeType,
+} from '../model/likesModel';
 
 class LikeService {
   constructor(private client: AxiosInstance) {}

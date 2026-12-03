@@ -7,7 +7,9 @@ class UserProfileService {
 
   async editUserProfile(formData: FormData): Promise<BackendUserT> {
     const id = formData.get('id');
-    if (typeof id !== 'string') throw new Error('Missing user ID');
+    if (typeof id !== 'string') {
+      throw new Error('Missing user ID');
+    }
     const response = await this.client.patch(`/users/${id}`, formData);
     return userSchema.parse(response.data);
   }

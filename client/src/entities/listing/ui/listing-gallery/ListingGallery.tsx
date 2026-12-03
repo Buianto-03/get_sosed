@@ -6,11 +6,11 @@ import { getGalleryScrollBehavior } from './helper';
 import { useGalleryPhotos } from './use-gallery-photos';
 import styles from './ListingGallery.module.scss';
 
-export type ListingPhoto = {
+export interface ListingPhoto {
   id: string;
   src: string;
   alt: string;
-};
+}
 
 export interface ListingGalleryProps {
   photos: readonly ListingPhoto[];

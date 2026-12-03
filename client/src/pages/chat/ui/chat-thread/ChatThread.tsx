@@ -9,11 +9,11 @@ import { ChatListButton } from '../chat-list-button/ChatListButton';
 import { MessageViewport } from '../message-viewport/MessageViewport';
 import styles from './ChatThread.module.scss';
 
-export type ChatMessage = {
+export interface ChatMessage {
   id: string;
   from: 'me' | 'them';
   text: string;
-};
+}
 
 export interface ChatListingContext {
   id: string;

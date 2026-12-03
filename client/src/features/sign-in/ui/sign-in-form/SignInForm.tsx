@@ -25,12 +25,16 @@ export function SignInForm(): JSX.Element {
   const submitting = useRef(false);
 
   const submit = async (): Promise<void> => {
-    if (submitting.current) return;
+    if (submitting.current) {
+      return;
+    }
     const values = { email: email.trim(), password };
     const nextErrors = validateSignIn(values);
     setErrors(nextErrors);
     setError('');
-    if (Object.keys(nextErrors).length) return;
+    if (Object.keys(nextErrors).length) {
+      return;
+    }
     submitting.current = true;
     setLoading(true);
     try {
