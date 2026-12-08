@@ -8,7 +8,7 @@ export enum PersonSummaryVariant {
   Profile = 'profile',
 }
 
-export type PersonSummaryProps = {
+export interface PersonSummaryProps {
   name: string;
   avatarUrl?: string;
   city?: string;
@@ -16,7 +16,7 @@ export type PersonSummaryProps = {
   tags?: string[];
   variant?: PersonSummaryVariant;
   action?: React.ReactNode;
-};
+}
 
 export function PersonSummary({
   name,

@@ -6,13 +6,13 @@ export enum RadioOrientation {
   Horizontal = 'horizontal',
 }
 
-export type RadioOption = {
+export interface RadioOption {
   value: string;
   label: string;
   disabled?: boolean;
-};
+}
 
-export type RadioGroupProps = {
+export interface RadioGroupProps {
   id: string;
   name: string;
   label: string;
@@ -25,7 +25,7 @@ export type RadioGroupProps = {
   hint?: string;
   error?: string;
   className?: string;
-};
+}
 
 export function RadioGroup({
   id,

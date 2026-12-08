@@ -13,7 +13,9 @@ export function publicationData(
   data.set('body', draft.description);
   data.set('square', draft.area);
   data.set('tagIds', JSON.stringify(draft.tagIds));
-  if (coordinates) data.set('coordinates', coordinates);
+  if (coordinates) {
+    data.set('coordinates', coordinates);
+  }
   [...photos.filter((photo) => photo.isMain), ...photos.filter((photo) => !photo.isMain)].forEach(
     (photo) => data.append('files', photo.file),
   );

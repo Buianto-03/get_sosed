@@ -5,7 +5,11 @@ import { Modal } from './Modal';
 import { Drawer } from './Drawer';
 import { Menu } from './Menu';
 
-function ModalHarness({ onClose }: { onClose: () => void }): JSX.Element {
+interface ModalHarnessProps {
+  onClose: () => void;
+}
+
+function ModalHarness({ onClose }: ModalHarnessProps): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>

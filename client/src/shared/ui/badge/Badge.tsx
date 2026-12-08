@@ -13,12 +13,12 @@ export enum BadgeSize {
   Md = 'md',
 }
 
-export type BadgeProps = {
+export interface BadgeProps {
   variant?: BadgeVariant;
   size?: BadgeSize;
   children: ReactNode;
   className?: string;
-};
+}
 
 export function Badge({
   variant = BadgeVariant.Neutral,

@@ -19,13 +19,13 @@ export enum TextTone {
   Muted = 'muted',
 }
 
-export type TextProps = {
+export interface TextProps {
   as?: TextElement;
   variant?: TextVariant;
   tone?: TextTone;
   children: ReactNode;
   className?: string;
-};
+}
 
 export function Text({
   as = TextElement.Paragraph,

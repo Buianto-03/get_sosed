@@ -4,11 +4,11 @@ import { LuChevronDown } from 'react-icons/lu';
 import { Field, type FieldPresentationProps } from '../../field/Field';
 import styles from './Select.module.scss';
 
-export type SelectOption = {
+export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
-};
+}
 
 export type SelectProps = Omit<
   SelectHTMLAttributes<HTMLSelectElement>,

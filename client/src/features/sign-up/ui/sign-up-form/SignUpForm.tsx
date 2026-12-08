@@ -29,11 +29,15 @@ export function SignUpForm(): JSX.Element {
   const submitting = useRef(false);
 
   const submit = async (): Promise<void> => {
-    if (submitting.current) return;
+    if (submitting.current) {
+      return;
+    }
     const nextErrors = validateSignUp(values);
     setErrors(nextErrors);
     setError('');
-    if (Object.keys(nextErrors).length) return;
+    if (Object.keys(nextErrors).length) {
+      return;
+    }
     const data = new FormData();
     data.set('name', values.name.trim());
     data.set('email', values.email.trim());

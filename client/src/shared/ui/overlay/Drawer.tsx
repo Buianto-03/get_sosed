@@ -4,7 +4,7 @@ import { Dialog, DialogKind, DialogSide, DialogSize } from './Dialog';
 
 export { DialogSide as DrawerSide } from './Dialog';
 
-export type DrawerProps = {
+export interface DrawerProps {
   open: boolean;
   onClose: () => void;
   title: string;
@@ -12,7 +12,7 @@ export type DrawerProps = {
   side?: DialogSide;
   closeLabel?: string;
   className?: string;
-};
+}
 
 export function Drawer({ side = DialogSide.Right, ...rest }: DrawerProps): JSX.Element | null {
   return <Dialog {...rest} kind={DialogKind.Drawer} size={DialogSize.Lg} side={side} />;

@@ -3,13 +3,13 @@ import React from 'react';
 import { Avatar, AvatarSize, type AvatarProps } from './Avatar';
 import styles from './AvatarGroup.module.scss';
 
-export type AvatarGroupProps = {
+export interface AvatarGroupProps {
   avatars: Omit<AvatarProps, 'size' | 'className'>[];
   label: string;
   max?: number;
   size?: AvatarSize;
   className?: string;
-};
+}
 
 export function AvatarGroup({
   avatars,

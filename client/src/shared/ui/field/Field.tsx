@@ -1,14 +1,14 @@
 import React, { type ReactNode } from 'react';
 import styles from './Field.module.scss';
 
-export type FieldPresentationProps = {
+export interface FieldPresentationProps {
   id: string;
   label: string;
   required?: boolean;
   hint?: string;
   error?: string;
   disabled?: boolean;
-};
+}
 
 export type FieldProps = FieldPresentationProps & {
   children: ReactNode;

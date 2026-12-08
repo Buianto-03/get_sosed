@@ -1,52 +1,40 @@
-import React from 'react';
+import React, { useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { LuHeart, LuPlus, LuUser } from 'react-icons/lu';
 import { PersonSummary, PersonSummaryVariant } from '@entities/person/ui/PersonSummary';
 import { CreateListingButton } from '@features/listing-create/ui/create-listing-button/CreateListingButton';
+import { routes } from '@shared/config/routes';
 import { Button, ButtonVariant } from '@shared/ui/button/Button';
 import { EmptyState } from '@shared/ui/feedback/EmptyState';
 import { Heading, HeadingLevel, HeadingSize } from '@shared/ui/heading/Heading';
 import {
   ProfileListingsSection,
   type ProfileCollection,
-  type ProfileListingActions,
 } from '../profile-listings-section/ProfileListingsSection';
 import styles from './ProfilePage.module.scss';
 
-export type {
-  ProfileListing,
-  ProfileCollection,
-} from '../profile-listings-section/ProfileListingsSection';
-
-export type ProfileDetails = {
+export interface ProfileDetails {
   name: string;
   city?: string;
   intent?: string;
   description?: string;
   habits?: readonly string[];
   avatarUrl?: string;
-};
-
-export interface ProfileNavigation {
-  onEditProfile: () => void;
-  onFindListings: () => void;
-  onMessages?: () => void;
 }
 
 export interface ProfilePageProps {
   profile: ProfileDetails | null;
   favorites: ProfileCollection;
   myListings: ProfileCollection;
-  navigation: ProfileNavigation;
-  listingActions: ProfileListingActions;
 }
 
 export function ProfilePage({
   profile,
   favorites,
   myListings,
-  navigation,
-  listingActions,
 }: ProfilePageProps): JSX.Element {
+  const navigate = useNavigate();
+  const openListing = useCallback((id: string) => navigate(routes.listingDetails(id)), [navigate]);
   const collections = [
     {
       id: 'favorites',
@@ -55,7 +43,7 @@ export function ProfilePage({
       emptyTitle: 'Пока нет сохранённых объявлений',
       emptyDescription: 'Сохраняйте понравившиеся объявления, чтобы вернуться к ним позже.',
       emptyAction: (
-        <Button variant={ButtonVariant.Secondary} onClick={navigation.onFindListings}>
+        <Button variant={ButtonVariant.Secondary} onClick={() => navigate(routes.listings)}>
           Найти объявления
         </Button>
       ),
@@ -82,11 +70,9 @@ export function ProfilePage({
           </Heading>
         </div>
         <div className={styles.profile__actions}>
-          {navigation.onMessages && (
-            <Button variant={ButtonVariant.Secondary} onClick={navigation.onMessages}>
-              Сообщения
-            </Button>
-          )}
+          <Button variant={ButtonVariant.Secondary} onClick={() => navigate(routes.messages)}>
+            Сообщения
+          </Button>
           <CreateListingButton className={styles.profile__create} withIcon />
         </div>
       </div>
@@ -100,7 +86,7 @@ export function ProfilePage({
           tags={profile.habits ? [...profile.habits] : []}
           variant={PersonSummaryVariant.Profile}
           action={
-            <Button variant={ButtonVariant.Secondary} onClick={navigation.onEditProfile}>
+            <Button variant={ButtonVariant.Secondary} onClick={() => navigate(routes.profileEdit)}>
               Изменить профиль
             </Button>
           }
@@ -111,7 +97,7 @@ export function ProfilePage({
           description="Добавьте город, пару слов о себе и привычки, чтобы будущим соседям было проще познакомиться с вами."
           icon={<LuUser />}
           action={
-            <Button variant={ButtonVariant.Secondary} onClick={navigation.onEditProfile}>
+            <Button variant={ButtonVariant.Secondary} onClick={() => navigate(routes.profileEdit)}>
               Заполнить профиль
             </Button>
           }
@@ -131,7 +117,7 @@ export function ProfilePage({
               action: collection.emptyAction,
               icon: collection.icon,
             }}
-            actions={listingActions}
+            onOpenListing={openListing}
           />
         ))}
       </div>

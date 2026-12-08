@@ -18,7 +18,9 @@ function CurrentLocation(): JSX.Element {
 
 function renderProtectedRoute(initialEntry: string, status: UserStatus): void {
   const store = configureStore({ reducer: { auth: authReducer } });
-  if (status === UserStatus.Guest) store.dispatch(clearAuth());
+  if (status === UserStatus.Guest) {
+    store.dispatch(clearAuth());
+  }
   if (status === UserStatus.Logged) {
     store.dispatch(
       setSession({

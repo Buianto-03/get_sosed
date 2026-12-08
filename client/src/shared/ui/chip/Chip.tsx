@@ -13,7 +13,7 @@ export enum ChipSize {
   Md = 'md',
 }
 
-export type ChipProps = {
+export interface ChipProps {
   label: string;
   variant?: ChipVariant;
   size?: ChipSize;
@@ -21,7 +21,7 @@ export type ChipProps = {
   onRemove?: () => void;
   removeLabel?: string;
   className?: string;
-};
+}
 
 export function Chip({
   label,
