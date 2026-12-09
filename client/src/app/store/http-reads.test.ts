@@ -14,11 +14,10 @@ afterEach(() => {
 });
 
 it.each([
-  ['listings', (options: ReadOptions) => listingService.getListings(options)],
   [
     'search',
     (options: ReadOptions) =>
-      listingService.getFilteredListings(
+      listingService.getFilteredListingsPage(
         {
           city: '',
           district: '',
@@ -29,6 +28,8 @@ it.each([
           roomsTo: 0,
           tags: [],
         },
+        1,
+        8,
         options,
       ),
   ],

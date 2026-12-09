@@ -6,6 +6,11 @@ export const tagSchema = z.object({
   name: z.string().min(1),
 });
 
+export enum ListingStatus {
+  Active = 'active',
+  Archived = 'archived',
+}
+
 export const listingSchema = z.object({
   id: z.number(),
   title: z.string().nullable(),
@@ -17,11 +22,11 @@ export const listingSchema = z.object({
   square: z.number().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  status: z.nativeEnum(ListingStatus).optional(),
   user: z
     .object({
       id: z.number(),
       name: z.string().nullable(),
-      email: z.string().nullable(),
     })
     .nullable(),
   location: z

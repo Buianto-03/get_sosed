@@ -31,11 +31,6 @@ class ListingService {
     return likedListingSchema.array().parse(response.data);
   }
 
-  async getListings(options?: ReadOptions): Promise<Listing[]> {
-    const response = await this.client.get('/listings', options);
-    return listingSchema.array().parse(response.data);
-  }
-
   async createListing(listing: FormData): Promise<Listing> {
     try {
       const response = await this.client.post('/listings', listing, {
@@ -48,14 +43,6 @@ class ListingService {
       console.log(error);
       return Promise.reject(error);
     }
-  }
-
-  async getFilteredListings(
-    filters: ListingFilters & { tags: TagType[] },
-    options?: ReadOptions,
-  ): Promise<Listing[]> {
-    const response = await this.client.post('/listings/filters', filters, options);
-    return listingSchema.array().parse(response.data);
   }
 
   async getFilteredListingsPage(

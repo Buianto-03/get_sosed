@@ -8,11 +8,13 @@ export const likeSchema = z.object({
     .object({
       id: z.number(),
       name: z.string(),
-      UserProfile: z.object({
-        photo: z.string().nullable(),
-        about: z.string().nullable(),
-        age: z.number().nullable(),
-      }),
+      UserProfile: z
+        .object({
+          photo: z.string().nullable(),
+          about: z.string().nullable(),
+          age: z.number().nullable(),
+        })
+        .nullable(),
     })
     .optional(),
 });
