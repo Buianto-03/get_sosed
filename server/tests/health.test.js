@@ -4,49 +4,64 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function load(file, dependency, replacement) {
+function load(file, dependencies) {
   const filename = path.resolve(__dirname, file);
   const sandbox = {
     console,
     module: { exports: {} },
     require: (name) => {
-      assert.equal(name, dependency);
-      return replacement;
+      assert.ok(name in dependencies, `Unexpected require: ${name}`);
+      return dependencies[name];
     },
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
   return sandbox.module.exports;
 }
 
-function loadController(healthService) {
-  return load('../build/src/controllers/healthController.js', '../service/healthService', healthService);
+function loadService(sequelize) {
+  return load('../build/src/service/healthService.js', {
+    '../../db/models': { sequelize },
+  });
 }
 
-function loadService(sequelize) {
-  return load('../build/src/service/healthService.js', '../../db/models', { sequelize });
+function loadController(healthService) {
+  return load('../build/src/controllers/healthController.js', {
+    '../utils/errorDetails': require('../build/src/utils/errorDetails'),
+    '../service/healthService': healthService,
+  });
 }
 
 function respond(controller) {
   const res = {
     status(code) { this.statusCode = code; return this; },
-    json(body) { this.body = body; return this; },
+    json(body) { this.body = JSON.parse(JSON.stringify(body)); return this; },
   };
   return controller.getHealth({}, res).then(() => res);
 }
 
-test('health returns 200 ok when SELECT 1 succeeds', async () => {
+test('health service runs SELECT 1 and rethrows database errors', async () => {
   const queries = [];
-  const service = loadService({ query: async (sql) => { queries.push(sql); } });
-  const res = await respond(loadController(service));
+  await loadService({ query: async (sql) => { queries.push(sql); } }).checkDatabase();
   assert.deepEqual(queries, ['SELECT 1']);
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { status: 'ok' });
+
+  const failing = loadService({ query: async () => { throw new Error('down'); } });
+  await assert.rejects(failing.checkDatabase(), /down/);
 });
 
-test('health returns 503 unavailable when the database fails', async (t) => {
-  t.mock.method(console, 'error', () => {});
-  const service = loadService({ query: async () => { throw new Error('down'); } });
-  const res = await respond(loadController(service));
+test('health returns 200 ok when the database check passes', async () => {
+  const res = await respond(loadController({ checkDatabase: async () => {} }));
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, { status: 'ok' });
+});
+
+test('health returns 503 unavailable and logs when the database check fails', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const controller = loadController({
+    checkDatabase: async () => { throw new Error('connection refused'); },
+  });
+  const res = await respond(controller);
   assert.equal(res.statusCode, 503);
-  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { status: 'unavailable' });
+  assert.deepEqual(res.body, { status: 'unavailable' });
+  assert.equal(logged.mock.callCount(), 1);
+  assert.deepEqual([...logged.mock.calls[0].arguments], ['Health check failed:', 'connection refused']);
 });
