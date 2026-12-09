@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { chatSocket } from '@entities/chat/model/socket';
+import { SessionRecovery, chatSocket } from '@entities/chat/model/socket';
 import {
   addMessage,
   clearChat,
@@ -9,7 +9,10 @@ import {
   historyFailed,
   chatSendFailed,
 } from '@entities/chat/model/chatListSlice';
+import authService from '@entities/session/api/authService';
+import { getAuthErrorInfo } from '@entities/session/api/authErrors';
 import { UserStatus } from '@entities/session/model/authModel';
+import { clearAuth, setSession } from '@entities/session/model/authSlice';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 
 export function useChatConnection(): void {
@@ -23,6 +26,18 @@ export function useChatConnection(): void {
       dispatch(clearChat());
       return undefined;
     }
+    chatSocket.setSessionRecovery(async () => {
+      try {
+        dispatch(setSession(await authService.checkAuth()));
+        return SessionRecovery.Ok;
+      } catch (error) {
+        if (getAuthErrorInfo(error).status === 401) {
+          dispatch(clearAuth());
+          return SessionRecovery.Unauthorized;
+        }
+        return SessionRecovery.Unavailable;
+      }
+    });
     chatSocket.connect(
       (action) => {
         switch (action.type) {
@@ -60,6 +75,9 @@ export function useChatConnection(): void {
       },
       (connected) => dispatch(setChatConnection(connected)),
     );
-    return () => chatSocket.disconnect();
+    return () => {
+      chatSocket.setSessionRecovery(null);
+      chatSocket.disconnect();
+    };
   }, [dispatch, userId]);
 }

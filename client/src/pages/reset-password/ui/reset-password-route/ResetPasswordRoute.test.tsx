@@ -2,7 +2,11 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
 import axiosInstance from '@shared/api/client';
+import { UserRole, UserStatus } from '@entities/session/model/authModel';
+import authReducer, { clearAuth, setSession } from '@entities/session/model/authSlice';
 import ResetPasswordRoute from './ResetPasswordRoute';
 
 function Location(): JSX.Element {
@@ -13,15 +17,19 @@ function Location(): JSX.Element {
     </output>
   );
 }
+const store = configureStore({ reducer: { auth: authReducer } });
+
 function open(search = '?token=tok'): void {
   render(
-    <MemoryRouter initialEntries={[`/reset-password${search}`]}>
-      <Location />
-      <Routes>
-        <Route path="/reset-password" element={<ResetPasswordRoute />} />
-        <Route path="*" element={<div>other</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[`/reset-password${search}`]}>
+        <Location />
+        <Routes>
+          <Route path="/reset-password" element={<ResetPasswordRoute />} />
+          <Route path="*" element={<div>other</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
   );
 }
 function fill(password: string, confirm = password): void {
@@ -32,6 +40,7 @@ function fill(password: string, confirm = password): void {
 
 afterEach(() => {
   cleanup();
+  store.dispatch(clearAuth());
   vi.restoreAllMocks();
 });
 
@@ -108,4 +117,40 @@ it('maps INVALID_PASSWORD and 429', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Сменить пароль' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Слишком много попыток');
   expect(post).toHaveBeenCalledTimes(2);
+});
+
+it('removes the token from the address bar and still submits it', async () => {
+  const post = vi.spyOn(axiosInstance, 'post').mockResolvedValue({ status: 204 });
+  open();
+  await waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/reset-password/),
+  );
+  fill('password1');
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  expect(post).toHaveBeenCalledWith('/auth/password/reset', {
+    token: 'tok',
+    password: 'password1',
+  });
+});
+
+it('drops the revoked session of a logged-in user before going to sign-in', async () => {
+  store.dispatch(
+    setSession({
+      accessToken: 't',
+      user: {
+        id: 1,
+        name: 'Анна',
+        email: 'anna@example.com',
+        roleId: 2,
+        role: UserRole.User,
+        emailVerifiedAt: null,
+      },
+    }),
+  );
+  vi.spyOn(axiosInstance, 'post').mockResolvedValue({ status: 204 });
+  open();
+  fill('password1');
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/sign-in'));
+  expect(store.getState().auth.user.status).toBe(UserStatus.Guest);
+  expect(store.getState().auth.accessToken).toBe('');
 });

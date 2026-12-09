@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { EMAIL_NOT_VERIFIED_CODE, emailNotVerifiedMessages } from '@shared/config/messages';
 import type { HistoryPageRequest } from './protocol';
 import { chatSchema, participantSchema, type ChatType } from './chat';
 
@@ -25,8 +26,7 @@ export interface DialogSendFailure extends DialogAddress {
 }
 
 export const sendFailureMessages: Record<string, string> = {
-  EMAIL_NOT_VERIFIED:
-    'Подтвердите email, чтобы писать сообщения: нажмите «Отправить письмо ещё раз» в баннере вверху страницы.',
+  [EMAIL_NOT_VERIFIED_CODE]: emailNotVerifiedMessages.chat,
   TOO_MANY_REQUESTS: 'Слишком много сообщений. Подождите немного и повторите.',
 };
 

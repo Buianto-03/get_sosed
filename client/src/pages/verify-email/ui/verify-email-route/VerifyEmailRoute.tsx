@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import authService from '@entities/session/api/authService';
 import { getAuthErrorInfo, isTooManyRequests } from '@entities/session/api/authErrors';
-import { ResendStatus, resendMessages } from '@entities/session/model/authModel';
-import { selectIsLoggedIn } from '@entities/session/model/authSelectors';
+import { ResendStatus, UserStatus, resendMessages } from '@entities/session/model/authModel';
+import { selectAuthUser, selectIsLoggedIn } from '@entities/session/model/authSelectors';
 import { refreshSessionThunk } from '@entities/session/model/authThunk';
 import { useResendVerification } from '@entities/session/model/useResendVerification';
 import { routes } from '@shared/config/routes';
@@ -18,13 +18,32 @@ import styles from './VerifyEmailRoute.module.scss';
 export default function VerifyEmailRoute(): JSX.Element {
   const dispatch = useAppDispatch();
   const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Read once: the token is removed from the address bar right after mount.
+  const [token] = useState(() => params.get('token') ?? '');
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
+  const sessionStatus = useAppSelector(selectAuthUser).status;
   const [status, setStatus] = useState(token ? VerifyStatus.Pending : VerifyStatus.Invalid);
   const started = useRef(false);
-  const isLoggedInRef = useRef(isLoggedIn);
-  isLoggedInRef.current = isLoggedIn;
+  const refreshedAfterVerify = useRef(false);
   const { status: resendStatus, resend } = useResendVerification();
+
+  useEffect(() => {
+    if (params.has('token')) {
+      navigate(pathname, { replace: true });
+    }
+  }, [navigate, params, pathname]);
+
+  // Refresh once the session is Logged: on a cold load the startup auth check may have
+  // read the user before the verification committed, so also cover Pending -> Logged.
+  const verified = status === VerifyStatus.Success;
+  useEffect(() => {
+    if (verified && sessionStatus === UserStatus.Logged && !refreshedAfterVerify.current) {
+      refreshedAfterVerify.current = true;
+      void dispatch(refreshSessionThunk());
+    }
+  }, [dispatch, verified, sessionStatus]);
 
   useEffect(() => {
     // StrictMode mounts effects twice; the ref keeps a single POST per page mount.
@@ -36,9 +55,6 @@ export default function VerifyEmailRoute(): JSX.Element {
       .verifyEmail(token)
       .then(() => {
         setStatus(VerifyStatus.Success);
-        if (isLoggedInRef.current) {
-          void dispatch(refreshSessionThunk());
-        }
       })
       .catch((error: unknown) => {
         const info = getAuthErrorInfo(error);
@@ -50,7 +66,7 @@ export default function VerifyEmailRoute(): JSX.Element {
           setStatus(VerifyStatus.Error);
         }
       });
-  }, [dispatch, token]);
+  }, [token]);
 
   const failed = status !== VerifyStatus.Pending && status !== VerifyStatus.Success;
   const resendDisabled =
@@ -89,8 +105,7 @@ export default function VerifyEmailRoute(): JSX.Element {
         )}
         {failed && !isLoggedIn && (
           <p className={styles.verify_email__hint}>
-            Войдите в аккаунт, чтобы запросить новое письмо.{' '}
-            <Link to={routes.signIn}>Войти</Link>
+            Войдите в аккаунт, чтобы запросить новое письмо. <Link to={routes.signIn}>Войти</Link>
           </p>
         )}
         {status === VerifyStatus.Success && (

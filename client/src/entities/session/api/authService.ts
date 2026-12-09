@@ -31,7 +31,8 @@ class AuthService {
 
       return authSchema.parse(res.data);
     } catch (error) {
-      if (getAuthErrorInfo(error).status === 429) {
+      const { status } = getAuthErrorInfo(error);
+      if (status === 429 || status === 401) {
         return Promise.reject(error);
       }
       return Promise.reject(new Error('Check auth error'));

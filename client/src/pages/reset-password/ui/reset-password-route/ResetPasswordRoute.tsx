@@ -1,8 +1,10 @@
-import React, { useId, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAppDispatch } from '@app/store/hooks';
 import authService from '@entities/session/api/authService';
 import { getAuthErrorInfo, isTooManyRequests } from '@entities/session/api/authErrors';
 import { PASSWORD_RESET_NOTICE } from '@entities/session/model/authModel';
+import { clearAuth } from '@entities/session/model/authSlice';
 import { routes } from '@shared/config/routes';
 import { useFormFeedback } from '@shared/lib/forms/use-form-feedback';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
@@ -15,9 +17,12 @@ import styles from './ResetPasswordRoute.module.scss';
 
 export default function ResetPasswordRoute(): JSX.Element {
   const id = useId();
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
+  // Read once: the token is removed from the address bar right after mount.
+  const [token] = useState(() => params.get('token') ?? '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<ResetErrors>({});
@@ -26,6 +31,12 @@ export default function ResetPasswordRoute(): JSX.Element {
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
   const { formRef, requestFeedbackFocus } = useFormFeedback(loading);
+
+  useEffect(() => {
+    if (params.has('token')) {
+      navigate(pathname, { replace: true });
+    }
+  }, [navigate, params, pathname]);
 
   const submit = async (): Promise<void> => {
     if (submitting.current) {
@@ -41,6 +52,8 @@ export default function ResetPasswordRoute(): JSX.Element {
     setLoading(true);
     try {
       await authService.resetPassword({ token, password });
+      // The server revoked every session; drop the stale one so sign-in is reachable.
+      dispatch(clearAuth());
       navigate(routes.signIn, { replace: true, state: { notice: PASSWORD_RESET_NOTICE } });
     } catch (failure) {
       const info = getAuthErrorInfo(failure);
@@ -95,9 +108,7 @@ export default function ResetPasswordRoute(): JSX.Element {
             <Heading level={HeadingLevel.H1} size={HeadingSize.Xl}>
               Новый пароль
             </Heading>
-            <p className={styles.reset_password__intro}>
-              От 9 до 72 символов, минимум одна цифра.
-            </p>
+            <p className={styles.reset_password__intro}>От 9 до 72 символов, минимум одна цифра.</p>
           </div>
           <Input
             id={`${id}-password`}

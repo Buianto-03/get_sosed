@@ -1,6 +1,7 @@
 import React from 'react';
 import { getTagCatalogView, getTagLabel, type TagCatalog } from '@entities/listing/model';
 import { ListingCard, ListingCardVariant } from '@entities/listing/ui/listing-card/ListingCard';
+import { EMAIL_NOT_VERIFIED_CODE, emailNotVerifiedMessages } from '@shared/config/messages';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import type { UploadAreaPhoto } from '@shared/ui/upload-area/UploadArea';
 import { ListingCreatePublishState, type ListingDraft } from '../../model';
@@ -73,8 +74,8 @@ export function ReviewStep({
       </dl>
       {publishState === ListingCreatePublishState.Error && (
         <Alert variant={AlertVariant.Error} title="Не удалось опубликовать объявление">
-          {publishErrorCode === 'EMAIL_NOT_VERIFIED'
-            ? 'Подтвердите email, чтобы публиковать объявления: нажмите «Отправить письмо ещё раз» в баннере вверху страницы.'
+          {publishErrorCode === EMAIL_NOT_VERIFIED_CODE
+            ? emailNotVerifiedMessages.publish
             : 'Проверьте данные и попробуйте ещё раз.'}
         </Alert>
       )}
