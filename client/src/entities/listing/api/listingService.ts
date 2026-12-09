@@ -40,7 +40,6 @@ class ListingService {
       });
       return listingSchema.parse(response.data);
     } catch (error) {
-      console.log(error);
       return Promise.reject(error);
     }
   }

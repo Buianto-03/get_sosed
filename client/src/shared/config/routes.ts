@@ -16,6 +16,8 @@ export enum RoutePattern {
   Profile = '/profile',
   ProfileEdit = '/profile/edit',
   Messages = '/messages',
+  Privacy = '/privacy',
+  Terms = '/terms',
 }
 
 export const routes = {
@@ -30,6 +32,8 @@ export const routes = {
   profile: RoutePattern.Profile,
   profileEdit: RoutePattern.ProfileEdit,
   messages: RoutePattern.Messages,
+  privacy: RoutePattern.Privacy,
+  terms: RoutePattern.Terms,
   messageThread: (receiverId: string | number): string =>
     `/messages/${positiveId(receiverId, 'receiverId')}`,
 } as const;

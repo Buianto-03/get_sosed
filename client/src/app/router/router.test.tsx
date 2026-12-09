@@ -25,6 +25,12 @@ describe('application routes', () => {
     expect(matchedLeaf('/sign-up')).toBe(RoutePattern.SignUp);
   });
 
+  it('registers the legal pages and the root error element', () => {
+    expect(matchedLeaf('/privacy')).toBe(RoutePattern.Privacy);
+    expect(matchedLeaf('/terms')).toBe(RoutePattern.Terms);
+    expect(appRouteObjects[0].errorElement).toBeTruthy();
+  });
+
   it.each([
     '/home',
     '/listing/42',

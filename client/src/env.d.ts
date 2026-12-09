@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_YANDEX_API_KEY: string;
   readonly VITE_API_URL?: string;
   readonly VITE_WS_URL?: string;
+  readonly VITE_SUPPORT_EMAIL?: string;
   // more env variables...
 }
 

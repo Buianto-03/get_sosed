@@ -1,5 +1,4 @@
 import type { AxiosInstance } from 'axios';
-import { ZodError } from 'zod';
 import axiosInstance from '@shared/api/client';
 import type { AuthSchemaT, LoginForm } from '../model/authModel';
 import { authSchema } from '../model/authModel';
@@ -12,10 +11,7 @@ class AuthService {
       const res = await this.client.post('/auth/login', formData);
 
       return authSchema.parse(res.data);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        console.log('ZOD ERROR WHILE LOGIN', error.issues);
-      }
+    } catch {
       return Promise.reject(new Error('Login error'));
     }
   }
