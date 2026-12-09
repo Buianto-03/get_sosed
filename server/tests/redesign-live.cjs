@@ -85,6 +85,7 @@ async function run() {
         name: `Redesign smoke ${i}`,
         email,
         password: saved.password,
+        consent: 'true',
       });
       const signup = await request('/api/auth/signup', 'POST', data);
       saved.users.push(signup.data.user.id);
@@ -226,11 +227,11 @@ async function run() {
     );
     assert.ok(
       (
-        await request('/api/listings/filters', 'POST', {
+        await request('/api/listings/filters/page?page=1&limit=50', 'POST', {
           city: 'Казань',
           tags: tags.slice(0, 2),
         })
-      ).data.some((item) => item.id === listing.id),
+      ).data.items.some((item) => item.id === listing.id),
     );
     await request(`/api/likes/${listing.id}`, 'POST', undefined, b, 201);
     await request(`/api/likes/${listing.id}`, 'POST', undefined, b);

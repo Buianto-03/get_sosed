@@ -12,26 +12,33 @@ const INDEXES = [
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface) {
-    await queryInterface.sequelize.query(
-      'DELETE FROM "Likes" a USING "Likes" b WHERE a."userId" = b."userId" AND a."listingId" = b."listingId" AND a."id" > b."id"',
-    );
-    await queryInterface.addConstraint('Likes', {
-      fields: ['userId', 'listingId'],
-      type: 'unique',
-      name: 'likes_user_id_listing_id_unique',
+    await queryInterface.sequelize.transaction(async (transaction) => {
+      await queryInterface.sequelize.query(
+        'DELETE FROM "Likes" a USING "Likes" b WHERE a."userId" = b."userId" AND a."listingId" = b."listingId" AND a."id" > b."id"',
+        { transaction },
+      );
+      await queryInterface.addConstraint('Likes', {
+        fields: ['userId', 'listingId'],
+        type: 'unique',
+        name: 'likes_user_id_listing_id_unique',
+        transaction,
+      });
+      for (const [table, fields, name] of INDEXES) {
+        await queryInterface.addIndex(table, fields, { name, transaction });
+      }
     });
-    for (const [table, fields, name] of INDEXES) {
-      await queryInterface.addIndex(table, fields, { name });
-    }
   },
 
   async down(queryInterface) {
-    for (const [table, , name] of [...INDEXES].reverse()) {
-      await queryInterface.removeIndex(table, name);
-    }
-    await queryInterface.removeConstraint(
-      'Likes',
-      'likes_user_id_listing_id_unique',
-    );
+    await queryInterface.sequelize.transaction(async (transaction) => {
+      for (const [table, , name] of [...INDEXES].reverse()) {
+        await queryInterface.removeIndex(table, name, { transaction });
+      }
+      await queryInterface.removeConstraint(
+        'Likes',
+        'likes_user_id_listing_id_unique',
+        { transaction },
+      );
+    });
   },
 };

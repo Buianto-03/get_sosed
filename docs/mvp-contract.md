@@ -236,3 +236,27 @@ Listing DTO без изменений, плюс `status: 'active'|'archived'`; `
   тесты; F2 удаляет `listingService.getListings` и его строку в `http-reads.test.ts`;
   B2 переводит CI (`compose-integration`) и `deploy-production.sh` на `/api/health`.
   `POST /listings` не меняется. Ответ на `GET /listings` — 404 через API fallback.
+- **R2 (2026-12-09, по итогам волны 1).** Принятые уточнения реализации B4/B2:
+  - дополнительные коды: `404 USER_NOT_FOUND` на resend; 500-коды
+    `EMAIL_VERIFICATION_FAILED`, `VERIFICATION_RESEND_FAILED`,
+    `PASSWORD_RESET_REQUEST_FAILED`, `PASSWORD_RESET_FAILED`,
+    `EMAIL_VERIFICATION_CHECK_FAILED`; глобальные `413 PAYLOAD_TOO_LARGE`,
+    `400 INVALID_JSON`, `500 INTERNAL_ERROR`;
+  - verify и reset считаются раздельными счётчиками по 20/час на IP;
+  - `EmailTokens.tokenHash` — sha256 hex; выпуск нового токена гасит старые через `usedAt`;
+  - до B5 JWT содержит весь own DTO; B5 сокращает payload до `{user:{id,name}, ver}`;
+  - **B5 дополнительно** переводит `PATCH /users/:userId` на own DTO
+    (`ownUserService`), чтобы ответ содержал `role` и `emailVerifiedAt`, и
+    увеличивает `tokenVersion` в `passwordService.updatePassword`.
+- **R3 (2026-12-09, по ревью волны 1).** Добавлено в задачи волны 2:
+  - **F3:** клиент не разлогинивает при `429` на `/tokens/refresh` (повтор после
+    `Retry-After`, сессия сохраняется); тест на это. Серверный лимит refresh не меняется.
+  - **F3:** чекбокс согласия — блокер релиза: без F3 регистрация отвечает `400 CONSENT_REQUIRED`.
+    Серверные изменения волны 1 не выкатываются без F3.
+  - **B5:** `CHAT_ERROR` для rate limit содержит `receiverId` и `requestId` исходного
+    сообщения (разбор до проверки лимита), чтобы клиент снял состояние «отправляется».
+  - **B5:** refresh-обработчик выносится из `tokensRouter` в контроллер; удалённый
+    пользователь с валидной cookie получает `401` вместо `501`.
+  - **B3:** роль Admin читается только из БД, никогда из `res.locals.user`.
+  - **F4:** убрать моки `GET /api/listings` и `POST /api/listings/filters` из
+    `client/scripts/optimization-profile/`.

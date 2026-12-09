@@ -7,6 +7,7 @@ RUN npm ci
 
 COPY . .
 ARG VITE_YANDEX_API_KEY
+ARG VITE_SUPPORT_EMAIL
 RUN npm run build
 
 FROM nginx:alpine
