@@ -142,3 +142,6 @@ docs/*
 !docs/archive/
 !docs/devops/
 !docs/production-deploy.md
+!docs/mvp-plan.md
+!docs/mvp-contract.md
+!docs/mvp-progress.md

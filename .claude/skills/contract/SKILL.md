@@ -5,7 +5,7 @@ description: Draft or update a client/server contract in docs/<topic>-contract.m
 
 # Client/server contract
 
-Use `docs/p0-contract.md` as the reference for tone and density. The topic is
+Use `docs/mvp-contract.md` as the reference for tone and density. The topic is
 the skill argument (kebab-case); ask for it if missing.
 
 1. Read the relevant code on both sides first: routers, controllers, services

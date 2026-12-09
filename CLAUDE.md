@@ -15,7 +15,7 @@ The main session acts as the architect and owns the contract:
 
 1. Write or update the contract (endpoints, request/response DTOs, error codes,
    null/omitted conventions, owned paths) in `docs/<topic>-contract.md`, following
-   `docs/p0-contract.md`. Get user agreement before implementation.
+   `docs/mvp-contract.md`. Get user agreement before implementation.
 2. Delegate bounded, independently checkable assignments to the `backend` and
    `frontend` subagents. Each brief states the behavior, owned paths, the agreed
    contract, constraints, success criteria, and focused checks. Keep tightly
@@ -48,7 +48,7 @@ engineering decision. Report any escalation and the models used.
 
 ### Interrupted work
 
-Keep a task journal in `docs/<topic>-progress.md` (see `docs/p0-progress.md`)
+Keep a task journal in `docs/<topic>-progress.md` (see `docs/mvp-progress.md`)
 for multi-session work: branch and commit, changes in progress, completed
 checks, and remaining criteria. Resume from it (`/journal resume <topic>`).
 `docs/archive/` holds closed plans and journals; read them only when the task

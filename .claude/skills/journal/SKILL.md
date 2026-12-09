@@ -19,7 +19,7 @@ related code changed since.
 ## Write mode (default)
 
 Update the journal in place (append a dated section for a new session; do not
-rewrite history). Keep it terse, like `docs/p0-progress.md`:
+rewrite history). Keep it terse, like `docs/mvp-progress.md`:
 
 ```md
 ## <YYYY-MM-DD> — <short phase name>
