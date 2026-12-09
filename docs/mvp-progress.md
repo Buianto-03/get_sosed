@@ -1,6 +1,33 @@
 # MVP progress
 
-План: `docs/mvp-plan.md`. Контракт: `docs/mvp-contract.md` (согласован 2026-12-09, уточнения R1–R3).
+План: `docs/mvp-plan.md`. Контракт: `docs/mvp-contract.md` (согласован 2026-12-09, уточнения R1–R5).
+
+## 2026-12-09 — волна 2
+
+Branch: `feature/essentials` at `c78300b`; uncommitted: только этот журнал.
+
+### Done
+- B6 `edd28ae`: заголовки безопасности и CSP (Report-Only) для страниц; политика в `server/src/configs/csp.ts`, nginx-сниппеты только в локациях страниц, тест сверяет копии.
+- B3 `2a1fbd0`: `status` объявления, `PATCH`/`PATCH status`/`DELETE`, админ по роли из БД, публикация требует подтверждённый email, UUID-имена фото, блокировка строки.
+- B5 `03b55ff`: `tokenVersion` и отзыв сессий, `SessionService`/`SessionController`, WS Origin + ver, закрытие 4001, `PATCH /users/me/password`, `DELETE /users/me`, каскады FK (миграция 000004), own DTO в `PATCH /users/:id`.
+- F3 `ee404de`: страницы verify/forgot/reset, согласие при регистрации (снимает блокер деплоя волны 1), баннер подтверждения, 429 на refresh не разлогинивает (в т.ч. при старте), `EMAIL_NOT_VERIFIED` в публикации и чате.
+- Интеграция `2fec170`: лимит `accountSettings` (5/15 мин на пользователя), ARCH.md (сессии, роли, лимиты), openapi и README, контракт R5.
+- Ревью (`reviewer` Opus): блокеров нет. Исправлено:
+  - `adf9b94` (server): `Referrer-Policy: no-referrer` и маскировка `token=` в логах nginx и morgan (M1); запоминание отзыва для WS, подключившегося во время проверки (L1); лимит WS только на `ADD_MESSAGE` (L4); док про origin = `PUBLIC_URL` (L6).
+  - `c78300b` (client): при 4001/неудачном upgrade — refresh, при 401 — выход без переподключений (M2); токен убирается из URL (M1); обновление `emailVerifiedAt` после verify при холодной загрузке (L2); `clearAuth` после сброса пароля (L3); общий текст `EMAIL_NOT_VERIFIED` (L7).
+- Агенты: B3, B6, F3, правки — Sonnet; B5 — `backend` Opus; ревью — `reviewer` Opus.
+
+### Checks
+- server: `npm run typecheck` — OK; `npm test` — 197/197.
+- client: `npm test` — 313/313; `npm run lint` (FSD) — OK; `npm run build` — OK; `check:bundle` — OK.
+- Not run: Docker был выключен — нет `nginx -t`, сборки образа и `curl -I` заголовков; миграции 000003/000004 на реальной БД; e2e; реальные коды закрытия WS в браузере; visual-qa баннера и новых страниц (375/768/1280).
+
+### Remaining
+- [ ] Перед переключением CSP в боевой режим: проверить в браузере Яндекс Карты (`'unsafe-eval'`, JSONP в `script-src`), WS в Safari < 15.4 (L5).
+- [ ] Волна 3: F4 (+R3; режим редактирования переиспользует `publishErrorCode` из F3), F5 (смена пароля и удаление аккаунта; после смены пароля сохранять новый токен, WS переподключится сам).
+- [ ] Этап 5: nginx/curl в Docker, миграции, e2e с Mailpit, visual-qa, финальный журнал.
+- [ ] Деплой: все пользователи перелогинятся (токены без `ver`); `PUBLIC_URL` должен совпадать с origin браузера; миграции до старта сервера.
+- [ ] Решения владельца: SMTP + SPF/DKIM, домен и `PUBLIC_URL`, тексты legal, 152-ФЗ, хранилище бэкапов, админ, удаление `cors`.
 
 ## 2026-12-09 — T0, T1, волна 1
 
