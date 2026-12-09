@@ -8,14 +8,15 @@
     "src/pages/chat/ui/messages-route/MessagesRoute.tsx": 132531,
     "src/pages/listing-create/ui/listing-create-route/ListingCreateRoute.tsx": 138165,
     "src/pages/listing-details/ui/listing-route/ListingRoute.tsx": 138741,
-    "src/pages/profile/ui/profile-edit-route/ProfileEditRoute.tsx": 130939,
-    "src/pages/profile/ui/profile-route/ProfileRoute.tsx": 134806,
+    "src/pages/profile/ui/profile-edit-route/ProfileEditRoute.tsx": 138518,
+    "src/pages/profile/ui/profile-route/ProfileRoute.tsx": 142502,
     "src/pages/search/ui/search-route/SearchRoute.tsx": 139106,
     "src/pages/forgot-password/ui/forgot-password-route/ForgotPasswordRoute.tsx": 130074,
     "src/pages/reset-password/ui/reset-password-route/ResetPasswordRoute.tsx": 130261,
     "src/pages/verify-email/ui/verify-email-route/VerifyEmailRoute.tsx": 128910,
     "src/pages/sign-in/ui/sign-in-route/SignInRoute.tsx": 127886,
     "src/pages/sign-up/ui/sign-up-route/SignUpRoute.tsx": 128290,
-    "src/pages/welcome/ui/home-route/HomeRoute.tsx": 133447
+    "src/pages/welcome/ui/home-route/HomeRoute.tsx": 133447,
+    "src/pages/listing-edit/ui/listing-edit-route/ListingEditRoute.tsx": 145533
   }
 }
