@@ -103,7 +103,8 @@ class AuthController {
 
   verifyEmail = async (req: Request, res: Response) => {
     try {
-      res.json(await this.emailAuthService.verifyEmail(req.body?.token));
+      const result = await this.emailAuthService.verifyEmail(req.body?.token);
+      res.status(200).json(result);
     } catch (error) {
       this.sendError(res, error, [[400, 'INVALID_TOKEN']], {
         code: 'EMAIL_VERIFICATION_FAILED',
