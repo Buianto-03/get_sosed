@@ -180,6 +180,13 @@ Env: `PUBLIC_URL`, `SUPPORT_EMAIL`, `SMTP_HOST/PORT/SECURE/USER/PASS/FROM`, `TRU
 - Сделать: обработать `EMAIL_NOT_VERIFIED` в публикации и чате с понятным текстом.
 - Готово, когда есть тесты форм (ошибки, pending, успех) и `npm run lint` проходит.
 
+**B6 — Заголовки безопасности страницы.** `backend` (Sonnet). Добавлено 2026-12-09, контракт R4. Не пересекается с B3, B5, F3 по файлам.
+- Владение: `client/nginx.conf`, комментарий к `helmet` в `server/src/app.ts`, раздел в `docs/production-deploy.md`.
+- Сделать:
+  - заголовки HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, COOP на HTML и статику в nginx, с учётом того, что `add_header` не наследуется во вложенные `location`;
+  - CSP для HTML с явными источниками Яндекс Карт, сначала в режиме `Report-Only`.
+- Готово, когда `curl -I` показывает заголовки на `/`, `/assets/*`, `/verify-email`, а `visual-qa` подтверждает: карты работают, CSP-нарушений в консоли нет. После этого `Report-Only` заменяется боевым заголовком.
+
 ## Этап 4. Волна 3 (после волны 2)
 
 **F4 — Управление объявлениями и модерация в UI.** `frontend` (Sonnet). Зависит от B3, F2, F3 (роль в сессии).

@@ -26,7 +26,7 @@ Branch: `feature/essentials` at `681755f` + коммит интеграции в
 - Not run: миграции и e2e против БД (нужна отдельная БД, этап 5); `redesign-live.cjs` (ручной, упрётся в rate limit signup/login); visual-qa футера на мобильных (этап 5); docker compose config для `compose.ci-images.yaml`.
 
 ### Remaining
-- [ ] Волна 2: B3, B5 (+R2, R3), F3 (+R3).
+- [ ] Волна 2: B3, B5 (+R2, R3), F3 (+R3), B6 (R4: заголовки безопасности и CSP страницы в nginx).
 - [ ] Волна 3: F4 (+R3), F5.
 - [ ] Этап 5: полные проверки, reviewer, e2e с Mailpit, visual-qa, финальный журнал.
 - [ ] Решения владельца: SMTP + SPF/DKIM, домен и `PUBLIC_URL`, тексты legal, 152-ФЗ, хранилище бэкапов, админ.

@@ -260,3 +260,23 @@ Listing DTO без изменений, плюс `status: 'active'|'archived'`; `
   - **B3:** роль Admin читается только из БД, никогда из `res.locals.user`.
   - **F4:** убрать моки `GET /api/listings` и `POST /api/listings/filters` из
     `client/scripts/optimization-profile/`.
+- **R4 (2026-12-09).** Заголовки безопасности страницы. `helmet` в Express ставит
+  заголовки только на ответы `/api`, `/ws`, `/images`; HTML приложения отдаёт nginx
+  клиентского контейнера (в dev — Vite) без HSTS, `X-Frame-Options`, `nosniff`,
+  `Referrer-Policy` и CSP. Отключение CSP в `helmet` ничего не защищало и не ломало.
+  Новая задача **B6** (волна 2):
+  - `client/nginx.conf`: `add_header … always` для `Strict-Transport-Security`
+    (`max-age=31536000; includeSubDomains`), `X-Content-Type-Options: nosniff`,
+    `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`,
+    `Cross-Origin-Opener-Policy: same-origin` на HTML и статику; повтор в `location`
+    с собственными `add_header` (nginx не наследует их).
+  - CSP для HTML: `default-src 'self'`; `script-src`, `img-src`, `connect-src`,
+    `style-src`, `frame-src` с явными источниками Яндекс Карт, снятыми в браузере;
+    `connect-src` включает `wss:` своего хоста; без `'unsafe-eval'`. Сначала
+    `Content-Security-Policy-Report-Only`, после проверки visual-qa — боевой заголовок.
+  - `server/src/app.ts`: оставить `helmet` с `contentSecurityPolicy: false` для JSON API,
+    исправить комментарий (CSP страницы задаётся в nginx).
+  - Проверка: `curl -I` по `/`, `/listings/1`, `/assets/*`, `/verify-email`; карта на
+    странице объявления и поиска работает, в консоли нет CSP-нарушений.
+  - При раздельном хостинге (см. обсуждение CORS) `Cross-Origin-Resource-Policy` на
+    `/images` нужно ослабить до `same-site`/`cross-origin` — не в MVP.
