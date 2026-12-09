@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { Provider } from 'react-redux';
 import { Link, MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
+import { UserRole } from '@entities/session/model/authModel';
 import SearchRoute from '@pages/search/ui/search-route/SearchRoute';
 import ListingRoute from '@pages/listing-details/ui/listing-route/ListingRoute';
 import ProfileRoute from '@pages/profile/ui/profile-route/ProfileRoute';
@@ -27,7 +28,7 @@ import { store } from '../store/store';
 
 const user = {
   id: 1,
-  roleId: 2,
+  roleId: 2, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z',
   name: 'Анна',
   email: 'anna@example.com',
   UserProfile: {

@@ -17,11 +17,18 @@ export const userPhotoSchema = z.object({
   userId: z.number(),
 });
 
+export enum UserRole {
+  Admin = 'Admin',
+  User = 'User',
+}
+
 export const userSchema = z.object({
   name: z.string(),
   email: z.string(),
   id: z.number(),
   roleId: z.number(),
+  role: z.nativeEnum(UserRole),
+  emailVerifiedAt: z.string().nullable(),
   UserProfile: userPorfileSchema.nullable().optional(),
   UserPhotos: userPhotoSchema.array().optional(),
 });
@@ -54,6 +61,40 @@ export type AuthSchemaT = z.infer<typeof authSchema>;
 export interface AuthState {
   accessToken: string;
   user: UserT;
+  // True when the startup refresh stayed rate limited after one retry.
+  rateLimited?: boolean;
+}
+
+// Router state value that tells sign-in to show the password-changed notice.
+export const PASSWORD_RESET_NOTICE = 'password-reset';
+
+export enum ResendStatus {
+  Idle = 'idle',
+  Pending = 'pending',
+  Sent = 'sent',
+  RateLimited = 'rate-limited',
+  AlreadyVerified = 'already-verified',
+  Error = 'error',
+}
+
+export const resendMessages: Record<ResendStatus, string> = {
+  [ResendStatus.Idle]: '',
+  [ResendStatus.Pending]: 'Отправляем письмо…',
+  [ResendStatus.Sent]: 'Письмо отправлено. Проверьте почту, включая папку «Спам».',
+  [ResendStatus.RateLimited]: 'Слишком часто. Подождите немного и повторите.',
+  [ResendStatus.AlreadyVerified]: 'Email уже подтверждён.',
+  [ResendStatus.Error]: 'Не удалось отправить письмо. Повторите попытку позже.',
+};
+
+export interface ResetPasswordPayload {
+  token: string;
+  password: string;
+}
+
+export interface AuthErrorInfo {
+  status?: number;
+  code?: string;
+  retryAfterSeconds?: number;
 }
 
 export const signUpSchema = z.object({

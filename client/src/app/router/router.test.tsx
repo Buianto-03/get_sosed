@@ -31,6 +31,12 @@ describe('application routes', () => {
     expect(appRouteObjects[0].errorElement).toBeTruthy();
   });
 
+  it('registers the email and password recovery pages', () => {
+    expect(matchedLeaf('/verify-email')).toBe(RoutePattern.VerifyEmail);
+    expect(matchedLeaf('/forgot-password')).toBe(RoutePattern.ForgotPassword);
+    expect(matchedLeaf('/reset-password')).toBe(RoutePattern.ResetPassword);
+  });
+
   it.each([
     '/home',
     '/listing/42',

@@ -5,6 +5,7 @@ import {
   type ChatListSlice,
   type ChatListType,
   type DialogAddress,
+  type DialogSendFailure,
   type UserSummary,
 } from './chatListModel';
 import type { ChatType } from './chat';
@@ -25,7 +26,6 @@ function sameParticipant(left?: UserSummary, right?: UserSummary): boolean {
   return (
     left?.id === right?.id &&
     left?.name === right?.name &&
-    left?.email === right?.email &&
     left?.UserProfile?.photo === right?.UserProfile?.photo
   );
 }
@@ -127,13 +127,14 @@ export const chatListSlice = createSlice({
         state.history = null;
       }
     },
-    chatSendFailed: (state, action: PayloadAction<DialogAddress>) => {
+    chatSendFailed: (state, action: PayloadAction<DialogSendFailure>) => {
       const { history } = state;
       if (
         history?.ownerId === action.payload.ownerId &&
         history.receiverId === action.payload.receiverId
       ) {
         history.sendFailed = true;
+        history.sendFailureCode = action.payload.code;
       }
     },
     historyStarted: (state, action: PayloadAction<HistoryPageRequest>) => {
@@ -211,6 +212,7 @@ export const chatListSlice = createSlice({
         insertMessage(history.messages, message);
         if (message.senderId === ownerId) {
           history.sendFailed = false;
+          history.sendFailureCode = undefined;
         }
       }
       const oldIndex = state.chatList.findIndex(

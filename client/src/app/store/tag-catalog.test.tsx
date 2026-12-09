@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { UserRole } from '@entities/session/model/authModel';
 import { SearchFilters, emptySearchFilters } from '@features/listing-filter/ui/SearchFilters';
 import type { SearchFilterValues } from '@features/listing-filter/model/searchFilterValues';
 import { ListingCreatePage } from '@pages/listing-create/ui/listing-create-page/ListingCreatePage';
@@ -150,7 +151,7 @@ it('keeps the public catalog across a real session change', async () => {
   appStore.dispatch(
     setSession({
       accessToken: 'token',
-      user: { id: 101, name: 'User', email: 'a@b.c', roleId: 1 },
+      user: { id: 101, name: 'User', email: 'a@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' },
     }),
   );
   await waitFor(() => expect(appStore.getState().likedListings.status).toBe(SavedStatus.Ready));

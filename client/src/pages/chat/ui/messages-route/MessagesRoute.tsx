@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import { UserStatus } from '@entities/session/model/authModel';
-import { ChatStatus } from '@entities/chat/model/chatListModel';
+import { ChatStatus, sendFailureMessages } from '@entities/chat/model/chatListModel';
 import {
   selectChatListError,
   selectChatListStatus,
@@ -102,6 +102,9 @@ export default function MessagesRoute(): JSX.Element | null {
         onRetryHistory={summary ? retry : retrySummary}
         awaitingConnection={Boolean(history && !connected)}
         sendFailed={history?.sendFailed}
+        sendFailureMessage={
+          history?.sendFailureCode ? sendFailureMessages[history.sendFailureCode] : undefined
+        }
         hasOlder={history?.beforeCursor != null}
         olderDisabled={!connected || Boolean(history?.pending || history?.failed)}
         onLoadOlder={loadOlder}

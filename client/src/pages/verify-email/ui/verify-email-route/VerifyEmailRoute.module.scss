@@ -1,0 +1,63 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.verify_email {
+  display: grid;
+  width: 100%;
+  padding: tokens.$space-7 tokens.$space-3;
+  place-items: start center;
+}
+
+.verify_email__surface {
+  display: grid;
+  width: min(100%, 480px);
+  min-width: 0;
+  gap: tokens.$space-4;
+  padding: tokens.$space-7;
+  box-shadow: tokens.$shadow-card;
+}
+
+.verify_email__status {
+  min-width: 0;
+
+  p {
+    margin: 0;
+    color: tokens.$color-muted;
+  }
+}
+
+.verify_email__resend {
+  display: grid;
+  gap: tokens.$space-2;
+
+  p {
+    margin: 0;
+    color: tokens.$color-muted;
+    font-size: tokens.$font-size-sm;
+
+    &:empty {
+      display: none;
+    }
+  }
+}
+
+.verify_email__hint {
+  margin: 0;
+  color: tokens.$color-muted;
+  font-size: tokens.$font-size-sm;
+  overflow-wrap: anywhere;
+
+  a {
+    color: tokens.$color-accent;
+  }
+}
+
+.verify_email__link {
+  color: tokens.$color-accent;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .verify_email__surface {
+    padding: tokens.$space-5;
+  }
+}

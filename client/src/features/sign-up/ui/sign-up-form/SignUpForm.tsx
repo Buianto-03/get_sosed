@@ -9,7 +9,7 @@ import {
 import { AlertVariant } from '@shared/ui/feedback/Alert';
 import { SignUpCard, type SignUpValues } from '../sign-up-card/SignUpCard';
 import { signupThunk } from '../../thunks';
-import { validateSignUp } from './helper';
+import { signUpFailureMessages, validateSignUp, type SignUpErrors } from './helper';
 import styles from './SignUpForm.module.scss';
 
 export function SignUpForm(): JSX.Element {
@@ -23,7 +23,8 @@ export function SignUpForm(): JSX.Element {
     password: '',
     confirmPassword: '',
   });
-  const [errors, setErrors] = useState<ReturnType<typeof validateSignUp>>({});
+  const [consent, setConsent] = useState(false);
+  const [errors, setErrors] = useState<SignUpErrors>({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
@@ -32,7 +33,7 @@ export function SignUpForm(): JSX.Element {
     if (submitting.current) {
       return;
     }
-    const nextErrors = validateSignUp(values);
+    const nextErrors = validateSignUp(values, consent);
     setErrors(nextErrors);
     setError('');
     if (Object.keys(nextErrors).length) {
@@ -42,6 +43,7 @@ export function SignUpForm(): JSX.Element {
     data.set('name', values.name.trim());
     data.set('email', values.email.trim());
     data.set('password', values.password);
+    data.set('consent', 'true');
     submitting.current = true;
     setLoading(true);
     try {
@@ -50,6 +52,8 @@ export function SignUpForm(): JSX.Element {
     } catch (failure) {
       if (failure === 'EMAIL_ALREADY_EXISTS') {
         setErrors({ email: 'Этот email уже зарегистрирован.' });
+      } else if (typeof failure === 'string' && signUpFailureMessages[failure]) {
+        setError(signUpFailureMessages[failure]);
       } else {
         setError('Не удалось зарегистрироваться. Проверьте соединение и повторите попытку.');
       }
@@ -66,6 +70,9 @@ export function SignUpForm(): JSX.Element {
         errors={errors}
         feedback={error ? { message: error, variant: AlertVariant.Error } : undefined}
         loading={loading}
+        consent={consent}
+        consentError={errors.consent}
+        onConsentChange={setConsent}
         onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
         onSubmit={() => {
           void submit();

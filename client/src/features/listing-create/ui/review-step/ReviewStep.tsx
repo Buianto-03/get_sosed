@@ -11,6 +11,7 @@ export interface ReviewStepProps {
   tagCatalog: TagCatalog;
   photos: UploadAreaPhoto[];
   publishState: ListingCreatePublishState;
+  publishErrorCode?: string;
 }
 
 export function ReviewStep({
@@ -18,6 +19,7 @@ export function ReviewStep({
   tagCatalog,
   photos,
   publishState,
+  publishErrorCode,
 }: ReviewStepProps): JSX.Element {
   const mainPhoto = photos.find(({ isMain }) => isMain);
   const catalogView = getTagCatalogView(tagCatalog.tags);
@@ -71,7 +73,9 @@ export function ReviewStep({
       </dl>
       {publishState === ListingCreatePublishState.Error && (
         <Alert variant={AlertVariant.Error} title="Не удалось опубликовать объявление">
-          Проверьте данные и попробуйте ещё раз.
+          {publishErrorCode === 'EMAIL_NOT_VERIFIED'
+            ? 'Подтвердите email, чтобы публиковать объявления: нажмите «Отправить письмо ещё раз» в баннере вверху страницы.'
+            : 'Проверьте данные и попробуйте ещё раз.'}
         </Alert>
       )}
       {publishState === ListingCreatePublishState.Success && (

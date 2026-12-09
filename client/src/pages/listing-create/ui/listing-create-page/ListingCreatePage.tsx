@@ -53,6 +53,7 @@ export function ListingCreatePage({
   const [attemptedSteps, setAttemptedSteps] = useState(initialAttemptedSteps);
   const [photos, setPhotos] = useState<UploadAreaPhoto[]>(initialPhotos);
   const [publishState, setPublishState] = useState(initialPublishState);
+  const [publishErrorCode, setPublishErrorCode] = useState<string | undefined>();
   const [validationError, setValidationError] = useState('');
   const publishing = useRef(false);
   const photosRef = useRef<UploadAreaPhoto[]>(initialPhotos);
@@ -126,7 +127,8 @@ export function ListingCreatePage({
     try {
       await onPublish(draft, photos);
       setPublishState(ListingCreatePublishState.Success);
-    } catch {
+    } catch (failure) {
+      setPublishErrorCode(typeof failure === 'string' ? failure : undefined);
       setPublishState(ListingCreatePublishState.Error);
     } finally {
       publishing.current = false;
@@ -165,6 +167,7 @@ export function ListingCreatePage({
             tagCatalog={tagCatalog}
             photos={photos}
             publishState={publishState}
+            publishErrorCode={publishErrorCode}
           />
         );
       default:

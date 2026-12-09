@@ -32,7 +32,11 @@ export function useChatConnection(): void {
                 historyFailed({ receiverId: action.receiverId, requestId: action.requestId }),
               );
             } else {
-              dispatch(chatSendFailed({ ownerId: userId, receiverId: action.receiverId }));
+              dispatch(chatSendFailed({
+                ownerId: userId,
+                receiverId: action.receiverId,
+                code: action.code,
+              }));
             }
             break;
           case 'SET_USERS':

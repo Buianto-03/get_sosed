@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { RoutePattern, routes } from '@shared/config/routes';
-import { UserStatus } from '@entities/session/model/authModel';
+import { UserRole, UserStatus } from '@entities/session/model/authModel';
 import authReducer, { clearAuth, setSession } from '@entities/session/model/authSlice';
 import ProtectedRoute from './ProtectedRoute';
 
@@ -25,7 +25,7 @@ function renderProtectedRoute(initialEntry: string, status: UserStatus): void {
     store.dispatch(
       setSession({
         accessToken: 'test-token',
-        user: { id: 3, name: 'User', email: 'user@example.com', roleId: 2 },
+        user: { id: 3, name: 'User', email: 'user@example.com', roleId: 2, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' },
       }),
     );
   }

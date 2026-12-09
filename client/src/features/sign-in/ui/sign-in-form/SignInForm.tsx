@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { PASSWORD_RESET_NOTICE } from '@entities/session/model/authModel';
 import { useAppDispatch } from '@app/store/hooks';
 import { routes } from '@shared/config/routes';
 import {
@@ -15,6 +16,9 @@ import styles from './SignInForm.module.scss';
 export function SignInForm(): JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
+  const resetNotice =
+    (location.state as { notice?: string } | null)?.notice === PASSWORD_RESET_NOTICE;
   const [params] = useSearchParams();
   const returnTo = params.get('returnTo');
   const [email, setEmail] = useState('');
@@ -40,13 +44,24 @@ export function SignInForm(): JSX.Element {
     try {
       await dispatch(signinThunk(values)).unwrap();
       navigate(getPostAuthDestination(returnTo), { replace: true });
-    } catch {
-      setError('Не удалось войти. Проверьте email, пароль и соединение.');
+    } catch (failure) {
+      setError(
+        failure === 'TOO_MANY_REQUESTS'
+          ? 'Слишком много попыток входа. Подождите немного и повторите.'
+          : 'Не удалось войти. Проверьте email, пароль и соединение.',
+      );
     } finally {
       submitting.current = false;
       setLoading(false);
     }
   };
+
+  let feedback: { message: string; variant: AlertVariant } | undefined;
+  if (error) {
+    feedback = { message: error, variant: AlertVariant.Error };
+  } else if (resetNotice) {
+    feedback = { message: 'Пароль изменён. Войдите с новым паролем.', variant: AlertVariant.Success };
+  }
 
   return (
     <div className={styles.auth__form}>
@@ -55,13 +70,14 @@ export function SignInForm(): JSX.Element {
         password={password}
         emailError={errors.email}
         passwordError={errors.password}
-        feedback={error ? { message: error, variant: AlertVariant.Error } : undefined}
+        feedback={feedback}
         loading={loading}
         onEmailChange={setEmail}
         onPasswordChange={setPassword}
         onSubmit={() => {
           void submit();
         }}
+        onForgotPassword={() => navigate(routes.forgotPassword)}
         onRegister={() => navigate(getAuthenticationPath(routes.signUp, returnTo))}
         onBrowseListings={() => navigate(routes.listings)}
       />

@@ -5,6 +5,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { UserRole } from '@entities/session/model/authModel';
 import { listingService } from '@entities/listing/api/listingService';
 import { type Listing, likedListingsReducer, getLikedListingsThunk } from '@entities/listing/model';
 import likeService from '@entities/like/api/likeService';
@@ -45,7 +46,7 @@ async function prepareStore(): Promise<(props: PropsWithChildren) => JSX.Element
     reducer: { auth: authReducer, likedListings: likedListingsReducer, likes: likesReducer },
   });
   store.dispatch(
-    setSession({ accessToken: 'token', user: { id: 1, name: 'User', email: 'a@b.c', roleId: 1 } }),
+    setSession({ accessToken: 'token', user: { id: 1, name: 'User', email: 'a@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' } }),
   );
   vi.spyOn(listingService, 'getLikedListings').mockResolvedValue([
     { id: 2, listingId: listing.id, userId: 1, listing },

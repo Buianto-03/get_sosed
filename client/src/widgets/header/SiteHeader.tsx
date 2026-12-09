@@ -8,6 +8,7 @@ import { useAppSelector } from '@app/store/hooks';
 import { selectAuthUser } from '@entities/session/model/authSelectors';
 import { UserStatus } from '@entities/session/model/authModel';
 import { getMediaUrl } from '@shared/config/media';
+import { EmailVerificationBanner } from './email-verification-banner/EmailVerificationBanner';
 import { HeaderNavLink } from './HeaderNavLink';
 import { HeaderProfileMenu } from './HeaderProfileMenu';
 import {
@@ -67,122 +68,125 @@ export function SiteHeader({ onSignOut, availableRoutes }: SiteHeaderProps): JSX
   }, [mobileMenuOpen]);
 
   return (
-    <header ref={rootRef} className={styles.header}>
-      <Link
-        to={headerRoutes.home}
-        className={styles.brand}
-        aria-label="GETSOSED — Главная"
-        onClick={closeMobileMenu}
-      >
-        <span className={styles.brandIcon}>
-          <LuHome aria-hidden="true" />
-        </span>
-        <span>GETSOSED</span>
-      </Link>
+    <>
+      <header ref={rootRef} className={styles.header}>
+        <Link
+          to={headerRoutes.home}
+          className={styles.brand}
+          aria-label="GETSOSED — Главная"
+          onClick={closeMobileMenu}
+        >
+          <span className={styles.brandIcon}>
+            <LuHome aria-hidden="true" />
+          </span>
+          <span>GETSOSED</span>
+        </Link>
 
-      <nav className={styles.desktopNav} aria-label="Основная навигация">
-        {primaryItems
-          .filter(({ page }) => isRouteAvailable(page))
-          .map(({ page, label }) => (
-            <HeaderNavLink key={page} page={page} label={label} onSelect={closeMobileMenu} />
-          ))}
-        {isLoggedIn ? (
-          <>
-            {isRouteAvailable('post') && (
-              <Link to={headerRoutes.post} className={styles.headerCta}>
-                Разместить объявление
-              </Link>
-            )}
+        <nav className={styles.desktopNav} aria-label="Основная навигация">
+          {primaryItems
+            .filter(({ page }) => isRouteAvailable(page))
+            .map(({ page, label }) => (
+              <HeaderNavLink key={page} page={page} label={label} onSelect={closeMobileMenu} />
+            ))}
+          {isLoggedIn ? (
+            <>
+              {isRouteAvailable('post') && (
+                <Link to={headerRoutes.post} className={styles.headerCta}>
+                  Разместить объявление
+                </Link>
+              )}
+              <HeaderProfileMenu
+                name={user.name}
+                avatarUrl={getMediaUrl(user.UserProfile?.photo)}
+                onSignOut={onSignOut}
+                availableRoutes={availableRoutes}
+              />
+            </>
+          ) : (
+            <>
+              {isRouteAvailable('signin') && (
+                <HeaderNavLink page="signin" label="Войти" onSelect={closeMobileMenu} />
+              )}
+              {isRouteAvailable('signup') && (
+                <Link
+                  to={getAuthenticationPath(routes.signUp, returnTo)}
+                  className={styles.headerCta}
+                >
+                  Регистрация
+                </Link>
+              )}
+            </>
+          )}
+        </nav>
+
+        <div className={styles.mobileActions}>
+          <span ref={menuTriggerRef}>
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Sm}
+              className={styles.menuTrigger}
+              aria-expanded={mobileMenuOpen}
+              aria-controls={menuId}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <LuX aria-hidden="true" /> : <LuMenu aria-hidden="true" />}
+              Меню
+            </Button>
+          </span>
+          {isLoggedIn ? (
             <HeaderProfileMenu
               name={user.name}
               avatarUrl={getMediaUrl(user.UserProfile?.photo)}
               onSignOut={onSignOut}
               availableRoutes={availableRoutes}
             />
-          </>
-        ) : (
-          <>
-            {isRouteAvailable('signin') && (
-              <HeaderNavLink page="signin" label="Войти" onSelect={closeMobileMenu} />
-            )}
-            {isRouteAvailable('signup') && (
-              <Link
-                to={getAuthenticationPath(routes.signUp, returnTo)}
-                className={styles.headerCta}
-              >
-                Регистрация
-              </Link>
-            )}
-          </>
-        )}
-      </nav>
-
-      <div className={styles.mobileActions}>
-        <span ref={menuTriggerRef}>
-          <Button
-            variant={ButtonVariant.Secondary}
-            size={ButtonSize.Sm}
-            className={styles.menuTrigger}
-            aria-expanded={mobileMenuOpen}
-            aria-controls={menuId}
-            onClick={() => setMobileMenuOpen((open) => !open)}
-          >
-            {mobileMenuOpen ? <LuX aria-hidden="true" /> : <LuMenu aria-hidden="true" />}
-            Меню
-          </Button>
-        </span>
-        {isLoggedIn ? (
-          <HeaderProfileMenu
-            name={user.name}
-            avatarUrl={getMediaUrl(user.UserProfile?.photo)}
-            onSignOut={onSignOut}
-            availableRoutes={availableRoutes}
-          />
-        ) : (
-          isRouteAvailable('signin') && (
-            <HeaderNavLink page="signin" label="Войти" mobile onSelect={closeMobileMenu} />
-          )
-        )}
-      </div>
-
-      {mobileMenuOpen && (
-        <nav id={menuId} className={styles.mobileMenu} aria-label="Мобильное меню">
-          {primaryItems
-            .filter(({ page }) => isRouteAvailable(page))
-            .map(({ page, label }) => (
-              <HeaderNavLink
-                key={page}
-                page={page}
-                label={label}
-                mobile
-                onSelect={closeMobileMenu}
-              />
-            ))}
-          {(isLoggedIn ? memberMobileItems : guestMobileItems)
-            .filter(({ page }) => isRouteAvailable(page))
-            .map(({ page, label }) => (
-              <HeaderNavLink
-                key={page}
-                page={page}
-                label={label}
-                mobile
-                onSelect={closeMobileMenu}
-              />
-            ))}
-          {isLoggedIn && onSignOut && (
-            <Button
-              variant={ButtonVariant.Text}
-              className={styles.mobileSignOut}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onSignOut();
-              }}
-            >
-              Выйти
-            </Button>
+          ) : (
+            isRouteAvailable('signin') && (
+              <HeaderNavLink page="signin" label="Войти" mobile onSelect={closeMobileMenu} />
+            )
           )}
-        </nav>
-      )}
-    </header>
+        </div>
+
+        {mobileMenuOpen && (
+          <nav id={menuId} className={styles.mobileMenu} aria-label="Мобильное меню">
+            {primaryItems
+              .filter(({ page }) => isRouteAvailable(page))
+              .map(({ page, label }) => (
+                <HeaderNavLink
+                  key={page}
+                  page={page}
+                  label={label}
+                  mobile
+                  onSelect={closeMobileMenu}
+                />
+              ))}
+            {(isLoggedIn ? memberMobileItems : guestMobileItems)
+              .filter(({ page }) => isRouteAvailable(page))
+              .map(({ page, label }) => (
+                <HeaderNavLink
+                  key={page}
+                  page={page}
+                  label={label}
+                  mobile
+                  onSelect={closeMobileMenu}
+                />
+              ))}
+            {isLoggedIn && onSignOut && (
+              <Button
+                variant={ButtonVariant.Text}
+                className={styles.mobileSignOut}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onSignOut();
+                }}
+              >
+                Выйти
+              </Button>
+            )}
+          </nav>
+        )}
+      </header>
+      <EmailVerificationBanner />
+    </>
   );
 }

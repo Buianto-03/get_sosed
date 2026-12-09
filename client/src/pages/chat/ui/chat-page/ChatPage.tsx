@@ -29,6 +29,7 @@ export interface ChatPageProps {
   historyError?: string | null;
   awaitingConnection?: boolean;
   sendFailed?: boolean;
+  sendFailureMessage?: string;
   hasOlder?: boolean;
   olderDisabled?: boolean;
   lastPageId?: string | null;
@@ -52,6 +53,7 @@ export function ChatPage({
   historyError,
   awaitingConnection,
   sendFailed,
+  sendFailureMessage,
   hasOlder,
   olderDisabled,
   lastPageId,
@@ -131,6 +133,7 @@ export function ChatPage({
               onRetry={onRetryHistory}
               awaitingConnection={awaitingConnection}
               sendFailed={sendFailed}
+              sendFailureMessage={sendFailureMessage}
               hasOlder={hasOlder}
               olderDisabled={olderDisabled}
               lastPageId={lastPageId}

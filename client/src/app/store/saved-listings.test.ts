@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UserRole } from '@entities/session/model/authModel';
 import axiosInstance from '@shared/api/client';
 import likeService from '@entities/like/api/likeService';
 import { clearAuth, setAccessToken, setSession } from '@entities/session/model/authSlice';
@@ -42,7 +43,7 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 }
 const login = (id: number): void => {
   store.dispatch(
-    setSession({ accessToken: 'token', user: { id, name: 'User', email: 'a@b.c', roleId: 1 } }),
+    setSession({ accessToken: 'token', user: { id, name: 'User', email: 'a@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' } }),
   );
 };
 const ready = async (): Promise<void> => {
@@ -156,7 +157,7 @@ describe('shared saved listings', () => {
       checkAuthThunk.fulfilled(
         {
           accessToken: 'other-token',
-          user: { id: 2, name: 'Other', email: 'other@b.c', roleId: 1 },
+          user: { id: 2, name: 'Other', email: 'other@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' },
         },
         'restore',
         undefined,

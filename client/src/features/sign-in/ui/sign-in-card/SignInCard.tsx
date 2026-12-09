@@ -23,6 +23,7 @@ interface SignInCardProps {
   onEmailChange: (email: string) => void;
   onPasswordChange: (password: string) => void;
   onSubmit: () => void;
+  onForgotPassword: () => void;
   onRegister: () => void;
   onBrowseListings: () => void;
 }
@@ -38,6 +39,7 @@ export function SignInCard({
   onEmailChange,
   onPasswordChange,
   onSubmit,
+  onForgotPassword,
   onRegister,
   onBrowseListings,
 }: SignInCardProps): JSX.Element {
@@ -97,6 +99,13 @@ export function SignInCard({
             disabled={disabled}
           >
             Войти
+          </Button>
+          <Button
+            className={styles.signInCard__forgot}
+            variant={ButtonVariant.Text}
+            onClick={onForgotPassword}
+          >
+            Забыли пароль?
           </Button>
           <p className={styles.signInCard__register}>
             Нет аккаунта?{' '}

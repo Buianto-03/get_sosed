@@ -32,6 +32,7 @@ interface ChatThreadProps {
   error?: string | null;
   awaitingConnection?: boolean;
   sendFailed?: boolean;
+  sendFailureMessage?: string;
   hasOlder?: boolean;
   olderDisabled?: boolean;
   lastPageId?: string | null;
@@ -52,6 +53,7 @@ function ChatThreadView({
   error,
   awaitingConnection,
   sendFailed,
+  sendFailureMessage,
   hasOlder,
   olderDisabled,
   lastPageId,
@@ -110,7 +112,11 @@ function ChatThreadView({
       )}
       {awaitingConnection && <Alert>Ожидаем подключения к чату…</Alert>}
       {!awaitingConnection && loading && <Spinner label="Загрузка переписки" />}
-      {sendFailed && <Alert variant={AlertVariant.Error}>Не удалось отправить сообщение.</Alert>}
+      {sendFailed && (
+        <Alert variant={AlertVariant.Error}>
+          {sendFailureMessage ?? 'Не удалось отправить сообщение.'}
+        </Alert>
+      )}
       {error && (
         <>
           <Alert variant={AlertVariant.Error}>{error}</Alert>

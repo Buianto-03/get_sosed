@@ -14,7 +14,7 @@ describe('HTTP client authentication', () => {
     axiosInstance.defaults.adapter = async (config) => {
       const status = config.headers.Authorization === 'Bearer fresh' ? 400 : 403;
       const response = {
-        data: { code: 'INVALID_DATA' },
+        data: status === 400 ? { code: 'INVALID_DATA' } : {},
         status,
         statusText: 'Rejected',
         headers: {},

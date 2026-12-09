@@ -1,5 +1,8 @@
 import React, { useId } from 'react';
+import { Link } from 'react-router-dom';
+import { routes } from '@shared/config/routes';
 import { useFormFeedback } from '@shared/lib/forms/use-form-feedback';
+import { Checkbox } from '@shared/ui/selection/checkbox/Checkbox';
 import { Button, ButtonType, ButtonVariant } from '@shared/ui/button/Button';
 import { Alert, type AlertVariant } from '@shared/ui/feedback/Alert';
 import { Heading, HeadingLevel, HeadingSize } from '@shared/ui/heading/Heading';
@@ -24,7 +27,10 @@ interface SignUpCardProps {
   errors?: Partial<Record<keyof SignUpValues, string>>;
   feedback?: SignUpFeedback;
   loading?: boolean;
+  consent: boolean;
+  consentError?: string;
   onChange: (field: keyof SignUpValues, value: string) => void;
+  onConsentChange: (consent: boolean) => void;
   onSubmit: () => void;
   onSignIn: () => void;
   onBrowseListings: () => void;
@@ -35,7 +41,10 @@ export function SignUpCard({
   errors = {},
   feedback,
   loading = false,
+  consent,
+  consentError,
   onChange,
+  onConsentChange,
   onSubmit,
   onSignIn,
   onBrowseListings,
@@ -110,6 +119,28 @@ export function SignUpCard({
             disabled={loading}
             onChange={(event) => onChange('confirmPassword', event.target.value)}
           />
+          <div>
+            <Checkbox
+              id={`${id}-consent`}
+              label="Я принимаю условия использования и политику конфиденциальности"
+              required
+              checked={consent}
+              error={consentError}
+              disabled={loading}
+              aria-describedby={`${id}-consent-links`}
+              onChange={(event) => onConsentChange(event.target.checked)}
+            />
+            <p id={`${id}-consent-links`} className={styles.signUpCard__consentLinks}>
+              Читать:{' '}
+              <Link to={routes.terms} target="_blank" rel="noopener noreferrer">
+                Условия использования
+              </Link>
+              {' · '}
+              <Link to={routes.privacy} target="_blank" rel="noopener noreferrer">
+                Политика конфиденциальности
+              </Link>
+            </p>
+          </div>
           {feedback && <Alert variant={feedback.variant}>{feedback.message}</Alert>}
           <Button className={styles.signUpCard__submit} type={ButtonType.Submit} loading={loading}>
             Зарегистрироваться

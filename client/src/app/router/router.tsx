@@ -23,6 +23,15 @@ const ListingCreateRoute = React.lazy(
 );
 const PrivacyPage = React.lazy(() => import('@pages/legal/ui/privacy-page/PrivacyPage'));
 const TermsPage = React.lazy(() => import('@pages/legal/ui/terms-page/TermsPage'));
+const VerifyEmailPage = React.lazy(
+  () => import('@pages/verify-email/ui/verify-email-route/VerifyEmailRoute'),
+);
+const ForgotPasswordPage = React.lazy(
+  () => import('@pages/forgot-password/ui/forgot-password-route/ForgotPasswordRoute'),
+);
+const ResetPasswordPage = React.lazy(
+  () => import('@pages/reset-password/ui/reset-password-route/ResetPasswordRoute'),
+);
 const WelcomePage = React.lazy(() => import('@pages/welcome/ui/home-route/HomeRoute'));
 
 export const appRouteObjects: RouteObject[] = [
@@ -110,6 +119,18 @@ export const appRouteObjects: RouteObject[] = [
       {
         path: RoutePattern.Terms,
         element: <TermsPage />,
+      },
+      {
+        path: RoutePattern.VerifyEmail,
+        element: <VerifyEmailPage />,
+      },
+      {
+        path: RoutePattern.ForgotPassword,
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: RoutePattern.ResetPassword,
+        element: <ResetPasswordPage />,
       },
       {
         path: '*',
