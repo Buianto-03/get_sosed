@@ -6,6 +6,10 @@ import {
   type ProfileEditData,
 } from '@features/edit-profile/ui/profile-edit-form/ProfileEditForm';
 import { editUserProfileThunk } from '@features/edit-profile/thunks';
+import { ChangePasswordForm } from '@features/change-password/ui/change-password-form/ChangePasswordForm';
+import { DeleteAccountSection } from '@features/delete-account/ui/delete-account-section/DeleteAccountSection';
+import { Heading, HeadingLevel, HeadingSize } from '@shared/ui/heading/Heading';
+import { Surface, SurfaceElement } from '@shared/ui/surface/Surface';
 import { updateUser } from '@entities/session/model/authSlice';
 import { UserStatus } from '@entities/session/model/authModel';
 import { routes } from '@shared/config/routes';
@@ -71,6 +75,21 @@ export default function ProfileEditRoute(): JSX.Element | null {
           void save(profile, avatar);
         }}
       />
+      <Surface as={SurfaceElement.Section} className={styles.profile__edit_section}>
+        <Heading level={HeadingLevel.H2} size={HeadingSize.Md}>
+          Безопасность
+        </Heading>
+        <ChangePasswordForm />
+      </Surface>
+      <Surface
+        as={SurfaceElement.Section}
+        className={`${styles.profile__edit_section} ${styles.profile__edit_section_danger}`}
+      >
+        <Heading level={HeadingLevel.H2} size={HeadingSize.Md}>
+          Удаление аккаунта
+        </Heading>
+        <DeleteAccountSection />
+      </Surface>
     </div>
   );
 }
