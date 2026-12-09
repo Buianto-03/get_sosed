@@ -399,24 +399,35 @@ test('WebSocket heartbeat pings live sockets, terminates dead ones and stops on 
   assert.deepEqual(cleared, [1]);
 });
 
-test('WebSocket rate limit rejects more than 20 messages in 10 seconds', async () => {
-  const calls = [];
+test('WebSocket rate limit rejects more than 20 ADD_MESSAGE in 10 seconds and ignores history and initialize', async () => {
+  const sent = [];
   const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': { getMessages: async (...args) => { calls.push(args); return []; } },
+    '../service/chatService': {
+      getMessages: async () => [],
+      getHistoryPage: async () => ({ messages: [], hasMore: false, nextCursor: null }),
+      sendMessage: async (...args) => { sent.push(args); return { id: sent.length }; },
+    },
   });
   const socket = new FakeSocket();
   connect(socket, {}, { id: 1, name: 'Anna' });
-  socket.events.length = 0;
-  for (let index = 0; index < 20; index += 1) {
+  for (let index = 0; index < 30; index += 1) {
     await socket.receive({ type: 'INITIALIZE', payload: { receiverId: 2 } });
+    await socket.receive({ type: 'GET_HISTORY_PAGE', payload: { receiverId: 2, requestId: `h-${index}` } });
   }
-  assert.equal(calls.length, 20);
+  assert.ok(!socket.events.some((event) => event.code === 'TOO_MANY_REQUESTS'));
+  for (let index = 0; index < 20; index += 1) {
+    await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 2, text: 'Hi' } });
+  }
+  assert.equal(sent.length, 20);
   socket.events.length = 0;
-  await socket.receive({ type: 'INITIALIZE', payload: { receiverId: 2 } });
-  assert.equal(calls.length, 20);
+  await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 2, text: 'Hi' } });
+  assert.equal(sent.length, 20);
   assert.equal(socket.events.length, 1);
   assert.equal(socket.events[0].type, 'CHAT_ERROR');
   assert.equal(socket.events[0].code, 'TOO_MANY_REQUESTS');
+  socket.events.length = 0;
+  await socket.receive({ type: 'GET_HISTORY_PAGE', payload: { receiverId: 2, requestId: 'h-after' } });
+  assert.equal(socket.events[0].type, 'HISTORY_PAGE');
 });
 
 test('ADD_MESSAGE from an unverified user returns EMAIL_NOT_VERIFIED with the original identifiers and saves nothing', async () => {
@@ -479,23 +490,19 @@ test('unverified users can still read history and verification check failures re
 
 test('rate-limited CHAT_ERROR echoes the receiverId and requestId of the rejected message', async () => {
   const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': { getMessages: async () => [] },
+    '../service/chatService': { sendMessage: async () => ({ id: 1 }) },
   });
   const socket = new FakeSocket();
   connect(socket, {}, { id: 1, name: 'Anna' });
   for (let index = 0; index < 20; index += 1) {
-    await socket.receive({ type: 'INITIALIZE', payload: { receiverId: 2 } });
+    await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 2, text: 'Hi' } });
   }
   socket.events.length = 0;
   await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 5, requestId: 'send-9', text: 'Hi' } });
-  await socket.receive({ type: 'GET_HISTORY_PAGE', payload: { receiverId: 6, requestId: 'history-3' } });
   await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 'bad', requestId: '  ' } });
-  await socket.handlers.get('message')(Buffer.from('not json'));
   const payload = 'Слишком много запросов. Подождите немного.';
   assert.deepEqual(socket.events, [
     { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', requestId: 'send-9', receiverId: 5, payload },
-    { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', requestId: 'history-3', receiverId: 6, payload },
-    { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', receiverId: 0, payload },
     { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', receiverId: 0, payload },
   ]);
 });
@@ -533,4 +540,30 @@ test('revoked sessions close only the user sockets opened with an older version 
   assert.deepEqual(fresh.closed, [4001, 'Session revoked']);
   assert.equal(other.closed, undefined);
   assert.equal(typeof connect.closeAll, 'function');
+});
+
+test('a socket whose upgrade check straddled a revocation is closed on connect', () => {
+  let revoke;
+  const connect = load('../build/src/ws/connection.js', {
+    '../service/chatService': {},
+    '../service/sessionService': { onSessionsRevoked: (listener) => { revoke = listener; return () => {}; } },
+  });
+  const open = (userId, tokenVersion) => {
+    const socket = new FakeSocket();
+    socket.close = (code, reason) => { socket.closed = [code, reason]; };
+    socket.terminate = () => {};
+    connect(socket, {}, { id: userId, name: `User ${userId}` }, tokenVersion);
+    return socket;
+  };
+  revoke(1, 3);
+  assert.deepEqual(open(1, 2).closed, [4001, 'Session revoked']);
+  assert.deepEqual(open(1, null).closed, [4001, 'Session revoked']);
+  assert.equal(open(1, 3).closed, undefined);
+  assert.equal(open(2, 0).closed, undefined);
+  // A lower later revocation never lowers the remembered version.
+  revoke(1, 1);
+  assert.deepEqual(open(1, 2).closed, [4001, 'Session revoked']);
+  // Deletion wins over any version.
+  revoke(1, null);
+  assert.deepEqual(open(1, 99).closed, [4001, 'Session revoked']);
 });

@@ -52,15 +52,68 @@ const closeSocket = (socket: WebSocket, code: number, reason: string) => {
   setTimeout(() => socket.terminate(), FORCE_TERMINATE_DELAY_MS).unref?.();
 };
 
+// Latest revocation per user, remembered briefly so a socket whose upgrade
+// check straddled the revocation is still closed in connect(). Only the window
+// of an in-flight upgrade matters, so entries expire and the map is bounded.
+const REVOCATION_TTL_MS = 60_000;
+const REVOCATION_MAX_ENTRIES = 1_000;
+const revocations = new Map<
+  number,
+  { tokenVersion: number | null; at: number }
+>();
+
+const pruneRevocations = (now: number) => {
+  for (const [userId, { at }] of revocations) {
+    if (now - at < REVOCATION_TTL_MS) {
+      break;
+    }
+    revocations.delete(userId);
+  }
+  while (revocations.size > REVOCATION_MAX_ENTRIES) {
+    revocations.delete(revocations.keys().next().value as number);
+  }
+};
+
+const rememberRevocation = (userId: number, tokenVersion: number | null) => {
+  const now = Date.now();
+  const previous = revocations.get(userId);
+  let latest = tokenVersion;
+  if (previous && previous.tokenVersion === null) {
+    latest = null;
+  } else if (previous && tokenVersion !== null) {
+    latest = Math.max(previous.tokenVersion as number, tokenVersion);
+  }
+  // Re-insert so the Map stays ordered by time of the latest update.
+  revocations.delete(userId);
+  revocations.set(userId, { tokenVersion: latest, at: now });
+  pruneRevocations(now);
+};
+
+const isRevoked = (
+  tokenVersion: number | null,
+  revokedVersion: number | null,
+) =>
+  revokedVersion === null ||
+  tokenVersion === null ||
+  tokenVersion < revokedVersion;
+
+const isRevokedSession = (userId: number, tokenVersion: number | null) => {
+  pruneRevocations(Date.now());
+  const revocation = revocations.get(userId);
+  return (
+    revocation !== undefined &&
+    isRevoked(tokenVersion, revocation.tokenVersion)
+  );
+};
+
 // Ends a user's sockets opened with a session version older than
 // `tokenVersion`; null (deleted account) ends all of them.
 const closeUserConnections = (userId: number, tokenVersion: number | null) => {
+  rememberRevocation(userId, tokenVersion);
   [...connections.values()].forEach((connection) => {
     if (
       connection.user.id === userId &&
-      (tokenVersion === null ||
-        connection.tokenVersion === null ||
-        connection.tokenVersion < tokenVersion)
+      isRevoked(connection.tokenVersion, tokenVersion)
     ) {
       closeSocket(connection.ws, SESSION_REVOKED_CLOSE_CODE, 'Session revoked');
     }
@@ -101,6 +154,11 @@ const connect = (
   user: AuthUser,
   tokenVersion: number | null = null,
 ) => {
+  // A revocation may have run while the upgrade was still being verified.
+  if (isRevokedSession(user.id, tokenVersion)) {
+    closeSocket(socket, SESSION_REVOKED_CLOSE_CODE, 'Session revoked');
+    return;
+  }
   // Multiple browser tabs for one user can stay connected independently.
   const key = socket;
   connections.set(key, { ws: socket, user, tokenVersion });
@@ -123,20 +181,23 @@ const connect = (
   let recentMessages: number[] = [];
   socket.on('message', async (raw) => {
     const action = parseAction(raw);
-    const now = Date.now();
-    recentMessages = recentMessages.filter(
-      (time) => now - time < RATE_LIMIT_WINDOW_MS,
-    );
-    if (recentMessages.length >= RATE_LIMIT_MAX_MESSAGES) {
-      send(socket, {
-        type: 'CHAT_ERROR',
-        code: 'TOO_MANY_REQUESTS',
-        ...getEcho(action),
-        payload: 'Слишком много запросов. Подождите немного.',
-      });
-      return;
+    // Only sent messages count toward the limit; history and initial loads do not.
+    if (action?.type === 'ADD_MESSAGE') {
+      const now = Date.now();
+      recentMessages = recentMessages.filter(
+        (time) => now - time < RATE_LIMIT_WINDOW_MS,
+      );
+      if (recentMessages.length >= RATE_LIMIT_MAX_MESSAGES) {
+        send(socket, {
+          type: 'CHAT_ERROR',
+          code: 'TOO_MANY_REQUESTS',
+          ...getEcho(action),
+          payload: 'Слишком много запросов. Подождите немного.',
+        });
+        return;
+      }
+      recentMessages.push(now);
     }
-    recentMessages.push(now);
     let receiverId = 0;
     let requestId: string | undefined;
     try {

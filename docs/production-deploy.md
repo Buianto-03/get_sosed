@@ -124,6 +124,19 @@ UPDATE "Users" SET "roleId" = (SELECT id FROM "Roles" WHERE name='Admin') WHERE 
 (только для `dist/*.html` и SPA-fallback). `/api/`, `/ws`, `/images/` получают
 заголовки от `helmet` в Express без CSP.
 
+Referrer-Policy задаётся отдельными snippet-ами, чтобы в каждом `location`
+был ровно один заголовок: `client/nginx-referrer-policy.conf`
+(`strict-origin-when-cross-origin`, для `location /`) и
+`client/nginx-referrer-policy-none.conf` (`no-referrer`, для
+`= /verify-email` и `= /reset-password`, где в query лежит одноразовый токен).
+Express делает то же для SPA-fallback этих путей. Журналы: nginx пишет access
+log в формате `redacted` (без Referer, `token=` в URL заменяется на
+`[REDACTED]`), Express (`morgan`) заменяет `token=` в URL и referrer.
+
+WebSocket: `PUBLIC_URL` сравнивается с `Origin` точно, поэтому приложение нужно
+открывать ровно по origin из `PUBLIC_URL` (в dev compose это
+`http://localhost:8082`; `http://127.0.0.1:8082` получит 403 на `/ws`).
+
 CSP сейчас работает в режиме `Content-Security-Policy-Report-Only`: нарушения
 видны в консоли браузера, но ничего не блокируется. Политика хранится в
 `csp.ts`, копия строки в snippet; тест `server/tests/csp.test.js` падает, если

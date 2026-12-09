@@ -86,7 +86,7 @@ test('listing DELETE reaches the controller while listing GET and like DELETE re
     './router/listingRouter': listingRouter,
     './router/userRouter': noop,
     './router/likeRouter': likeRouter,
-    './configs/csp': { setCspHeader: noop, cspMiddleware: noop },
+    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './utils/accessLog': {},
     './ws/upgrade': noop,
     './ws/wsServer': { on() {} },
     './ws/connection': noop,

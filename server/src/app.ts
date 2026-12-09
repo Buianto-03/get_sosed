@@ -15,6 +15,7 @@ import wsServer = require('./ws/wsServer');
 import connection = require('./ws/connection');
 import likeRouter = require('./router/likeRouter');
 import csp = require('./configs/csp');
+import accessLog = require('./utils/accessLog');
 
 const BODY_LIMIT = '100kb';
 
@@ -35,7 +36,13 @@ app.use(
     limit: BODY_LIMIT,
   }),
 );
-app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+app.use(
+  morgan(
+    process.env.NODE_ENV === 'production'
+      ? accessLog.combinedRedacted
+      : accessLog.devRedacted,
+  ),
+);
 app.use(express.json({ limit: BODY_LIMIT }));
 app.use(cookieParser());
 
@@ -63,7 +70,22 @@ app.use(
     },
   }),
 );
-app.get('/*', csp.cspMiddleware, (req, res) => {
+// Pages opened from e-mail links carry a one-time token in the query string:
+// their subrequests must not leak it through the Referer header. helmet's
+// global Referrer-Policy is overwritten, not duplicated.
+const NO_REFERRER_PATHS = new Set(['/reset-password', '/verify-email']);
+const noReferrerForTokenPages = (
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction,
+) => {
+  if (NO_REFERRER_PATHS.has(req.path)) {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+  }
+  next();
+};
+
+app.get('/*', noReferrerForTokenPages, csp.cspMiddleware, (req, res) => {
   res.sendFile(path.join(serverRoot, 'dist', 'index.html'));
 });
 
