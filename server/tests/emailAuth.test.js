@@ -57,7 +57,9 @@ function setup({ mailError } = {}) {
   const now = { value: new Date('2026-12-10T10:00:00.000Z') };
   const users = [{
     id: 7, name: 'Anna', email: 'anna@example.com', hashpass: 'old-hash', emailVerifiedAt: null,
+    tokenVersion: 0,
   }];
+  const revocations = [];
   const tokens = createTable([]);
   tokens.create = async (values) => {
     tokens.rows.push({ id: tokens.rows.length + 1, usedAt: null, ...values });
@@ -75,13 +77,25 @@ function setup({ mailError } = {}) {
       return instance(users.find((row) => row.email === options.where.email)) ?? null;
     },
   };
-  const db = { transaction: async (callback) => callback({ LOCK: { UPDATE: 'UPDATE' } }) };
+  // Runs afterCommit hooks only when the callback succeeds, like Sequelize.
+  const db = {
+    transaction: async (callback) => {
+      const hooks = [];
+      const result = await callback({ LOCK: { UPDATE: 'UPDATE' }, afterCommit: (hook) => hooks.push(hook) });
+      hooks.forEach((hook) => hook());
+      return result;
+    },
+  };
   const emailTokenService = new (load('../build/src/service/emailTokenService.js', {
     sequelize, crypto, '../../db/models': {},
   }).constructor)(tokens, crypto, () => new Date(now.value));
   const passwordService = new (load('../build/src/service/passwordService.js', {
-    bcrypt: {}, '../../db/models': {},
-  }).constructor)(user, { hash: async (password, rounds) => `hash:${password}:${rounds}` });
+    bcrypt: {}, '../../db/models': {}, './sessionService': {},
+  }).constructor)(
+    user,
+    { hash: async (password, rounds) => `hash:${password}:${rounds}` },
+    { notifySessionsRevoked: (...args) => revocations.push(args) },
+  );
   const mailService = {
     async sendVerificationEmail(to, name, token) {
       letters.push({ kind: 'verify', to, name, token });
@@ -103,7 +117,7 @@ function setup({ mailError } = {}) {
     './passwordService': {},
   }, logs);
   const service = new exported.constructor(db, user, emailTokenService, mailService, passwordService);
-  return { service, users, tokens, letters, lookups, logs, now };
+  return { service, users, tokens, letters, lookups, logs, now, revocations };
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -214,6 +228,9 @@ test('password reset sets a new hash, marks the email verified and the token can
   await env.service.resetPassword(token, 'newpassword1');
   assert.equal(env.users[0].hashpass, 'hash:newpassword1:10');
   assert.ok(env.users[0].emailVerifiedAt);
+  // The version bump revokes every session issued before the reset.
+  assert.equal(env.users[0].tokenVersion, 1);
+  assert.deepEqual(env.revocations, [[7, 1]]);
   await rejectsWith(env.service.resetPassword(token, 'otherpassword2'), 400, 'INVALID_TOKEN');
   assert.equal(env.users[0].hashpass, 'hash:newpassword1:10');
 });

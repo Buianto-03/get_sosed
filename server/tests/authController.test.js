@@ -32,10 +32,16 @@ function setup(signupService, generateTokens = () => ({}), loginService = {}, em
     '../service/signupService': {},
     '../service/loginService': {},
     '../service/emailAuthService': {},
-    '../utils/generateTokens': generateTokens,
+    '../service/sessionService': {},
     '../configs/cookiesConfig': cookiesConfig,
   }, logs);
-  const controller = new exported.constructor(signupService, loginService, emailAuthService);
+  // Login and signup issue tokens only through sessionService.startSession.
+  const sessionService = {
+    startSession: async (user) => ({ ...generateTokens({ user }), user }),
+  };
+  const controller = new exported.constructor(
+    signupService, loginService, emailAuthService, sessionService,
+  );
   return { controller, logs, cookiesConfig };
 }
 

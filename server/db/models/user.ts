@@ -25,6 +25,7 @@ const createUser = (
     declare roleId: number | null;
     declare emailVerifiedAt: CreationOptional<Date | null>;
     declare consentAt: CreationOptional<Date | null>;
+    declare tokenVersion: CreationOptional<number>;
     declare createdAt: CreationOptional<Date>;
     declare updatedAt: CreationOptional<Date>;
     declare UserProfile?: NonAttribute<
@@ -71,6 +72,11 @@ const createUser = (
       roleId: DataTypes.INTEGER,
       emailVerifiedAt: { type: DataTypes.DATE, allowNull: true },
       consentAt: { type: DataTypes.DATE, allowNull: true },
+      tokenVersion: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
     },
     {
       sequelize,

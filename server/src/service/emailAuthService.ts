@@ -153,13 +153,13 @@ class EmailAuthService {
       if (userId === null) {
         throw invalidToken();
       }
-      const isUpdated = await this.passwordService.updatePassword(
+      const tokenVersion = await this.passwordService.updatePassword(
         userId,
         hashpass,
         transaction,
         { markEmailVerified: true },
       );
-      if (!isUpdated) {
+      if (tokenVersion === null) {
         throw invalidToken();
       }
     });

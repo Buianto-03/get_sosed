@@ -40,8 +40,9 @@ function createProfileService(sequelize, user, userProfile) {
     'fs/promises': {},
     sharp: {},
     '../../db/models': {},
+    './ownUserService': {},
   });
-  return new exported.constructor(sequelize, user, userProfile);
+  return new exported.constructor(sequelize, user, userProfile, {});
 }
 
 function response() {

@@ -172,9 +172,9 @@ function setup(options = {}) {
   const ownUserService = new (loadService('ownUserService', { '../../db/models': {} }))(
     models.User, models.UserProfile, models.Role,
   );
-  const passwordService = new (loadService('passwordService', { bcrypt: {}, '../../db/models': {} }))(
-    models.User, {},
-  );
+  const passwordService = new (loadService('passwordService', {
+    bcrypt: {}, '../../db/models': {}, './sessionService': {},
+  }))(models.User, {}, {});
   const emailAuthService = {
     sendVerification: async (user) => {
       events.push('sendVerification');

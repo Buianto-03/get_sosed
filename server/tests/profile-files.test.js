@@ -9,7 +9,6 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
   const logs = [];
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   const result = { id: 7 };
-  let reads = 0;
   let savedValues;
   const dependencies = {
     crypto: { randomUUID: () => 'new-photo' },
@@ -30,6 +29,7 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
       },
     },
     '../../db/models': {},
+    './ownUserService': {},
     '../utils/appError': require('../build/src/utils/appError'),
   };
   const sandbox = {
@@ -50,7 +50,7 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
         throw error;
       }
     } },
-    { findByPk: async () => (++reads === 1 ? {} : result) },
+    { findByPk: async () => ({}) },
     { findOrCreate: async () => [{
       photo: previousPhoto,
       update: async (values) => {
@@ -61,6 +61,7 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
         }
       },
     }] },
+    { findOwnUser: async () => result },
   );
   return { service, result, events, logs, savedValues: () => savedValues };
 }

@@ -2,6 +2,8 @@ import type { IncomingMessage } from 'node:http';
 import type WebSocket from 'ws';
 import type { AuthUser } from '../types/auth';
 import chatService = require('../service/chatService');
+import ownUserService = require('../service/ownUserService');
+import sessionService = require('../service/sessionService');
 
 interface ChatAction {
   type?: string;
@@ -19,8 +21,17 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 const RATE_LIMIT_WINDOW_MS = 10_000;
 const RATE_LIMIT_MAX_MESSAGES = 20;
 const FORCE_TERMINATE_DELAY_MS = 2_000;
+// Application close code: the session was revoked (password change, reset or
+// account deletion); the client must refresh before reconnecting.
+const SESSION_REVOKED_CLOSE_CODE = 4001;
 
-const connections = new Map<WebSocket, { ws: WebSocket; user: AuthUser }>();
+interface ChatConnection {
+  ws: WebSocket;
+  user: AuthUser;
+  tokenVersion: number | null;
+}
+
+const connections = new Map<WebSocket, ChatConnection>();
 
 const send = (socket: WebSocket, action: object) => {
   if (socket.readyState === 1) {
@@ -36,14 +47,63 @@ const broadcastOnline = () => {
   connections.forEach(({ ws }) => send(ws, { type: 'SET_USERS', payload }));
 };
 
+const closeSocket = (socket: WebSocket, code: number, reason: string) => {
+  socket.close(code, reason);
+  setTimeout(() => socket.terminate(), FORCE_TERMINATE_DELAY_MS).unref?.();
+};
+
+// Ends a user's sockets opened with a session version older than
+// `tokenVersion`; null (deleted account) ends all of them.
+const closeUserConnections = (userId: number, tokenVersion: number | null) => {
+  [...connections.values()].forEach((connection) => {
+    if (
+      connection.user.id === userId &&
+      (tokenVersion === null ||
+        connection.tokenVersion === null ||
+        connection.tokenVersion < tokenVersion)
+    ) {
+      closeSocket(connection.ws, SESSION_REVOKED_CLOSE_CODE, 'Session revoked');
+    }
+  });
+};
+
+sessionService.onSessionsRevoked(closeUserConnections);
+
+const toPositiveId = (value: unknown) => {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+};
+
+const parseAction = (raw: WebSocket.RawData) => {
+  try {
+    const action: unknown = JSON.parse(raw.toString());
+    return typeof action === 'object' && action !== null
+      ? (action as ChatAction)
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+// Identifiers echoed in CHAT_ERROR before full validation (rate limit,
+// unverified email) so the client can settle the pending request.
+const getEcho = (action: ChatAction | null) => {
+  const requestId = action?.payload?.requestId;
+  return {
+    ...(typeof requestId === 'string' && requestId.trim() ? { requestId } : {}),
+    receiverId: toPositiveId(action?.payload?.receiverId),
+  };
+};
+
 const connect = (
   socket: WebSocket,
   request: IncomingMessage,
   user: AuthUser,
+  tokenVersion: number | null = null,
 ) => {
   // Multiple browser tabs for one user can stay connected independently.
   const key = socket;
-  connections.set(key, { ws: socket, user });
+  connections.set(key, { ws: socket, user, tokenVersion });
   broadcastOnline();
 
   let alive = true;
@@ -62,6 +122,7 @@ const connect = (
 
   let recentMessages: number[] = [];
   socket.on('message', async (raw) => {
+    const action = parseAction(raw);
     const now = Date.now();
     recentMessages = recentMessages.filter(
       (time) => now - time < RATE_LIMIT_WINDOW_MS,
@@ -70,7 +131,7 @@ const connect = (
       send(socket, {
         type: 'CHAT_ERROR',
         code: 'TOO_MANY_REQUESTS',
-        receiverId: 0,
+        ...getEcho(action),
         payload: 'Слишком много запросов. Подождите немного.',
       });
       return;
@@ -79,7 +140,10 @@ const connect = (
     let receiverId = 0;
     let requestId: string | undefined;
     try {
-      const { type, payload } = JSON.parse(raw.toString()) as ChatAction;
+      if (!action) {
+        throw new Error('Invalid chat action');
+      }
+      const { type, payload } = action;
       if (type === 'GET_HISTORY_PAGE') {
         const requestedReceiverId = payload?.receiverId;
         const requestedId = payload?.requestId;
@@ -121,6 +185,15 @@ const connect = (
         const messages = await chatService.getMessages(user.id, receiverId);
         send(socket, { type: 'SET_MESSAGES', receiverId, payload: messages });
       } else if (type === 'ADD_MESSAGE') {
+        if (!(await ownUserService.isEmailVerified(user.id))) {
+          send(socket, {
+            type: 'CHAT_ERROR',
+            code: 'EMAIL_NOT_VERIFIED',
+            ...getEcho(action),
+            payload: 'Подтвердите email, чтобы отправлять сообщения.',
+          });
+          return;
+        }
         const message = await chatService.sendMessage(
           user.id,
           receiverId,
@@ -152,11 +225,10 @@ const connect = (
 };
 
 // Closes every open chat socket during graceful shutdown.
-connect.closeAll = () => {
+const closeAll = () => {
   [...connections.values()].forEach(({ ws }) => {
-    ws.close(1001, 'Server shutting down');
-    setTimeout(() => ws.terminate(), FORCE_TERMINATE_DELAY_MS).unref?.();
+    closeSocket(ws, 1001, 'Server shutting down');
   });
 };
 
-export = connect;
+export = Object.assign(connect, { closeAll, closeUserConnections });

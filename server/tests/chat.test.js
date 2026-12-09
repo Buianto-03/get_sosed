@@ -5,8 +5,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { Op } = require('sequelize');
 
-function load(file, dependencies, logs = [], timers = {}) {
+const connectionDefaults = {
+  '../service/ownUserService': { isEmailVerified: async () => true },
+  '../service/sessionService': { onSessionsRevoked: () => () => {} },
+};
+
+function load(file, overrides, logs = [], timers = {}) {
   const filename = path.resolve(__dirname, file);
+  const dependencies = { ...connectionDefaults, ...overrides };
   const sandbox = {
     setInterval: timers.setInterval ?? (() => ({ unref() {} })),
     clearInterval: timers.clearInterval ?? (() => {}),
@@ -411,4 +417,120 @@ test('WebSocket rate limit rejects more than 20 messages in 10 seconds', async (
   assert.equal(socket.events.length, 1);
   assert.equal(socket.events[0].type, 'CHAT_ERROR');
   assert.equal(socket.events[0].code, 'TOO_MANY_REQUESTS');
+});
+
+test('ADD_MESSAGE from an unverified user returns EMAIL_NOT_VERIFIED with the original identifiers and saves nothing', async () => {
+  const sent = [];
+  const checked = [];
+  const connect = load('../build/src/ws/connection.js', {
+    '../service/chatService': { sendMessage: async (...args) => { sent.push(args); return {}; } },
+    '../service/ownUserService': { isEmailVerified: async (id) => { checked.push(id); return false; } },
+  });
+  const socket = new FakeSocket();
+  const receiver = new FakeSocket();
+  connect(socket, {}, { id: 1, name: 'Anna' });
+  connect(receiver, {}, { id: 2, name: 'Boris' });
+  socket.events.length = 0;
+  receiver.events.length = 0;
+  await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 2, requestId: 'send-1', text: 'Hello' } });
+  await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 2, text: 'Hello' } });
+  assert.deepEqual(socket.events, [
+    {
+      type: 'CHAT_ERROR', code: 'EMAIL_NOT_VERIFIED', requestId: 'send-1', receiverId: 2,
+      payload: 'Подтвердите email, чтобы отправлять сообщения.',
+    },
+    {
+      type: 'CHAT_ERROR', code: 'EMAIL_NOT_VERIFIED', receiverId: 2,
+      payload: 'Подтвердите email, чтобы отправлять сообщения.',
+    },
+  ]);
+  assert.deepEqual(receiver.events, []);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(checked, [1, 1]);
+});
+
+test('unverified users can still read history and verification check failures return a generic CHAT_ERROR', async () => {
+  const failure = new Error('private database diagnostic');
+  const logs = [];
+  let isVerifiedResult = false;
+  const connect = load('../build/src/ws/connection.js', {
+    '../service/chatService': { getMessages: async () => [] },
+    '../service/ownUserService': {
+      isEmailVerified: async () => {
+        if (isVerifiedResult === null) {
+          throw failure;
+        }
+        return isVerifiedResult;
+      },
+    },
+  }, logs);
+  const socket = new FakeSocket();
+  connect(socket, {}, { id: 1, name: 'Anna' });
+  socket.events.length = 0;
+  await socket.receive({ type: 'INITIALIZE', payload: { receiverId: 2 } });
+  assert.deepEqual(socket.events, [{ type: 'SET_MESSAGES', receiverId: 2, payload: [] }]);
+  isVerifiedResult = null;
+  await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 2, text: 'Hello' } });
+  assert.deepEqual(socket.events.at(-1), {
+    type: 'CHAT_ERROR', receiverId: 2, payload: 'Не удалось выполнить запрос чата.',
+  });
+  assert.equal(logs.at(-1)[1], failure);
+});
+
+test('rate-limited CHAT_ERROR echoes the receiverId and requestId of the rejected message', async () => {
+  const connect = load('../build/src/ws/connection.js', {
+    '../service/chatService': { getMessages: async () => [] },
+  });
+  const socket = new FakeSocket();
+  connect(socket, {}, { id: 1, name: 'Anna' });
+  for (let index = 0; index < 20; index += 1) {
+    await socket.receive({ type: 'INITIALIZE', payload: { receiverId: 2 } });
+  }
+  socket.events.length = 0;
+  await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 5, requestId: 'send-9', text: 'Hi' } });
+  await socket.receive({ type: 'GET_HISTORY_PAGE', payload: { receiverId: 6, requestId: 'history-3' } });
+  await socket.receive({ type: 'ADD_MESSAGE', payload: { receiverId: 'bad', requestId: '  ' } });
+  await socket.handlers.get('message')(Buffer.from('not json'));
+  const payload = 'Слишком много запросов. Подождите немного.';
+  assert.deepEqual(socket.events, [
+    { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', requestId: 'send-9', receiverId: 5, payload },
+    { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', requestId: 'history-3', receiverId: 6, payload },
+    { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', receiverId: 0, payload },
+    { type: 'CHAT_ERROR', code: 'TOO_MANY_REQUESTS', receiverId: 0, payload },
+  ]);
+});
+
+test('revoked sessions close only the user sockets opened with an older version and closeUserConnections is exposed', () => {
+  let revoke;
+  const timers = [];
+  const connect = load('../build/src/ws/connection.js', {
+    '../service/chatService': {},
+    '../service/sessionService': { onSessionsRevoked: (listener) => { revoke = listener; return () => {}; } },
+  }, [], { setTimeout: (callback, ms) => { timers.push([callback, ms]); return { unref() {} }; } });
+  const open = (userId, tokenVersion) => {
+    const socket = new FakeSocket();
+    socket.close = (code, reason) => { socket.closed = [code, reason]; };
+    socket.terminate = () => { socket.terminated = true; };
+    connect(socket, {}, { id: userId, name: `User ${userId}` }, tokenVersion);
+    return socket;
+  };
+  const stale = open(1, 0);
+  const legacy = open(1, undefined);
+  const fresh = open(1, 1);
+  const other = open(2, 0);
+  revoke(1, 1);
+  assert.deepEqual(stale.closed, [4001, 'Session revoked']);
+  assert.deepEqual(legacy.closed, [4001, 'Session revoked']);
+  assert.equal(fresh.closed, undefined);
+  assert.equal(other.closed, undefined);
+  assert.equal(timers.length, 2);
+  assert.equal(timers[0][1], 2000);
+  timers[0][0]();
+  assert.equal(stale.terminated, true);
+
+  // Account deletion (null version) closes every socket of the user.
+  connect.closeUserConnections(1, null);
+  assert.deepEqual(fresh.closed, [4001, 'Session revoked']);
+  assert.equal(other.closed, undefined);
+  assert.equal(typeof connect.closeAll, 'function');
 });

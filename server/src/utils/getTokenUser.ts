@@ -25,4 +25,20 @@ function getTokenUser(payload: unknown): AuthUser {
   return payload.user;
 }
 
-export = getTokenUser;
+// Returns the session version of a verified payload, or null when the token
+// predates session versions or carries an invalid value.
+function getTokenVersion(payload: unknown): number | null {
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('ver' in payload) ||
+    typeof payload.ver !== 'number' ||
+    !Number.isSafeInteger(payload.ver) ||
+    payload.ver < 0
+  ) {
+    return null;
+  }
+  return payload.ver;
+}
+
+export = Object.assign(getTokenUser, { getTokenVersion });

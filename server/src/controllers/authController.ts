@@ -5,7 +5,7 @@ import errorDetails = require('../utils/errorDetails');
 import signupServiceInstance = require('../service/signupService');
 import loginServiceInstance = require('../service/loginService');
 import emailAuthServiceInstance = require('../service/emailAuthService');
-import generateTokens = require('../utils/generateTokens');
+import sessionServiceInstance = require('../service/sessionService');
 import cookiesConfig = require('../configs/cookiesConfig');
 
 class AuthController {
@@ -13,6 +13,7 @@ class AuthController {
     private readonly signupService: typeof signupServiceInstance,
     private readonly loginService: typeof loginServiceInstance,
     private readonly emailAuthService: typeof emailAuthServiceInstance,
+    private readonly sessionService: typeof sessionServiceInstance,
   ) {}
 
   sendError(
@@ -37,8 +38,10 @@ class AuthController {
 
   login = async (req: Request, res: Response) => {
     try {
-      const user = await this.loginService.login(req.body);
-      const { accessToken, refreshToken } = generateTokens({ user });
+      const { accessToken, refreshToken, user } =
+        await this.sessionService.startSession(
+          await this.loginService.login(req.body),
+        );
       res
         .cookie('refreshToken', refreshToken, cookiesConfig)
         .json({ accessToken, user });
@@ -71,8 +74,10 @@ class AuthController {
 
   signup = async (req: Request, res: Response) => {
     try {
-      const user = await this.signupService.signup(req.body, req.file);
-      const { accessToken, refreshToken } = generateTokens({ user });
+      const { accessToken, refreshToken, user } =
+        await this.sessionService.startSession(
+          await this.signupService.signup(req.body, req.file),
+        );
       res
         .cookie('refreshToken', refreshToken, cookiesConfig)
         .json({ accessToken, user });
@@ -181,4 +186,5 @@ export = new AuthController(
   signupServiceInstance,
   loginServiceInstance,
   emailAuthServiceInstance,
+  sessionServiceInstance,
 );

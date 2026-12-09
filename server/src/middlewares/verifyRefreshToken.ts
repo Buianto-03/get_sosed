@@ -5,6 +5,8 @@ import getTokenUser = require('../utils/getTokenUser');
 
 require('dotenv').config();
 
+// Verifies the refresh cookie signature only. The refresh handler compares
+// the session version with the database (sessionService).
 function verifyRefreshToken(req: Request, res: AuthResponse, next: NextFunction) {
   try {
     const { refreshToken } = req.cookies;
@@ -14,9 +16,10 @@ function verifyRefreshToken(req: Request, res: AuthResponse, next: NextFunction)
     );
 
     res.locals.user = getTokenUser(payload);
+    res.locals.tokenVersion = getTokenUser.getTokenVersion(payload);
 
     next();
-  } catch (error) {
+  } catch {
     console.log('Invalid refresh token');
     res.clearCookie('refreshToken').sendStatus(401);
   }
