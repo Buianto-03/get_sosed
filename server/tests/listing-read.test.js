@@ -80,7 +80,7 @@ test('top listings use the injected model and preserve the result, fields and ra
   assert.equal(query.limit, 4);
   assert.deepEqual(Array.from(query.attributes.slice(0, -1)), [
     'id', 'title', 'body', 'price', 'floor', 'square', 'rooms',
-    'userId', 'createdAt', 'updatedAt',
+    'userId', 'status', 'createdAt', 'updatedAt',
   ]);
   const [count, alias] = query.attributes.at(-1);
   assert.equal(alias, 'likeCount');

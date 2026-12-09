@@ -116,6 +116,7 @@ function publication(options = {}) {
   };
   const exported = load('../build/src/service/publishListingService.js', {
     sequelize: Sequelize,
+    crypto: require('node:crypto'),
     '../../db/models': {},
     './listingService': {},
     sharp: () => ({
@@ -242,14 +243,16 @@ test('publication awaits ordered photo writes, deduplicates tags and scopes auth
     7,
   );
   assert.equal(rows[0].userId, 7);
-  assert.deepEqual(result.photos, [
-    '/images/listings/listing-42/photo-0.webp',
-    '/images/listings/listing-42/photo-1.webp',
-  ]);
-  assert.deepEqual([...files], [
-    './public/images/listings/listing-42/photo-0.webp',
-    './public/images/listings/listing-42/photo-1.webp',
-  ]);
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  assert.equal(result.photos.length, 2);
+  for (const url of result.photos) {
+    assert.match(url, new RegExp(`^/images/listings/listing-42/${uuid}\\.webp$`));
+  }
+  assert.equal(new Set(result.photos).size, 2);
+  assert.equal(files.size, 2);
+  for (const filePath of files) {
+    assert.match(filePath, new RegExp(`^./public/images/listings/listing-42/${uuid}\\.webp$`));
+  }
   assert.deepEqual(sideEffects, [
     'transaction', 'mkdir', 'writeFile', 'photoRecord',
     'writeFile', 'photoRecord', 'read', 'commit',
@@ -333,7 +336,8 @@ test('publication logs cleanup failures without replacing the original photo-rec
   assert.deepEqual(env.rows, []);
   assert.deepEqual(env.images, []);
   assert.deepEqual(env.sideEffects.slice(-2), ['rollback', 'rm']);
-  assert.deepEqual([...env.files], ['./public/images/listings/listing-42/photo-0.webp']);
+  assert.equal(env.files.size, 1);
+  assert.match([...env.files][0], /^\.\/public\/images\/listings\/listing-42\/[0-9a-f-]{36}\.webp$/);
   assert.deepEqual(env.logs, [
     ['Cannot remove listing photos after rollback:', cleanupError],
   ]);

@@ -144,7 +144,9 @@ class ListingService {
   }
 
   getListingWhere(filters: Filters) {
-    const whereClause: WhereAttributeHash<ListingAttributes> = {};
+    const whereClause: WhereAttributeHash<ListingAttributes> = {
+      status: 'active',
+    };
     if (filters.priceFrom || filters.priceTo) {
       const priceRange: WhereOperators<number> = {};
       if (filters.priceFrom !== undefined) {
@@ -227,6 +229,7 @@ class ListingService {
       throw invalidPagination();
     }
     return this.listing.findAll({
+      where: { status: 'active' },
       limit: pageSize,
       order: [
         ['createdAt', 'DESC'],
@@ -253,6 +256,7 @@ class ListingService {
   async getTopListingsByLikes() {
     try {
       const topListings = await this.listing.findAll({
+        where: { status: 'active' },
         attributes: [
           'id',
           'title',
@@ -262,6 +266,7 @@ class ListingService {
           'square',
           'rooms',
           'userId',
+          'status',
           'createdAt',
           'updatedAt',
           [

@@ -4,12 +4,128 @@ import errorDetails = require('../utils/errorDetails');
 
 import listingServiceInstance = require('../service/listingService');
 import publishListingServiceInstance = require('../service/publishListingService');
+import listingManagementServiceInstance = require('../service/listingManagementService');
+
+const EXPECTED_MANAGEMENT_ERRORS = new Set([
+  '400 INVALID_LISTING_DATA',
+  '403 FORBIDDEN',
+  '403 EMAIL_NOT_VERIFIED',
+  '404 LISTING_NOT_FOUND',
+]);
+
+function parseListingId(value: unknown) {
+  const id = Number(value);
+  return typeof value === 'string' &&
+    /^[1-9]\d*$/.test(value) &&
+    Number.isSafeInteger(id) &&
+    id <= 2 ** 31 - 1
+    ? id
+    : null;
+}
 
 class ListingController {
   constructor(
     private readonly listingService: typeof listingServiceInstance,
     private readonly publishListingService: typeof publishListingServiceInstance,
+    private readonly listingManagementService: typeof listingManagementServiceInstance,
   ) {}
+
+  private sendManagementError(
+    res: Response,
+    error: unknown,
+    failure: { code: string; message: string; log: string },
+  ) {
+    const details = errorDetails(error);
+    if (
+      details.status !== undefined &&
+      details.code !== undefined &&
+      EXPECTED_MANAGEMENT_ERRORS.has(`${details.status} ${details.code}`)
+    ) {
+      return res
+        .status(details.status)
+        .json({ code: details.code, message: details.message });
+    }
+    console.error(failure.log, error);
+    return res
+      .status(500)
+      .json({ code: failure.code, message: failure.message });
+  }
+
+  private listingNotFound(res: Response) {
+    return res
+      .status(404)
+      .json({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' });
+  }
+
+  updateListing = async (req: Request, res: AuthResponse) => {
+    const listingId = parseListingId(req.params.listingId);
+    if (listingId === null) {
+      return this.listingNotFound(res);
+    }
+    try {
+      const files = Array.isArray(req.files) ? req.files : undefined;
+      return res
+        .status(200)
+        .json(
+          await this.listingManagementService.updateListing(
+            listingId,
+            res.locals.user.id,
+            req.body ?? {},
+            files,
+          ),
+        );
+    } catch (error) {
+      return this.sendManagementError(res, error, {
+        code: 'LISTING_UPDATE_FAILED',
+        message: 'Cannot update listing',
+        log: 'Cannot update listing:',
+      });
+    }
+  };
+
+  updateListingStatus = async (req: Request, res: AuthResponse) => {
+    const listingId = parseListingId(req.params.listingId);
+    if (listingId === null) {
+      return this.listingNotFound(res);
+    }
+    try {
+      return res
+        .status(200)
+        .json(
+          await this.listingManagementService.updateStatus(
+            listingId,
+            res.locals.user.id,
+            req.body?.status,
+          ),
+        );
+    } catch (error) {
+      return this.sendManagementError(res, error, {
+        code: 'LISTING_STATUS_UPDATE_FAILED',
+        message: 'Cannot update listing status',
+        log: 'Cannot update listing status:',
+      });
+    }
+  };
+
+  deleteListing = async (req: Request, res: AuthResponse) => {
+    const listingId = parseListingId(req.params.listingId);
+    if (listingId === null) {
+      return this.listingNotFound(res);
+    }
+    try {
+      await this.listingManagementService.deleteListing(
+        listingId,
+        res.locals.user.id,
+      );
+      return res.status(204).end();
+    } catch (error) {
+      return this.sendManagementError(res, error, {
+        code: 'LISTING_DELETE_FAILED',
+        message: 'Cannot delete listing',
+        log: 'Cannot delete listing:',
+      });
+    }
+  };
 
   getListingById = async (req: Request, res: Response) => {
     try {
@@ -167,6 +283,7 @@ class ListingController {
 const listingController = new ListingController(
   listingServiceInstance,
   publishListingServiceInstance,
+  listingManagementServiceInstance,
 );
 
 export = listingController;

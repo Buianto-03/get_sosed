@@ -30,6 +30,7 @@ function setup(publishListingService, listingService = {}) {
   const exported = load('../build/src/controllers/listingController.js', {
     '../service/listingService': {},
     '../service/publishListingService': {},
+    '../service/listingManagementService': {},
     'fs/promises': {},
   }, logs);
   return { controller: new exported.constructor(listingService, publishListingService), logs };
@@ -125,6 +126,7 @@ test('fresh listing errors use a stable safe code and invalid limits return 400'
 test('publication validation errors return 400 with INVALID_LISTING_DATA and a safe message', async () => {
   const service = load('../build/src/service/publishListingService.js', {
     'fs/promises': {},
+    crypto: require('node:crypto'),
     sharp: {},
     sequelize: {},
     '../../db/models': {},
@@ -143,6 +145,7 @@ test('publication validation errors return 400 with INVALID_LISTING_DATA and a s
 test('publication rejects absent files and Multer file dictionaries after validating the body', async () => {
   const service = load('../build/src/service/publishListingService.js', {
     'fs/promises': {},
+    crypto: require('node:crypto'),
     sharp: {},
     sequelize: {},
     '../../db/models': {},
