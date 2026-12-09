@@ -113,3 +113,31 @@ UPDATE "Users" SET "roleId" = (SELECT id FROM "Roles" WHERE name='Admin') WHERE 
 ```
 
 Роль читается из БД на каждый запрос, перелогин не нужен.
+
+## Заголовки безопасности и CSP
+
+Страницу приложения отдаёт nginx клиентского контейнера (и Express при
+`npm start` с собранным клиентом без nginx). Заголовки задаются в
+`client/nginx-security-headers.conf` (подключается в `location /`,
+`= /verify-email`, `= /reset-password` с `include`, так как nginx не наследует
+`add_header` во вложенные `location`) и в `server/src/configs/csp.ts`
+(только для `dist/*.html` и SPA-fallback). `/api/`, `/ws`, `/images/` получают
+заголовки от `helmet` в Express без CSP.
+
+CSP сейчас работает в режиме `Content-Security-Policy-Report-Only`: нарушения
+видны в консоли браузера, но ничего не блокируется. Политика хранится в
+`csp.ts`, копия строки в snippet; тест `server/tests/csp.test.js` падает, если
+они разошлись.
+
+Переключение на боевой режим после проверки `visual-qa` (карта на странице
+объявления и поиска, создание объявления с геокодером, чат по WebSocket, нет
+CSP-нарушений в консоли) делается одним коммитом в двух местах:
+
+1. `server/src/configs/csp.ts`: `CSP_REPORT_ONLY = false`.
+2. `client/nginx-security-headers.conf`: имя заголовка
+   `Content-Security-Policy-Report-Only` заменить на `Content-Security-Policy`.
+
+Если на карте нужны новые источники, добавьте их только в `csp.ts` и перенесите
+строку в snippet (тест покажет ожидаемое значение). Проверка после деплоя:
+`curl -I https://<host>/`, `/assets/<файл>`, `/verify-email`, `/listings/1`
+(должны быть HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, COOP и CSP).

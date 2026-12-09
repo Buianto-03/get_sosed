@@ -14,6 +14,7 @@ import upgradeCb = require('./ws/upgrade');
 import wsServer = require('./ws/wsServer');
 import connection = require('./ws/connection');
 import likeRouter = require('./router/likeRouter');
+import csp = require('./configs/csp');
 
 const BODY_LIMIT = '100kb';
 
@@ -23,7 +24,9 @@ const serverRoot = process.cwd();
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
 app.set('trust proxy', Number.isInteger(trustProxyHops) ? trustProxyHops : 0);
 
-// CSP stays off: the client loads Yandex Maps scripts and tiles.
+// helmet's CSP stays off for the JSON API, /images and /ws: it only matters for
+// HTML. The page CSP (with the Yandex Maps sources) comes from configs/csp and is
+// attached below to the dist handlers only; helmet's other headers still apply.
 app.use(helmet.default({ contentSecurityPolicy: false }));
 app.use(express.static(path.join(serverRoot, 'public')));
 app.use(
@@ -51,8 +54,16 @@ app.use('/api', (req, res) =>
 app.use('/images', (req, res) => res.sendStatus(404));
 app.use('/ws', (req, res) => res.sendStatus(426));
 
-app.use(express.static(path.join(serverRoot, 'dist')));
-app.get('/*', (req, res) => {
+app.use(
+  express.static(path.join(serverRoot, 'dist'), {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html')) {
+        csp.setCspHeader(res);
+      }
+    },
+  }),
+);
+app.get('/*', csp.cspMiddleware, (req, res) => {
   res.sendFile(path.join(serverRoot, 'dist', 'index.html'));
 });
 

@@ -84,6 +84,7 @@ test('listing DELETE reaches API fallback while listing GET and like DELETE rema
     './router/listingRouter': listingRouter,
     './router/userRouter': noop,
     './router/likeRouter': likeRouter,
+    './configs/csp': { setCspHeader: noop, cspMiddleware: noop },
     './ws/upgrade': noop,
     './ws/wsServer': { on() {} },
     './ws/connection': noop,

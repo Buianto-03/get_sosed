@@ -29,7 +29,7 @@ test('unknown API requests return 404 JSON with API_ROUTE_NOT_FOUND', () => {
     './router/userRouter': noop,
     './router/likeRouter': noop,
     './router/healthRouter': noop,
-    './ws/upgrade': noop,
+    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './ws/upgrade': noop,
     './ws/wsServer': { on: noop },
     './ws/connection': noop,
   };
@@ -69,7 +69,7 @@ test('global error handler maps body-parser errors and hides internal errors', (
     'cookie-parser': () => noop, helmet: { default: () => noop },
     './router/tokensRouter': noop, './router/authRouter': noop, './router/listingRouter': noop,
     './router/userRouter': noop, './router/likeRouter': noop, './router/healthRouter': noop,
-    './ws/upgrade': noop, './ws/wsServer': { on: noop }, './ws/connection': noop,
+    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './ws/upgrade': noop, './ws/wsServer': { on: noop }, './ws/connection': noop,
   };
   const filename = path.resolve(__dirname, '../build/src/app.js');
   const sandbox = {
