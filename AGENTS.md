@@ -63,7 +63,7 @@ Add client tests beside the behavior, named `*.test.ts` or `*.test.tsx`; Vitest 
 
 ## Commit & Pull Request Guidelines
 
-Recent commits use a short `type: summary` format, for example `fix: refresh session` or `redesign: listing gallery`. Keep summaries specific and concise. PRs should explain changes, list checks, link related work, include UI screenshots, and note database or environment changes.
+Recent commits use a short `type: summary` format, for example `fix: refresh session` or `redesign: listing gallery`. Keep summaries specific and concise. A commit message is that single subject line only: no body, no bullet lists, and no trailers such as `Co-Authored-By`. PRs should explain changes, list checks, link related work, include UI screenshots, and note database or environment changes.
 
 ## Configuration & Secrets
 
