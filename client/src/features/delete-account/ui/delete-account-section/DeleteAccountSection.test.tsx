@@ -84,6 +84,7 @@ describe('DeleteAccountSection', () => {
 
     open();
     expect(screen.getByText(/безвозвратно/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Пароль')).toHaveFocus();
     confirm('secret-123');
 
     expect(await screen.findByText('Главная')).toBeInTheDocument();
@@ -105,6 +106,7 @@ describe('DeleteAccountSection', () => {
 
     expect(await screen.findByText('Неверный пароль')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Пароль')).toHaveFocus();
     expect(store.getState().auth.user.status).toBe(UserStatus.Logged);
     expect(adapter).toHaveBeenCalledTimes(1);
   });

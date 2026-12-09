@@ -124,6 +124,7 @@ describe('ChangePasswordForm', () => {
 
     expect(await screen.findByText('Неверный текущий пароль')).toBeInTheDocument();
     expect(screen.getByLabelText('Текущий пароль')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Текущий пароль')).toHaveFocus();
     expect(store.getState().auth.accessToken).toBe('old-token');
     expect(screen.getByLabelText('Новый пароль')).toHaveValue('newpass123');
   });
@@ -137,6 +138,7 @@ describe('ChangePasswordForm', () => {
 
     expect(await screen.findByText(/от 9 до 72 символов и хотя бы одну цифру/)).toBeInTheDocument();
     expect(screen.getByLabelText('Новый пароль')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Новый пароль')).toHaveFocus();
   });
 
   it('shows the wait time for 429 and a generic message otherwise', async () => {

@@ -13,6 +13,8 @@ import { Input, InputType } from '@shared/ui/input/Input';
 import {
   INVALID_NEW_PASSWORD_MESSAGE,
   emptyValues,
+  firstInvalidId,
+  focusField,
   validateChangePassword,
   type ChangePasswordErrors,
   type ChangePasswordValues,
@@ -43,6 +45,7 @@ export function ChangePasswordForm(): JSX.Element {
     setFormError('');
     setSuccess(false);
     if (Object.keys(validation).length > 0) {
+      focusField(firstInvalidId(validation));
       return;
     }
     submitting.current = true;
@@ -59,8 +62,10 @@ export function ChangePasswordForm(): JSX.Element {
       const failure = classifyAccountError(error);
       if (failure.kind === AccountErrorKind.WrongPassword) {
         setErrors({ currentPassword: 'Неверный текущий пароль' });
+        focusField('change-password-current');
       } else if (failure.kind === AccountErrorKind.InvalidPassword) {
         setErrors({ newPassword: INVALID_NEW_PASSWORD_MESSAGE });
+        focusField('change-password-new');
       } else if (failure.kind === AccountErrorKind.TooManyRequests) {
         setFormError(tooManyRequestsMessage(failure.retryAfterSeconds));
       } else {
@@ -76,6 +81,7 @@ export function ChangePasswordForm(): JSX.Element {
     <form
       className={styles.change_password}
       noValidate
+      aria-busy={pending}
       onSubmit={(event) => {
         void submit(event);
       }}
@@ -87,7 +93,7 @@ export function ChangePasswordForm(): JSX.Element {
         autoComplete="current-password"
         value={values.currentPassword}
         error={errors.currentPassword}
-        disabled={pending}
+        readOnly={pending}
         onChange={(event) => change('currentPassword', event.target.value)}
       />
       <Input
@@ -98,7 +104,7 @@ export function ChangePasswordForm(): JSX.Element {
         hint="От 9 до 72 символов, хотя бы одна цифра."
         value={values.newPassword}
         error={errors.newPassword}
-        disabled={pending}
+        readOnly={pending}
         onChange={(event) => change('newPassword', event.target.value)}
       />
       <Input
@@ -108,7 +114,7 @@ export function ChangePasswordForm(): JSX.Element {
         autoComplete="new-password"
         value={values.repeatPassword}
         error={errors.repeatPassword}
-        disabled={pending}
+        readOnly={pending}
         onChange={(event) => change('repeatPassword', event.target.value)}
       />
       {formError && <Alert variant={AlertVariant.Error}>{formError}</Alert>}

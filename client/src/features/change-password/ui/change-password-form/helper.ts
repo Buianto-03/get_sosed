@@ -19,6 +19,17 @@ export function isValidNewPassword(password: string): boolean {
   return password.length >= 9 && password.length <= 72 && /\d/.test(password);
 }
 
+export function focusField(id: string): void {
+  document.getElementById(id)?.focus();
+}
+
+export function firstInvalidId(errors: ChangePasswordErrors): string {
+  if (errors.currentPassword) {
+    return 'change-password-current';
+  }
+  return errors.newPassword ? 'change-password-new' : 'change-password-repeat';
+}
+
 export function validateChangePassword(values: ChangePasswordValues): ChangePasswordErrors {
   const errors: ChangePasswordErrors = {};
   if (!values.currentPassword) {

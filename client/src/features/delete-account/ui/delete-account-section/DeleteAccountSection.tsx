@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@app/store/hooks';
 import accountService from '@entities/session/api/accountService';
@@ -15,6 +15,10 @@ import { Input, InputType } from '@shared/ui/input/Input';
 import { Dialog, DialogSize } from '@shared/ui/overlay/Dialog';
 import styles from './DeleteAccountSection.module.scss';
 
+function focusPassword(): void {
+  document.getElementById('delete-account-password')?.focus();
+}
+
 export function DeleteAccountSection(): JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -24,6 +28,13 @@ export function DeleteAccountSection(): JSX.Element {
   const [formError, setFormError] = useState('');
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
+
+  // Runs after the Dialog's own effect, which would otherwise focus the close button.
+  useEffect(() => {
+    if (open) {
+      focusPassword();
+    }
+  }, [open]);
 
   const close = (): void => {
     if (submitting.current) {
@@ -44,6 +55,7 @@ export function DeleteAccountSection(): JSX.Element {
     setFormError('');
     if (!password) {
       setFieldError('Введите пароль для подтверждения.');
+      focusPassword();
       return;
     }
     submitting.current = true;
@@ -54,6 +66,7 @@ export function DeleteAccountSection(): JSX.Element {
       const failure = classifyAccountError(error);
       if (failure.kind === AccountErrorKind.WrongPassword) {
         setFieldError('Неверный пароль');
+        focusPassword();
       } else if (failure.kind === AccountErrorKind.TooManyRequests) {
         setFormError(tooManyRequestsMessage(failure.retryAfterSeconds));
       } else {
@@ -82,6 +95,7 @@ export function DeleteAccountSection(): JSX.Element {
         <form
           className={styles.delete_account__form}
           noValidate
+          aria-busy={pending}
           onSubmit={(event) => {
             void submit(event);
           }}
@@ -97,7 +111,7 @@ export function DeleteAccountSection(): JSX.Element {
             autoComplete="current-password"
             value={password}
             error={fieldError}
-            disabled={pending}
+            readOnly={pending}
             onChange={(event) => setPassword(event.target.value)}
           />
           {formError && <Alert variant={AlertVariant.Error}>{formError}</Alert>}
