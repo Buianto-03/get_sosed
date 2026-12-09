@@ -76,6 +76,7 @@ export function PhotosStep({
         maxFileSizeMb={10}
         value={photos}
         onChange={onPhotosChange}
+        mainSelectable={kept.length === 0}
       />
     </div>
   );

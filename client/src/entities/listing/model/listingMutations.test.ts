@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { describe, expect, it, vi } from 'vitest';
+import { listingService } from '../api/listingService';
 import {
   ListingDetailStatus,
   ListingStatus,
@@ -65,7 +67,7 @@ function loadedState(): ReturnType<typeof listingReducer> {
 }
 
 describe('listing mutations', () => {
-  it('archives a listing in the details state and removes it from catalog collections', () => {
+  it('archives a listing in the details state and invalidates catalog collections', () => {
     const state = listingReducer(
       loadedState(),
       updateListingStatusThunk.fulfilled({ id: 1, status: ListingStatus.Archived }, 'status', {
@@ -74,8 +76,10 @@ describe('listing mutations', () => {
       }),
     );
     expect(state.chosenListing?.status).toBe(ListingStatus.Archived);
-    expect(state.search.items.map(({ id }) => id)).toEqual([2]);
-    expect(state.search.total).toBe(1);
+    // Search pages shifted: the collection is dropped so the next view reloads page 1.
+    expect(state.search.items).toEqual([]);
+    expect(state.search.page).toBe(0);
+    expect(state.search.searchKey).toBeNull();
     expect(state.populars).toEqual([]);
   });
 
@@ -90,12 +94,30 @@ describe('listing mutations', () => {
     expect(state.populars[0].title).toBe('Новая комната');
   });
 
-  it('clears the deleted details and removes the listing from catalog collections', () => {
+  it('clears the deleted details without a not-found state and invalidates the catalog', () => {
     const state = listingReducer(loadedState(), deleteListingThunk.fulfilled(1, 'delete', 1));
     expect(state.chosenListing).toBeNull();
-    expect(state.detailStatus).toBe(ListingDetailStatus.NotFound);
-    expect(state.search.items.map(({ id }) => id)).toEqual([2]);
+    expect(state.detailStatus).toBe(ListingDetailStatus.Idle);
+    expect(state.search.items).toEqual([]);
+    expect(state.search.searchKey).toBeNull();
     expect(state.populars).toEqual([]);
+  });
+
+  it('keeps search results that do not contain the removed listing', () => {
+    const before = loadedState();
+    const state = listingReducer(before, deleteListingThunk.fulfilled(99, 'delete', 99));
+    expect(state.search).toBe(before.search);
+  });
+
+  it('treats a 404 on delete as an already deleted listing', async () => {
+    const remove = vi.spyOn(listingService, 'deleteListing').mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404, data: { code: 'LISTING_NOT_FOUND' } },
+    });
+    const store = configureStore({ reducer: { listing: listingReducer } });
+    await expect(store.dispatch(deleteListingThunk(3)).unwrap()).resolves.toBe(3);
+    expect(remove).toHaveBeenCalledWith(3);
+    vi.restoreAllMocks();
   });
 
   it('keeps collections unchanged when a mutation fails', () => {

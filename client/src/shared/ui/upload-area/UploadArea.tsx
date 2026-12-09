@@ -23,6 +23,8 @@ export interface UploadAreaProps {
   className?: string;
   value?: UploadAreaPhoto[];
   onChange?: (photos: UploadAreaPhoto[]) => void;
+  // False hides the main-photo badge and selection, for example when another photo is main.
+  mainSelectable?: boolean;
 }
 
 function makePhotoId(file: File): string {
@@ -44,6 +46,7 @@ export function UploadArea({
   className,
   value,
   onChange,
+  mainSelectable = true,
 }: UploadAreaProps): JSX.Element {
   const [uncontrolledPhotos, setUncontrolledPhotos] = useState<UploadAreaPhoto[]>([]);
   const photos = value ?? uncontrolledPhotos;
@@ -136,7 +139,11 @@ export function UploadArea({
   };
 
   return (
-    <section ref={rootRef} className={[styles.root, className].filter(Boolean).join(' ')} aria-label={label}>
+    <section
+      ref={rootRef}
+      className={[styles.root, className].filter(Boolean).join(' ')}
+      aria-label={label}
+    >
       <div
         className={[styles.dropzone, dragging && styles.dragging].filter(Boolean).join(' ')}
         onDragEnter={(event) => {
@@ -174,7 +181,7 @@ export function UploadArea({
       {photos.length > 0 ? (
         <ul className={styles.photoGrid} aria-label="Выбранные фотографии">
           {photos.map((photo) => {
-            const { isMain } = photo;
+            const isMain = mainSelectable && photo.isMain;
             return (
               <li key={photo.id} className={styles.photo} data-photo-id={photo.id}>
                 <img className={styles.thumbnail} src={photo.previewUrl} alt="" />
@@ -188,18 +195,20 @@ export function UploadArea({
                   {photo.file.name}
                 </span>
                 <div className={styles.photoActions}>
-                  <IconButton
-                    className={isMain ? styles.mainAction : undefined}
-                    size={ButtonSize.Lg}
-                    aria-pressed={isMain}
-                    label={
-                      isMain
-                        ? `Главное фото: ${photo.file.name}`
-                        : `Сделать главным фото: ${photo.file.name}`
-                    }
-                    icon={<LuStar aria-hidden="true" />}
-                    onClick={() => selectMainPhoto(photo.id)}
-                  />
+                  {mainSelectable && (
+                    <IconButton
+                      className={isMain ? styles.mainAction : undefined}
+                      size={ButtonSize.Lg}
+                      aria-pressed={isMain}
+                      label={
+                        isMain
+                          ? `Главное фото: ${photo.file.name}`
+                          : `Сделать главным фото: ${photo.file.name}`
+                      }
+                      icon={<LuStar aria-hidden="true" />}
+                      onClick={() => selectMainPhoto(photo.id)}
+                    />
+                  )}
                   <IconButton
                     size={ButtonSize.Lg}
                     label={`Удалить фото: ${photo.file.name}`}

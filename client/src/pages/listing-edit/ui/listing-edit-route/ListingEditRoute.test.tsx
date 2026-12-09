@@ -1,8 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listingService } from '@entities/listing/api/listingService';
 import {
@@ -48,6 +48,15 @@ const listing: Listing = {
   ],
 };
 
+function LeaveButton(): JSX.Element {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate('/other')}>
+      Уйти со страницы
+    </button>
+  );
+}
+
 function renderRoute(
   userId: number,
   role: UserRole = UserRole.User,
@@ -81,7 +90,9 @@ function renderRoute(
         <Routes>
           <Route path="/listings/:listingId/edit" element={<ListingEditRoute />} />
           <Route path="/listings/:listingId" element={<h1>Страница объявления</h1>} />
+          <Route path="/other" element={<h1>Другая страница</h1>} />
         </Routes>
+        <LeaveButton />
       </MemoryRouter>
     </Provider>,
   );
@@ -154,6 +165,68 @@ describe('ListingEditRoute', () => {
     expect(data.get('square')).toBe('18');
     expect(data.get('tagIds')).toBe('[29]');
     expect(data.get('coordinates')).toBe('55.79, 49.12');
+  });
+
+  it('keeps the first stored photo as main and hides main selection for new uploads', async () => {
+    renderRoute(OWNER_ID);
+    await screen.findByRole('heading', { name: 'Редактирование объявления' });
+    continueStep();
+    continueStep();
+    fireEvent.change(screen.getByLabelText('Выбрать фото · выбор файлов'), {
+      target: { files: [new File(['photo'], 'new.webp', { type: 'image/webp' })] },
+    });
+    expect(screen.getAllByText('Главное фото')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Сделать главным фото/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Главное фото: new.webp' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить сохранённое фото 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить сохранённое фото 2' }));
+    expect(screen.getByRole('button', { name: 'Главное фото: new.webp' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getAllByText('Главное фото')).toHaveLength(1);
+  });
+
+  it('omits coordinates when the address changed and geocoding failed', async () => {
+    const update = vi.spyOn(listingService, 'updateListing').mockResolvedValue(listing);
+    renderRoute(OWNER_ID);
+    await screen.findByRole('heading', { name: 'Редактирование объявления' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Адрес' }), {
+      target: { value: 'Другая улица, 5' },
+    });
+    continueStep();
+    continueStep();
+    continueStep();
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }));
+    await screen.findByRole('heading', { name: 'Страница объявления' });
+    const [, data] = update.mock.calls[0];
+    expect(data.get('address')).toBe('Другая улица, 5');
+    expect(data.has('coordinates')).toBe(false);
+  });
+
+  it('does not navigate when the page was left before saving finished', async () => {
+    let finish: (value: Listing) => void = () => undefined;
+    const update = vi.spyOn(listingService, 'updateListing').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderRoute(OWNER_ID);
+    await screen.findByRole('heading', { name: 'Редактирование объявления' });
+    continueStep();
+    continueStep();
+    continueStep();
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }));
+    await vi.waitFor(() => expect(update).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole('button', { name: 'Уйти со страницы' }));
+    expect(screen.getByRole('heading', { name: 'Другая страница' })).toBeInTheDocument();
+    await act(async () => {
+      finish(listing);
+    });
+    expect(screen.getByRole('heading', { name: 'Другая страница' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Страница объявления' })).not.toBeInTheDocument();
   });
 
   it('requires at least one photo after removing the stored ones', async () => {

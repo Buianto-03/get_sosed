@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@app/store/hooks';
 import { postListingThunk } from '@features/create-listing/thunks';
@@ -13,6 +13,14 @@ export default function ListingCreateRoute(): JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const catalog = useTagCatalog();
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   return (
     <div className={styles.publish__route}>
       <ListingCreatePage
@@ -22,6 +30,9 @@ export default function ListingCreateRoute(): JSX.Element {
           const listing = await dispatch(
             postListingThunk(toListingFormData(draft, photos, { coordinates })),
           ).unwrap();
+          if (!mounted.current) {
+            return;
+          }
           navigate(routes.listingDetails(listing.id), { replace: true });
         }}
       />

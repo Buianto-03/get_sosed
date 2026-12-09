@@ -79,7 +79,10 @@ export default function ListingRoute(): JSX.Element {
   const manager = getListingManager(user, listing);
   const archived = isListingArchived(listing);
   let headerActions: React.ReactNode = null;
-  if (manager) {
+  // While the session is being restored the viewer is unknown: show neither actions nor complaint.
+  if (user.status === UserStatus.Pending) {
+    headerActions = null;
+  } else if (manager) {
     headerActions = (
       <ListingManageActions
         listing={listing}

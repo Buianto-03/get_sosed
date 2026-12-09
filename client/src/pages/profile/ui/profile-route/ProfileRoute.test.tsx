@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { listingService } from '@entities/listing/api/listingService';
 import {
   likedListingsReducer,
@@ -32,7 +32,15 @@ const own = (id: number, status = ListingStatus.Active): Listing => ({
   location: null,
 });
 
-function renderProfile(items: Listing[]): void {
+type GetMineSpy = MockInstance<
+  Parameters<typeof listingService.getMine>,
+  ReturnType<typeof listingService.getMine>
+>;
+
+function renderProfile(
+  items: Listing[],
+  total = items.length,
+): GetMineSpy {
   const store = configureStore({
     reducer: {
       auth: authReducer,
@@ -54,9 +62,9 @@ function renderProfile(items: Listing[]): void {
       },
     }),
   );
-  vi.spyOn(listingService, 'getMine').mockResolvedValue({
+  const getMine = vi.spyOn(listingService, 'getMine').mockResolvedValue({
     items,
-    total: items.length,
+    total,
     page: 1,
     limit: 12,
   });
@@ -70,6 +78,7 @@ function renderProfile(items: Listing[]): void {
       </MemoryRouter>
     </Provider>,
   );
+  return getMine;
 }
 
 async function myListingsRegion(): Promise<HTMLElement> {
@@ -155,5 +164,48 @@ describe('own listings in the profile', () => {
     const mine = within(await myListingsRegion());
     fireEvent.click(mine.getByRole('button', { name: 'Снять с публикации' }));
     expect(await mine.findByRole('alert')).toHaveTextContent('Слишком много запросов');
+  });
+
+  it('treats a 404 on delete as an already deleted listing', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404, data: { code: 'LISTING_NOT_FOUND' } },
+    });
+    renderProfile([own(1), own(2)]);
+    const mine = within(await myListingsRegion());
+    const second = mine.getByRole('group', { name: 'Управление объявлением: Комната 2' });
+    fireEvent.click(within(second).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить объявление' }),
+    );
+    await vi.waitFor(() =>
+      expect(mine.queryByRole('heading', { name: 'Комната 2' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reloads the first page after a deletion when more pages exist', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    const firstPage = Array.from({ length: 12 }, (_, index) => own(index + 1));
+    const getMine = renderProfile(firstPage, 13);
+    const mine = within(await myListingsRegion());
+    expect(getMine).toHaveBeenCalledTimes(1);
+    getMine.mockResolvedValueOnce({
+      items: [...firstPage.slice(0, 1), ...firstPage.slice(2), own(13)],
+      total: 12,
+      page: 1,
+      limit: 12,
+    });
+    const second = mine.getByRole('group', { name: 'Управление объявлением: Комната 2' });
+    fireEvent.click(within(second).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить объявление' }),
+    );
+    expect(await mine.findByRole('heading', { name: 'Комната 13' })).toBeInTheDocument();
+    expect(getMine).toHaveBeenCalledTimes(2);
+    expect(getMine).toHaveBeenLastCalledWith(1, 12, expect.anything());
+    expect(mine.queryByRole('heading', { name: 'Комната 2' })).not.toBeInTheDocument();
+    expect(mine.queryByRole('button', { name: 'Показать ещё' })).not.toBeInTheDocument();
   });
 });

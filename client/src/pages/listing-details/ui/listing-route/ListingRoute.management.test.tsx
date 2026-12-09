@@ -52,6 +52,7 @@ enum Viewer {
   Owner = 'owner',
   Admin = 'admin',
   Other = 'other',
+  Pending = 'pending',
 }
 
 function renderRoute(viewer: Viewer, shown: Listing = listing): ReturnType<typeof configureStore> {
@@ -65,6 +66,8 @@ function renderRoute(viewer: Viewer, shown: Listing = listing): ReturnType<typeo
   });
   if (viewer === Viewer.Guest) {
     store.dispatch(clearAuth());
+  } else if (viewer === Viewer.Pending) {
+    // The initial auth state is pending until the session is restored.
   } else {
     store.dispatch(
       setSession({
@@ -149,6 +152,13 @@ describe('listing details actions', () => {
     expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull();
   });
 
+  it('shows neither actions nor the complaint link while the session is pending', async () => {
+    renderRoute(Viewer.Pending);
+    await screen.findByRole('heading', { name: 'Комната у парка' });
+    expect(screen.queryByRole('link', { name: 'Пожаловаться' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Управление объявлением/ })).toBeNull();
+  });
+
   it('hides the complaint link when the support address is not configured', async () => {
     env.supportEmail = undefined;
     renderRoute(Viewer.Other);
@@ -216,6 +226,7 @@ describe('listing details actions', () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(await screen.findByRole('heading', { name: 'Профиль' })).toBeInTheDocument();
+    expect(screen.queryByText('Объявление не найдено')).not.toBeInTheDocument();
     expect(remove).toHaveBeenCalledOnce();
     expect(remove).toHaveBeenCalledWith(7);
   });

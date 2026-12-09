@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import { geocodeAddress } from '@features/create-listing/model/geocode-address';
@@ -31,6 +31,14 @@ export default function ListingEditRoute(): JSX.Element {
   const user = useAppSelector(selectAuthUser);
   const catalog = useTagCatalog();
   const { status, listing, retry } = useEditableListing(id);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   if (status === EditableListingStatus.Loading) {
     return <Spinner label="Загрузка объявления" />;
@@ -87,6 +95,9 @@ export default function ListingEditRoute(): JSX.Element {
             removePhotoIds,
           });
           await dispatch(updateListingThunk({ id: listing.id, data })).unwrap();
+          if (!mounted.current) {
+            return;
+          }
           navigate(routes.listingDetails(listing.id), { replace: true });
         }}
       />

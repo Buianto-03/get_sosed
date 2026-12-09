@@ -3,15 +3,15 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isRequestCanceled } from '@shared/api/cancellation';
 import { listingService } from '../api/listingService';
 import { getListingMutationErrorCode } from '../api/listingErrors';
-import type {
+import {
   ListingMutationErrorCode,
-  ListingPage,
-  ListingSearchRequest,
-  ListingState,
-  ListingStatusResult,
-  Listing,
-  UpdateListingRequest,
-  UpdateListingStatusRequest,
+  type ListingPage,
+  type ListingSearchRequest,
+  type ListingState,
+  type ListingStatusResult,
+  type Listing,
+  type UpdateListingRequest,
+  type UpdateListingStatusRequest,
 } from './listingModel';
 
 export const getFilteredListingsThunk = createAsyncThunk<
@@ -93,6 +93,11 @@ export const deleteListingThunk = createAsyncThunk<
     await listingService.deleteListing(id);
     return id;
   } catch (error) {
-    return rejectWithValue(getListingMutationErrorCode(error));
+    const code = getListingMutationErrorCode(error);
+    // The listing is already gone (for example deleted in another tab): treat it as deleted.
+    if (code === ListingMutationErrorCode.NotFound) {
+      return id;
+    }
+    return rejectWithValue(code);
   }
 });

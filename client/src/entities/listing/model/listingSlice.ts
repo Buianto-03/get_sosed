@@ -34,13 +34,12 @@ const initialState: ListingState = {
   detailRequestId: null,
 };
 
-// Catalog collections (search and top) only contain active listings.
+// Catalog collections (search and top) only contain active listings. Removing a search
+// result shifts the server pages, so the collection is dropped and the next search view
+// loads the first page again instead of skipping an item on load-more.
 function removeFromCatalog(state: ListingState, id: Listing['id']): void {
-  const { search } = state;
-  const items = search.items.filter((item) => item.id !== id);
-  if (items.length !== search.items.length) {
-    search.items = items;
-    search.total = Math.max(0, search.total - 1);
+  if (state.search.items.some((item) => item.id === id)) {
+    state.search = { ...initialState.search, limit: state.search.limit };
   }
   state.populars = state.populars.filter((item) => item.id !== id);
 }
@@ -169,10 +168,11 @@ export const listingSlice = createSlice({
       })
       .addCase(deleteListingThunk.fulfilled, (state, action) => {
         const id = action.payload;
+        // Idle (not NotFound): the page that deleted the listing navigates away right after.
         if (state.chosenListing?.id === id) {
           state.chosenListing = null;
           state.detailRequestId = null;
-          state.detailStatus = ListingDetailStatus.NotFound;
+          state.detailStatus = ListingDetailStatus.Idle;
         }
         removeFromCatalog(state, id);
       });
