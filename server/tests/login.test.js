@@ -4,29 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function setup({ found = true, matches = true, failure } = {}) {
-  const calls = [];
-  const userProfile = {};
-  const user = { findOne: async (query) => {
-    calls.push(['findOne', query]);
-    if (failure) throw failure;
-    if (!found) return null;
-    const values = {
-      id: 7, name: 'Anna', email: 'anna@example.invalid', roleId: 1,
-      hashpass: 'secret-hash', internalFlag: true,
-    };
-    return {
-      hashpass: values.hashpass,
-      get: () => ({
-        ...Object.fromEntries(query.attributes.map((key) => [key, values[key]])),
-        UserProfile: Object.fromEntries(query.include[0].attributes.map((key) => [key, null])),
-      }),
-    };
-  } };
-  const dependencies = {
-    '../../db/models': {},
-    bcrypt: { compare: async (...args) => { calls.push(['compare', ...args]); return matches; } },
-  };
+function loadModule(file, dependencies) {
   const sandbox = { module: { exports: {} }, require: (name) => {
     if (name === '../utils/appError') {
       return require('../build/src/utils/appError');
@@ -34,9 +12,47 @@ function setup({ found = true, matches = true, failure } = {}) {
     assert.ok(name in dependencies, name);
     return dependencies[name];
   } };
-  const filename = path.resolve(__dirname, '../build/src/service/loginService.js');
+  const filename = path.resolve(__dirname, file);
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  return { service: new sandbox.module.exports.constructor(user, userProfile), calls, userProfile };
+  return sandbox.module.exports;
+}
+
+function createOwnUserService(user, userProfile, role) {
+  const exported = loadModule('../build/src/service/ownUserService.js', { '../../db/models': {} });
+  return new exported.constructor(user, userProfile, role);
+}
+
+function setup({ found = true, matches = true, failure, roleName = 'User' } = {}) {
+  const calls = [];
+  const userProfile = {};
+  const role = {};
+  const user = { findOne: async (query) => {
+    calls.push(['findOne', query]);
+    if (failure) throw failure;
+    if (!found) return null;
+    const values = {
+      id: 7, name: 'Anna', email: 'anna@example.invalid', roleId: 1,
+      emailVerifiedAt: new Date('2026-12-01T10:00:00.000Z'),
+      hashpass: 'secret-hash', internalFlag: true,
+    };
+    const profileInclude = query.include.find((item) => item.model === userProfile);
+    const roleInclude = query.include.find((item) => item.model === role);
+    return {
+      hashpass: values.hashpass,
+      get: () => ({
+        ...Object.fromEntries(query.attributes.map((key) => [key, values[key]])),
+        UserProfile: Object.fromEntries(profileInclude.attributes.map((key) => [key, null])),
+        Role: Object.fromEntries(roleInclude.attributes.map((key) => [key, roleName])),
+      }),
+    };
+  } };
+  const exported = loadModule('../build/src/service/loginService.js', {
+    '../../db/models': {},
+    './ownUserService': {},
+    bcrypt: { compare: async (...args) => { calls.push(['compare', ...args]); return matches; } },
+  });
+  const ownUserService = createOwnUserService(user, userProfile, role);
+  return { service: new exported.constructor(user, ownUserService), calls, userProfile };
 }
 const body = { email: 'anna@example.invalid', password: 'password1' };
 
@@ -50,6 +66,26 @@ test('login checks password using injected models and returns only public fields
   assert.equal(calls[0][1].where.email, body.email);
   assert.equal(calls[0][1].include[0].model, userProfile);
   assert.deepEqual(calls[1], ['compare', body.password, 'secret-hash']);
+  assert.equal(JSON.stringify(user), JSON.stringify({
+    id: 7,
+    name: 'Anna',
+    email: 'anna@example.invalid',
+    roleId: 1,
+    role: 'User',
+    emailVerifiedAt: '2026-12-01T10:00:00.000Z',
+    UserProfile: {
+      about: null, city: null, intent: null, habits: null,
+      age: null, gender: null, photo: null, phoneNumber: null,
+    },
+  }));
+});
+
+test('login looks up the trimmed lowercase email and maps the Admin role name', async () => {
+  const { service, calls } = setup({ roleName: 'Admin' });
+  const user = await service.login({ email: ' Anna@Example.INVALID ', password: 'password1' });
+  assert.equal(calls[0][1].where.email, 'anna@example.invalid');
+  assert.equal(user.role, 'Admin');
+  assert.equal(user.emailVerifiedAt, '2026-12-01T10:00:00.000Z');
 });
 
 test('missing user and incorrect password produce the same credential error', async () => {

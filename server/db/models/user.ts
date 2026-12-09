@@ -7,6 +7,7 @@ import {
   type NonAttribute,
 } from 'sequelize';
 import type createUserProfile = require('./userprofile');
+import type createRole = require('./role');
 import type db = require('./index');
 import commonAttributes = require('./commonAttributes');
 const createUser = (
@@ -22,10 +23,15 @@ const createUser = (
     declare email: string | null;
     declare hashpass: string | null;
     declare roleId: number | null;
+    declare emailVerifiedAt: CreationOptional<Date | null>;
+    declare consentAt: CreationOptional<Date | null>;
     declare createdAt: CreationOptional<Date>;
     declare updatedAt: CreationOptional<Date>;
     declare UserProfile?: NonAttribute<
       InstanceType<ReturnType<typeof createUserProfile>> | null
+    >;
+    declare Role?: NonAttribute<
+      InstanceType<ReturnType<typeof createRole>> | null
     >;
 
     static associate({
@@ -35,9 +41,16 @@ const createUser = (
       Listing,
       Chat,
       UserPhoto,
+      EmailToken,
     }: Pick<
       typeof db,
-      'Role' | 'UserProfile' | 'Like' | 'Listing' | 'Chat' | 'UserPhoto'
+      | 'Role'
+      | 'UserProfile'
+      | 'Like'
+      | 'Listing'
+      | 'Chat'
+      | 'UserPhoto'
+      | 'EmailToken'
     >) {
       this.belongsTo(Role, { foreignKey: 'roleId' });
       this.hasOne(UserProfile, { foreignKey: 'userId' });
@@ -46,6 +59,7 @@ const createUser = (
       this.hasMany(Chat, { foreignKey: 'senderId', as: 'sentChats' });
       this.hasMany(Chat, { foreignKey: 'receiverId', as: 'receivedChats' });
       this.hasMany(UserPhoto, { foreignKey: 'userId' });
+      this.hasMany(EmailToken, { foreignKey: 'userId' });
     }
   }
   User.init(
@@ -55,6 +69,8 @@ const createUser = (
       email: DataTypes.STRING,
       hashpass: DataTypes.STRING,
       roleId: DataTypes.INTEGER,
+      emailVerifiedAt: { type: DataTypes.DATE, allowNull: true },
+      consentAt: { type: DataTypes.DATE, allowNull: true },
     },
     {
       sequelize,

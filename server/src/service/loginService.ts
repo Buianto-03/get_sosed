@@ -2,8 +2,9 @@ import bcrypt = require('bcrypt');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
+import ownUserServiceInstance = require('./ownUserService');
 
-const { User, UserProfile } = db;
+const { User } = db;
 
 interface LoginInput {
   email?: unknown;
@@ -17,7 +18,7 @@ function invalidCredentials() {
 class LoginService {
   constructor(
     private readonly user: typeof db.User,
-    private readonly userProfile: typeof db.UserProfile,
+    private readonly ownUserService: typeof ownUserServiceInstance,
   ) {}
 
   async login(body: LoginInput | null | undefined) {
@@ -30,24 +31,11 @@ class LoginService {
     ) {
       throw invalidCredentials();
     }
+    const options = this.ownUserService.queryOptions();
     const targetUser = await this.user.findOne({
-      where: { email },
-      attributes: ['id', 'name', 'email', 'roleId', 'hashpass'],
-      include: [
-        {
-          model: this.userProfile,
-          attributes: [
-            'about',
-            'city',
-            'intent',
-            'habits',
-            'age',
-            'gender',
-            'photo',
-            'phoneNumber',
-          ],
-        },
-      ],
+      ...options,
+      where: { email: email.trim().toLowerCase() },
+      attributes: [...options.attributes, 'hashpass'],
     });
     if (!targetUser) {
       throw invalidCredentials();
@@ -58,9 +46,8 @@ class LoginService {
     if (!(await bcrypt.compare(password, targetUser.hashpass))) {
       throw invalidCredentials();
     }
-    const { hashpass, ...user } = targetUser.get({ plain: true });
-    return user;
+    return this.ownUserService.toOwnUser(targetUser.get({ plain: true }));
   }
 }
 
-export = new LoginService(User, UserProfile);
+export = new LoginService(User, ownUserServiceInstance);

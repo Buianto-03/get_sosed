@@ -6,6 +6,19 @@ const vm = require('node:vm');
 const sequelize = require('sequelize');
 const { UniqueConstraintError } = sequelize;
 
+function loadService(name, dependencies) {
+  const sandbox = {
+    module: { exports: {} },
+    require: (dependency) => {
+      assert.ok(dependency in dependencies, dependency);
+      return dependencies[dependency];
+    },
+  };
+  const filename = path.resolve(__dirname, `../build/src/service/${name}.js`);
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
+  return sandbox.module.exports.constructor;
+}
+
 function setup(options = {}) {
   const rows = [];
   const files = new Set();
@@ -14,6 +27,7 @@ function setup(options = {}) {
   const hashInputs = [];
   const checkedEmails = [];
   const transaction = { id: 'transaction' };
+  const verifications = [];
   let profile;
   let sharpCalls = 0;
   let mkdirCalls = 0;
@@ -111,12 +125,14 @@ function setup(options = {}) {
           assert.ok(Array.isArray(attributes));
           assert.ok(Array.isArray(include[0].attributes));
           assert.equal(include[0].model, models.UserProfile);
+          assert.equal(include[1].model, models.Role);
           return {
             get: (args) => {
               assert.equal(args.plain, true);
               return {
                 ...Object.fromEntries(attributes.map((field) => [field, rows[0][field]])),
                 UserProfile: Object.fromEntries(include[0].attributes.map((field) => [field, profile[field]])),
+                Role: { name: 'User' },
               };
             },
           };
@@ -132,6 +148,7 @@ function setup(options = {}) {
           profile = { ...values, internalFlag: true };
         },
       },
+      Role: {},
     },
   };
   const models = dependencies['../../db/models'];
@@ -147,10 +164,31 @@ function setup(options = {}) {
     },
     console: { error: (...args) => logs.push(args) },
   };
+  dependencies['./ownUserService'] = {};
+  dependencies['./passwordService'] = {};
+  dependencies['./emailAuthService'] = {};
   const filename = path.resolve(__dirname, '../build/src/service/signupService.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  const service = new sandbox.module.exports.constructor(models.sequelize, models.User, models.UserProfile);
+  const ownUserService = new (loadService('ownUserService', { '../../db/models': {} }))(
+    models.User, models.UserProfile, models.Role,
+  );
+  const passwordService = new (loadService('passwordService', { bcrypt: {}, '../../db/models': {} }))(
+    models.User, {},
+  );
+  const emailAuthService = {
+    sendVerification: async (user) => {
+      events.push('sendVerification');
+      verifications.push(user);
+      if (options.verificationError) {
+        throw options.verificationError;
+      }
+    },
+  };
+  const service = new sandbox.module.exports.constructor(
+    models.sequelize, models.User, models.UserProfile, ownUserService, passwordService, emailAuthService,
+  );
   return {
+    verifications,
     service,
     rows,
     files,
@@ -162,7 +200,7 @@ function setup(options = {}) {
     mkdirCalls: () => mkdirCalls,
   };
 }
-const body = { name: ' Анна ', email: ' anna@example.com ', password: 'password1' };
+const body = { name: ' Анна ', email: ' anna@example.com ', password: 'password1', consent: 'true' };
 
 test('signup without file/gender creates nullable profile and selects only public response fields', async () => {
   const env = setup();
@@ -176,13 +214,17 @@ test('signup without file/gender creates nullable profile and selects only publi
   assert.equal(user.UserProfile.internalFlag, undefined);
   assert.equal(env.rows[0].hashpass, 'secret-hash');
   assert.equal(user.roleId, 2);
+  assert.equal(user.role, 'User');
+  assert.equal(user.emailVerifiedAt, null);
+  assert.equal(Object.prototype.toString.call(env.rows[0].consentAt), '[object Date]');
   assert.equal(env.sharpCalls(), 0);
   assert.equal(env.mkdirCalls(), 0);
 });
 
 test('validates required fields and password digit/length before inserting', async () => {
   for (const invalid of [{ name: '' }, { name: [] }, { email: 'bad' }, { password: undefined },
-    { password: 'short1' }, { password: 'no-digits' }, { gender: 'unexpected' }]) {
+    { password: 'short1' }, { password: 'no-digits' }, { password: `${'a'.repeat(72)}1` },
+    { gender: 'unexpected' }]) {
     const env = setup();
     await assert.rejects(env.service.signup({ ...body, ...invalid }), (error) =>
       error.status === 400 && error.code === 'INVALID_SIGNUP_DATA' && error.message === 'Invalid signup data');
@@ -238,14 +280,14 @@ test('signup normalizes only name and email and keeps preparation before one tra
     { buffer: Buffer.from('photo') },
   );
   assert.equal(user.name, 'Анна');
-  assert.equal(user.email, 'Anna@Example.com');
+  assert.equal(user.email, 'anna@example.com');
   assert.equal(user.UserProfile.gender, null);
   assert.equal(user.get, undefined);
-  assert.deepEqual(env.checkedEmails, ['Anna@Example.com']);
+  assert.deepEqual(env.checkedEmails, ['anna@example.com']);
   assert.deepEqual(env.hashInputs, [{ password, rounds: 10 }]);
   assert.deepEqual(env.events, [
     'email', 'decode', 'hash', 'transaction', 'createUser',
-    'mkdir', 'write', 'createProfile', 'readUser', 'commit',
+    'mkdir', 'write', 'createProfile', 'readUser', 'commit', 'sendVerification',
   ]);
 });
 
@@ -294,4 +336,35 @@ test('signup logs cleanup failures and preserves the original error or unique-co
       ['Cannot remove signup photo after rollback:', cleanupError],
     ]);
   }
+});
+
+test('signup requires consent before any validation or database work', async () => {
+  for (const consent of [undefined, 'false', true, 'TRUE', ['true']]) {
+    const env = setup();
+    await assert.rejects(env.service.signup({ ...body, consent }), (error) =>
+      error.status === 400 && error.code === 'CONSENT_REQUIRED');
+    assert.deepEqual(env.events, []);
+    assert.deepEqual(env.verifications, []);
+  }
+});
+
+test('signup sends the verification letter only after commit and only for new accounts', async () => {
+  const env = setup();
+  const user = await env.service.signup(body);
+  assert.equal(env.verifications.length, 1);
+  assert.equal(env.verifications[0], user);
+  for (const options of [{ duplicate: true }, { race: true }, { profileError: new Error('profile') }]) {
+    const failed = setup(options);
+    await assert.rejects(failed.service.signup(body));
+    assert.deepEqual(failed.verifications, []);
+  }
+});
+
+test('verification token or mail failures do not fail signup and are logged', async () => {
+  const failure = new Error('smtp unavailable');
+  const env = setup({ verificationError: failure });
+  const user = await env.service.signup(body);
+  assert.equal(user.id, 8);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(env.logs, [['Cannot issue email verification token:', failure]]);
 });

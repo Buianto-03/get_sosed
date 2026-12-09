@@ -3,6 +3,7 @@ import createListing = require('./listing');
 import createListingPhoto = require('./listingphoto');
 import createListingTags = require('./listingtags');
 import createChat = require('./chat');
+import createEmailToken = require('./emailtoken');
 import createLike = require('./like');
 import createLocation = require('./location');
 import createRole = require('./role');
@@ -34,6 +35,7 @@ const models = {
   ListingPhoto: createListingPhoto(sequelize, Sequelize.DataTypes),
   ListingTags: createListingTags(sequelize, Sequelize.DataTypes),
   Chat: createChat(sequelize, Sequelize.DataTypes),
+  EmailToken: createEmailToken(sequelize, Sequelize.DataTypes),
   Like: createLike(sequelize, Sequelize.DataTypes),
   Location: createLocation(sequelize, Sequelize.DataTypes),
   Role: createRole(sequelize, Sequelize.DataTypes),

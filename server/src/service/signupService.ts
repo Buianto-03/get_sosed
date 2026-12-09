@@ -6,6 +6,9 @@ import sharp = require('sharp');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
+import ownUserServiceInstance = require('./ownUserService');
+import passwordServiceInstance = require('./passwordService');
+import emailAuthServiceInstance = require('./emailAuthService');
 
 const { sequelize, User, UserProfile } = db;
 
@@ -14,6 +17,7 @@ interface SignupInput {
   email: unknown;
   password: unknown;
   gender?: unknown;
+  consent?: unknown;
 }
 
 function signupError(status: number, code: string, message: string) {
@@ -25,6 +29,9 @@ class SignupService {
     private readonly sequelize: typeof db.sequelize,
     private readonly user: typeof db.User,
     private readonly userProfile: typeof db.UserProfile,
+    private readonly ownUserService: typeof ownUserServiceInstance,
+    private readonly passwordService: typeof passwordServiceInstance,
+    private readonly emailAuthService: typeof emailAuthServiceInstance,
   ) {}
 
   isValidName(name: unknown): name is string {
@@ -39,11 +46,7 @@ class SignupService {
   }
 
   isValidPassword(password: unknown): password is string {
-    return (
-      typeof password === 'string' &&
-      password.length >= 9 &&
-      /\d/.test(password)
-    );
+    return this.passwordService.isValidPassword(password);
   }
 
   isValidGender(gender: unknown): gender is string | undefined {
@@ -54,7 +57,10 @@ class SignupService {
   }
 
   parseSignup(body: SignupInput) {
-    const { name, email, password, gender } = body;
+    const { name, email, password, gender, consent } = body;
+    if (consent !== 'true') {
+      throw signupError(400, 'CONSENT_REQUIRED', 'Consent is required');
+    }
     if (
       !this.isValidName(name) ||
       !this.isValidEmail(email) ||
@@ -65,7 +71,7 @@ class SignupService {
     }
     return {
       name: name.trim(),
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password,
       gender: gender || null,
     };
@@ -89,29 +95,25 @@ class SignupService {
   }
 
   async getRegisteredUser(userId: number, transaction: Transaction) {
-    const result = await this.user.findByPk(userId, {
-      attributes: ['id', 'name', 'email', 'roleId'],
-      include: [
-        {
-          model: this.userProfile,
-          attributes: [
-            'about',
-            'city',
-            'intent',
-            'habits',
-            'age',
-            'gender',
-            'photo',
-            'phoneNumber',
-          ],
-        },
-      ],
-      transaction,
-    });
+    const result = await this.ownUserService.findOwnUser(userId, transaction);
     if (!result) {
       throw new Error('Registered user not found');
     }
-    return result.get({ plain: true });
+    return result;
+  }
+
+  // Runs after commit; the account stays valid if the letter cannot be sent
+  // and the user can request it again.
+  startEmailVerification(user: {
+    id: number;
+    email: string | null;
+    name: string | null;
+  }) {
+    void this.emailAuthService
+      .sendVerification(user)
+      .catch((error: unknown) => {
+        console.error('Cannot issue email verification token:', error);
+      });
   }
 
   createPhotoPaths(userId: number) {
@@ -149,10 +151,11 @@ class SignupService {
     const image = await this.preparePhoto(file);
     const hashpass = await bcrypt.hash(password, 10);
     let photoPath: string | undefined;
+    let registered;
     try {
-      return await this.sequelize.transaction(async (transaction) => {
+      registered = await this.sequelize.transaction(async (transaction) => {
         const newUser = await this.user.create(
-          { name, email, hashpass },
+          { name, email, hashpass, consentAt: new Date() },
           { transaction },
         );
         let photo = null;
@@ -175,7 +178,16 @@ class SignupService {
       }
       throw error;
     }
+    this.startEmailVerification(registered);
+    return registered;
   }
 }
 
-export = new SignupService(sequelize, User, UserProfile);
+export = new SignupService(
+  sequelize,
+  User,
+  UserProfile,
+  ownUserServiceInstance,
+  passwordServiceInstance,
+  emailAuthServiceInstance,
+);
