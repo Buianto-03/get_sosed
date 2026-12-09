@@ -5,9 +5,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { Op } = require('sequelize');
 
-function load(file, dependencies, logs = []) {
+function load(file, dependencies, logs = [], timers = {}) {
   const filename = path.resolve(__dirname, file);
   const sandbox = {
+    setInterval: timers.setInterval ?? (() => ({ unref() {} })),
+    clearInterval: timers.clearInterval ?? (() => {}),
+    setTimeout: timers.setTimeout ?? (() => ({ unref() {} })),
     module: { exports: {} },
     require(name) {
       assert.ok(name in dependencies, name);
@@ -356,4 +359,56 @@ test('WebSocket service failures retain safe CHAT_ERROR responses and original s
   }
   assert.equal(logs.length, 2);
   assert.ok(!JSON.stringify(socket.events).includes(failure.message));
+});
+
+
+test('WebSocket heartbeat pings live sockets, terminates dead ones and stops on close', () => {
+  const callbacks = [];
+  const cleared = [];
+  const connect = load('../build/src/ws/connection.js', { '../service/chatService': {} }, [], {
+    setInterval: (callback, ms) => {
+      assert.equal(ms, 30000);
+      callbacks.push(callback);
+      return callbacks.length;
+    },
+    clearInterval: (id) => cleared.push(id),
+  });
+  const socket = new FakeSocket();
+  socket.pings = 0;
+  socket.ping = () => { socket.pings += 1; };
+  socket.terminate = () => { socket.terminated = true; };
+  connect(socket, {}, { id: 1, name: 'Anna' });
+
+  callbacks[0]();
+  assert.equal(socket.pings, 1);
+  socket.handlers.get('pong')();
+  callbacks[0]();
+  assert.equal(socket.pings, 2);
+  assert.equal(socket.terminated, undefined);
+  callbacks[0]();
+  assert.equal(socket.terminated, true);
+  assert.equal(socket.pings, 2);
+
+  socket.close();
+  assert.deepEqual(cleared, [1]);
+});
+
+test('WebSocket rate limit rejects more than 20 messages in 10 seconds', async () => {
+  const calls = [];
+  const connect = load('../build/src/ws/connection.js', {
+    '../service/chatService': { getMessages: async (...args) => { calls.push(args); return []; } },
+  });
+  const socket = new FakeSocket();
+  connect(socket, {}, { id: 1, name: 'Anna' });
+  socket.events.length = 0;
+  for (let index = 0; index < 20; index += 1) {
+    await socket.receive({ type: 'INITIALIZE', payload: { receiverId: 2 } });
+  }
+  assert.equal(calls.length, 20);
+  socket.events.length = 0;
+  await socket.receive({ type: 'INITIALIZE', payload: { receiverId: 2 } });
+  assert.equal(calls.length, 20);
+  assert.equal(socket.events.length, 1);
+  assert.equal(socket.events[0].type, 'CHAT_ERROR');
+  assert.equal(socket.events[0].code, 'TOO_MANY_REQUESTS');
 });

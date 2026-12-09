@@ -90,8 +90,8 @@ compose=(docker compose --env-file "$production_dir/production.env" --file compo
 
 echo 'Проверяем API.'
 for attempt in {1..30}; do
-  if curl --fail --silent --show-error --max-time 5 --output /dev/null \
-    http://127.0.0.1:8082/api/listings; then
+  if curl --fail --silent --show-error --max-time 5 \
+    http://127.0.0.1:8082/api/health | grep --quiet '"status":"ok"'; then
     echo 'Деплой завершён, API отвечает.'
     exit 0
   fi

@@ -42,3 +42,14 @@ test('другие значения не отключают Secure', () => {
 
   assert.equal(config.secure, true);
 });
+
+test('maxAge cookie равен 30 дням в миллисекундах', () => {
+  assert.equal(readCookieConfig(undefined).maxAge, 30 * 24 * 60 * 60 * 1000);
+});
+
+test('TTL токенов: access 15m, refresh 30d', () => {
+  const jwtConfig = require('../build/src/configs/jwtConfig');
+
+  assert.equal(jwtConfig.access.expiresIn, '15m');
+  assert.equal(jwtConfig.refresh.expiresIn, '30d');
+});

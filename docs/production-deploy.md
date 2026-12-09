@@ -54,3 +54,42 @@ SSM запускает `/usr/local/lib/get-sosed/deploy-production.sh`. Сцен
 Не запускайте повторный деплой, пока не ясно, на каком этапе возникла ошибка. Миграции могли уже изменить базу или контейнеры могли обновиться частично; автоматического отката нет. Если ожидание в GitHub прервалось или workflow отменили, отдельно проверьте состояние команды в Systems Manager: отмена workflow не подтверждает остановку команды на сервере.
 
 Токен GHCR хранится в Systems Manager Parameter Store как SecureString. Не копируйте его значение в репозиторий, логи или обращения за помощью.
+
+## Переменные окружения почты и прокси
+
+В `production.env` на сервере обязательны `PUBLIC_URL` (без `/` в конце,
+например `https://get-sosed.duckdns.org`), `SMTP_HOST` и `SMTP_FROM`; без них
+(а также без секретов токенов и настроек БД) сервер не стартует. Остальные:
+`SUPPORT_EMAIL`, `SMTP_PORT` (587 по умолчанию), `SMTP_SECURE` (`true` для
+порта 465), `SMTP_USER`, `SMTP_PASS`. `TRUST_PROXY_HOPS=2` (Caddy и nginx)
+задан в `compose.production.yaml`. Для клиента добавьте в GitHub Variables
+`VITE_SUPPORT_EMAIL`. Проверка живости: `curl http://127.0.0.1:8082/api/health`
+должен вернуть `{"status":"ok"}`.
+
+## Резервные копии
+
+`scripts/backup.sh` сохраняет `pg_dump` (формат custom) и архив тома с
+изображениями в `~/get-sosed-production/backups/` (`db-<время>.dump`,
+`images-<время>.tar.gz`) и удаляет файлы старше `BACKUP_RETENTION_DAYS`
+(по умолчанию 14). Установите скрипт на сервер рядом с `compose.production.yaml`
+и добавьте в cron пользователя, который запускает docker:
+
+```
+0 3 * * * GET_SOSED_PRODUCTION_DIR=/home/ubuntu/get-sosed-production BACKUP_RETENTION_DAYS=14 /usr/local/lib/get-sosed/backup.sh >> /home/ubuntu/get-sosed-production/backups/backup.log 2>&1
+```
+
+Копии на том же EC2 не защищают от потери сервера: периодически копируйте
+каталог `backups/` во внешнее хранилище. Восстановление базы:
+`docker compose --env-file production.env -f compose.production.yaml exec -T db sh -c 'pg_restore --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db-<время>.dump`.
+
+## Назначение администратора
+
+Роль Admin выдаётся только SQL-запросом (email хранится в нижнем регистре):
+
+```
+docker compose --env-file production.env -f compose.production.yaml exec db \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+UPDATE "Users" SET "roleId" = (SELECT id FROM "Roles" WHERE name='Admin') WHERE email = lower('admin@example.com');
+```
+
+Роль читается из БД на каждый запрос, перелогин не нужен.

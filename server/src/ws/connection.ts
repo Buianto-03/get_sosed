@@ -15,6 +15,11 @@ interface ChatAction {
   };
 }
 
+const HEARTBEAT_INTERVAL_MS = 30_000;
+const RATE_LIMIT_WINDOW_MS = 10_000;
+const RATE_LIMIT_MAX_MESSAGES = 20;
+const FORCE_TERMINATE_DELAY_MS = 2_000;
+
 const connections = new Map<WebSocket, { ws: WebSocket; user: AuthUser }>();
 
 const send = (socket: WebSocket, action: object) => {
@@ -40,7 +45,37 @@ const connect = (
   const key = socket;
   connections.set(key, { ws: socket, user });
   broadcastOnline();
+
+  let alive = true;
+  socket.on('pong', () => {
+    alive = true;
+  });
+  const heartbeat = setInterval(() => {
+    if (!alive) {
+      socket.terminate();
+      return;
+    }
+    alive = false;
+    socket.ping();
+  }, HEARTBEAT_INTERVAL_MS);
+  heartbeat.unref?.();
+
+  let recentMessages: number[] = [];
   socket.on('message', async (raw) => {
+    const now = Date.now();
+    recentMessages = recentMessages.filter(
+      (time) => now - time < RATE_LIMIT_WINDOW_MS,
+    );
+    if (recentMessages.length >= RATE_LIMIT_MAX_MESSAGES) {
+      send(socket, {
+        type: 'CHAT_ERROR',
+        code: 'TOO_MANY_REQUESTS',
+        receiverId: 0,
+        payload: 'Слишком много запросов. Подождите немного.',
+      });
+      return;
+    }
+    recentMessages.push(now);
     let receiverId = 0;
     let requestId: string | undefined;
     try {
@@ -108,11 +143,20 @@ const connect = (
     }
   });
   const cleanup = () => {
+    clearInterval(heartbeat);
     connections.delete(key);
     broadcastOnline();
   };
   socket.on('close', cleanup);
   socket.on('error', cleanup);
+};
+
+// Closes every open chat socket during graceful shutdown.
+connect.closeAll = () => {
+  [...connections.values()].forEach(({ ws }) => {
+    ws.close(1001, 'Server shutting down');
+    setTimeout(() => ws.terminate(), FORCE_TERMINATE_DELAY_MS).unref?.();
+  });
 };
 
 export = connect;
