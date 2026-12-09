@@ -181,11 +181,12 @@ Env: `PUBLIC_URL`, `SUPPORT_EMAIL`, `SMTP_HOST/PORT/SECURE/USER/PASS/FROM`, `TRU
 - Готово, когда есть тесты форм (ошибки, pending, успех) и `npm run lint` проходит.
 
 **B6 — Заголовки безопасности страницы.** `backend` (Sonnet). Добавлено 2026-12-09, контракт R4. Не пересекается с B3, B5, F3 по файлам.
-- Владение: `client/nginx.conf`, комментарий к `helmet` в `server/src/app.ts`, раздел в `docs/production-deploy.md`.
+- Владение: `client/nginx.conf`, `helmet` и раздача `dist` в `server/src/app.ts`, новый `server/src/configs/csp.ts`, тест сверки CSP, раздел в `docs/production-deploy.md`.
+- Express тоже отдаёт страницу (`express.static(dist)` и `app.get('/*')` при `npm start` без nginx): та же CSP-политика ставится только на эти ответы, политика задаётся один раз в `configs/csp.ts`, тест сервера сверяет её с `client/nginx.conf`.
 - Сделать:
   - заголовки HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, COOP на HTML и статику в nginx, с учётом того, что `add_header` не наследуется во вложенные `location`;
   - CSP для HTML с явными источниками Яндекс Карт, сначала в режиме `Report-Only`.
-- Готово, когда `curl -I` показывает заголовки на `/`, `/assets/*`, `/verify-email`, а `visual-qa` подтверждает: карты работают, CSP-нарушений в консоли нет. После этого `Report-Only` заменяется боевым заголовком.
+- Готово, когда `curl -I` показывает заголовки на `/`, `/assets/*`, `/verify-email` и через nginx, и при `npm start` без nginx, а `visual-qa` подтверждает: карты работают, CSP-нарушений в консоли нет. После этого `Report-Only` заменяется боевым заголовком.
 
 ## Этап 4. Волна 3 (после волны 2)
 

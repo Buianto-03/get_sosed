@@ -280,3 +280,15 @@ Listing DTO без изменений, плюс `status: 'active'|'archived'`; `
     странице объявления и поиска работает, в консоли нет CSP-нарушений.
   - При раздельном хостинге (см. обсуждение CORS) `Cross-Origin-Resource-Policy` на
     `/images` нужно ослабить до `same-site`/`cross-origin` — не в MVP.
+  - **Уточнение R4 (2026-12-09).** Express тоже отдаёт страницу: `express.static(dist)` и
+    `app.get('/*')` → `dist/index.html` (режим `npm start` с собранным клиентом без nginx).
+    Там HTML получает заголовки `helmet`, но без CSP, поэтому фраза выше «отключение CSP
+    ничего не ломало» верна только для compose/nginx и dev/Vite. B6 дополнительно:
+    - та же CSP-политика ставится на ответы `express.static(dist)` и SPA-fallback
+      (через `helmet.contentSecurityPolicy` только на этих маршрутах); JSON API, `/images`,
+      `/ws` остаются без CSP;
+    - политика задаётся один раз в `server/src/configs/csp.ts`; в `nginx.conf` — та же
+      строка, а тест сервера читает `client/nginx.conf` и сверяет директивы, чтобы
+      две копии не разошлись;
+    - `Report-Only` → боевой режим переключается одновременно в обоих местах;
+    - проверка: `curl -I` по `/` и `/assets/*` при `npm start` без nginx.
