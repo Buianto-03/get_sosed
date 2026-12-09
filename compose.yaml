@@ -25,6 +25,8 @@ services:
   server:
     build:
       context: ./server
+    # Longer than SHUTDOWN_TIMEOUT_MS in server/src/server.ts.
+    stop_grace_period: 15s
     environment:
       DB_USER_PROD: learner
       DB_PASS_PROD: training-only

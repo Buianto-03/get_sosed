@@ -12,6 +12,8 @@ services:
   server:
     image: ${SERVER_IMAGE:?Set SERVER_IMAGE}
     restart: unless-stopped
+    # Longer than SHUTDOWN_TIMEOUT_MS in server/src/server.ts.
+    stop_grace_period: 15s
     environment:
       DB_USER_PROD: ${DB_USER:?Set DB_USER}
       DB_PASS_PROD: ${DB_PASSWORD:?Set DB_PASSWORD}

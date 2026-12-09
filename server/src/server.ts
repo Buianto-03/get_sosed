@@ -1,11 +1,12 @@
 import dotenv = require('dotenv');
 import envConfig = require('./configs/env');
+import errorDetails = require('./utils/errorDetails');
 
 dotenv.config();
 try {
   envConfig.assertEnv();
 } catch (error) {
-  console.error((error as Error).message);
+  console.error(errorDetails(error).message);
   process.exit(1);
 }
 
@@ -15,7 +16,9 @@ import wsServer = require('./ws/wsServer');
 import connection = require('./ws/connection');
 
 const PORT = process.env.PORT || 3000;
-const SHUTDOWN_TIMEOUT_MS = 10_000;
+// Keep below stop_grace_period (15s) in compose so the forced exit is logged
+// before Docker sends SIGKILL.
+const SHUTDOWN_TIMEOUT_MS = 8_000;
 
 // `app` is the http.Server created in app.ts.
 app.listen(PORT, () => {
