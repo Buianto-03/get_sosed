@@ -58,8 +58,8 @@ needs that history.
 
 - `/verify` — full checks for changed packages; `/contract <topic>` — draft a
   client/server contract; `/journal <topic>` — write or resume a handoff.
-- A PostToolUse hook runs ESLint and the FSD boundary check on every edited
-  `client/src` TS/TSX file and reports problems back; fix them before moving on.
+- A Stop hook runs ESLint on uncommitted `client/src` TS/TSX files and the FSD
+  boundary check before each turn ends; problems block finishing until fixed.
 
 ### Safety
 
