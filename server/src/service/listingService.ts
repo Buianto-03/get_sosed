@@ -58,7 +58,7 @@ class ListingService {
 
   getReadIncludes(locationWhere?: WhereOptions<LocationAttributes>): IncludeOptions[] {
     return [
-      { model: this.user, as: 'user', attributes: ['id', 'name', 'email'] },
+      { model: this.user, as: 'user', attributes: ['id', 'name'] },
       {
         model: this.location,
         as: 'location',
@@ -102,13 +102,6 @@ class ListingService {
       include: this.getReadIncludes(),
     });
     return { items: rows, total: count, page: currentPage, limit: pageSize };
-  }
-
-  async getListings() {
-    return this.listing.findAll({
-      order: [['id', 'ASC']],
-      include: this.getReadIncludes(),
-    });
   }
 
   async getListingById(id: number) {
@@ -174,44 +167,6 @@ class ListingService {
       whereClause.rooms = roomsRange;
     }
     return whereClause;
-  }
-
-  async getListingIdsByTags(tagIds: number[]) {
-    const matches = await this.listingTag.findAll({
-      attributes: ['listingId'],
-      where: { tagId: { [Op.in]: tagIds } },
-      group: ['listingId'],
-      having: Sequelize.where(
-        Sequelize.fn('COUNT', Sequelize.fn('DISTINCT', Sequelize.col('tagId'))),
-        tagIds.length,
-      ),
-    });
-    return matches
-      .map(({ listingId }) => listingId)
-      .filter((id): id is number => id !== null);
-  }
-
-  async getFilteredListings(filters: Filters) {
-    const selectedTagIds = this.getSelectedTagIds(filters.tags);
-    const locationClause = this.getLocationWhere(filters);
-    const whereClause = this.getListingWhere(filters);
-    try {
-      if (selectedTagIds.length > 0) {
-        const listingIds = await this.getListingIdsByTags(selectedTagIds);
-        whereClause.id = { [Op.in]: listingIds };
-      }
-
-      const listings = await this.listing.findAll({
-        where: whereClause,
-        include: this.getReadIncludes(
-          Object.keys(locationClause).length ? locationClause : undefined,
-        ),
-      });
-      return listings;
-    } catch (error) {
-      console.error('Ошибка при фильтрации объявлений:', error);
-      throw error;
-    }
   }
 
   async getFilteredListingsPage(
@@ -318,7 +273,10 @@ class ListingService {
             'likeCount',
           ],
         ],
-        order: [[Sequelize.literal('"likeCount"'), 'DESC']],
+        order: [
+          [Sequelize.literal('"likeCount"'), 'DESC'],
+          ['id', 'DESC'],
+        ],
         limit: 4,
         include: this.getReadIncludes(),
       });

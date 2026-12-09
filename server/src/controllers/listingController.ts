@@ -11,25 +11,21 @@ class ListingController {
     private readonly publishListingService: typeof publishListingServiceInstance,
   ) {}
 
-  getListings = async (req: Request, res: Response) => {
-    try {
-      const listings = await this.listingService.getListings();
-      res.status(200).json(listings);
-    } catch (error) {
-      console.error('Cannot read listings:', errorDetails(error).message);
-      res.status(500).json({ message: 'server error' });
-    }
-  };
-
   getListingById = async (req: Request, res: Response) => {
     try {
       const listingId = Number(req.params.listingId);
       if (!Number.isSafeInteger(listingId) || listingId <= 0) {
-        return res.status(404).json({ message: 'Listing not found' });
+        return res.status(404).json({
+          code: 'LISTING_NOT_FOUND',
+          message: 'Listing not found',
+        });
       }
       const listing = await this.listingService.getListingById(listingId);
       if (!listing) {
-        return res.status(404).json({ message: 'Listing not found' });
+        return res.status(404).json({
+          code: 'LISTING_NOT_FOUND',
+          message: 'Listing not found',
+        });
       }
       return res.status(200).json(listing);
     } catch (error) {
@@ -87,20 +83,6 @@ class ListingController {
         code: isExpectedError ? details.code : 'LISTING_PUBLISH_FAILED',
         message: isExpectedError ? details.message : 'Cannot publish listing',
       });
-    }
-  };
-
-  getFilteredListings = async (req: Request, res: Response) => {
-    try {
-      const filters = req.body;
-      const filteredListings =
-        await this.listingService.getFilteredListings(filters);
-      res.json(filteredListings);
-    } catch (error) {
-      console.log('Ошибка при фильтрации объявлений:', error);
-      res
-        .status(500)
-        .json({ error: 'Ошибка на сервере при фильтрации объявлений' });
     }
   };
 

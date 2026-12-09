@@ -42,29 +42,20 @@ test('all listing reads generate SQL with safe author fields and tags, preservin
     queries.push(sql);
     return options.plain ? null : [];
   };
-  assert.deepEqual(await service.getListings(), []);
   assert.equal(await service.getListingById(1), null);
   assert.equal(models.Listing.associations.photos.as, 'photos');
   assert.equal(models.Like.associations.listing.as, 'listing');
   assert.deepEqual(await service.likedListings(2), []);
-  assert.deepEqual(await service.getFilteredListings({}), []);
   assert.deepEqual(await service.getTopListingsByLikes(), []);
-  assert.equal(queries.length, 5);
-  assert.match(queries[2], /LEFT OUTER JOIN "Listings" AS "listing"/);
+  assert.equal(queries.length, 3);
+  assert.match(queries[1], /LEFT OUTER JOIN "Listings" AS "listing"/);
   for (const sql of queries) {
     assert.doesNotMatch(sql, /hashpass/);
-    assert.match(sql, /user\.email/);
+    assert.match(sql, /user\.name/);
+    assert.doesNotMatch(sql, /user\.email|phoneNumber/);
     assert.match(sql, /tags\.name/);
     assert.match(sql, /LEFT OUTER JOIN "Locations"/);
   }
-  await service.getFilteredListings({ city: 'Москва' });
-  assert.match(queries.at(-1), /INNER JOIN "Locations"/);
-  await service.getFilteredListings({
-    city: 'Москва', district: 'Центр', metro: 'Арбатская',
-  });
-  assert.match(queries.at(-1), /"location"\."city" = 'Москва'/);
-  assert.match(queries.at(-1), /"location"\."district" = 'Центр'/);
-  assert.match(queries.at(-1), /"location"\."metro" = 'Арбатская'/);
 });
 
 test('top listings use the injected model and preserve the result, fields and ranking query', async () => {
@@ -97,8 +88,9 @@ test('top listings use the injected model and preserve the result, fields and ra
   assert.match(count.val, /"Likes"\."listingId" = "Listing"\."id"/);
   assert.equal(query.order[0][0].val, '"likeCount"');
   assert.equal(query.order[0][1], 'DESC');
+  assert.deepEqual(Array.from(query.order[1]), ['id', 'DESC']);
   assert.equal(query.include[0].model, user);
-  assert.deepEqual(Array.from(query.include[0].attributes), ['id', 'name', 'email']);
+  assert.deepEqual(Array.from(query.include[0].attributes), ['id', 'name']);
   assert.equal(query.include[1].model, location);
   assert.equal(query.include[2].model, listingPhoto);
   assert.equal(query.include[2].as, 'photos');
@@ -111,13 +103,13 @@ test('photos use one batch query ordered by ID for multiple listings', async () 
   sequelize.query = async (sql, options) => {
     queries.push(sql);
     if (options.model === models.Listing) {
-      return [1, 2].map((id) => models.Listing.build({ id, user: { id: 7, name: 'Автор', email: 'author@example.com' }, location: null }, {
+      return [1, 2].map((id) => models.Listing.build({ id, user: { id: 7, name: 'Автор' }, location: null }, {
         isNewRecord: false, include: options.include,
       }));
     }
     return [];
   };
-  const listings = await service.getListings();
+  const listings = await service.getFreshListings({ limit: 3 });
   assert.equal(queries.length, 2);
   assert.match(queries[1], /"listingId" IN \(1, 2\)/);
   assert.match(queries[1], /ORDER BY "ListingPhoto"\."id" ASC/);
@@ -147,13 +139,13 @@ test('details return 200, 404 for absent/invalid IDs, and 500 on rejected reads'
     const res = response();
     await controller.getListingById({ params: { listingId: id } }, res);
     assert.equal(res.code, status);
+    if (status === 404) {
+      assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' }));
+    }
   }
   service.getListingById = async () => { throw new Error('database unavailable'); };
   const res = response();
   await controller.getListingById({ params: { listingId: '1' } }, res);
-  assert.equal(res.code, 500);
-  service.getListings = async () => { throw new Error('database unavailable'); };
-  await controller.getListings({}, res);
   assert.equal(res.code, 500);
 });
 
@@ -235,139 +227,3 @@ test('tag seeds include all conditions once and preserve demo listing tag IDs', 
   }
 });
 
-test('selected tags normalize IDs, use HAVING COUNT DISTINCT for an AND match and scope the final query', async () => {
-  const { service, sequelize } = createService();
-  const queries = [];
-  sequelize.query = async (sql) => {
-    queries.push(sql);
-    return queries.length === 1 ? [{ listingId: 42 }, { listingId: 77 }] : [];
-  };
-  await service.getFilteredListings({ tags: [
-    { id: '73' }, { id: 109 }, { id: 73 },
-    { id: 0 }, { id: -1 }, { id: 1.5 }, { id: 'bad' },
-  ] });
-  assert.equal(queries.length, 2);
-  assert.match(queries[0], /"tagId" IN \(73, 109\)/);
-  assert.match(queries[0], /HAVING COUNT\(DISTINCT\("tagId"\)\) = 2/);
-  assert.match(queries[1], /"Listing"\."id" IN \(42, 77\)/);
-});
-
-test('price and room ranges preserve single bounds, combined bounds and numeric versus string zero', async () => {
-  const { service, sequelize } = createService();
-  let sql;
-  sequelize.query = async (query) => {
-    sql = query;
-    return [];
-  };
-  const cases = [
-    {},
-    { from: 10, expectedFrom: 10 },
-    { to: 20, expectedTo: 20 },
-    { from: 10, to: 20, expectedFrom: 10, expectedTo: 20 },
-    { from: 0 },
-    { to: 0 },
-    { from: 0, to: 20, expectedFrom: 0, expectedTo: 20 },
-    { from: '0', expectedFrom: 0 },
-    { to: '0', expectedTo: 0 },
-    { from: null, to: 20, expectedFrom: 0, expectedTo: 20 },
-  ];
-  for (const field of ['price', 'rooms']) {
-    for (const { from, to, expectedFrom, expectedTo } of cases) {
-      assert.deepEqual(await service.getFilteredListings({
-        [`${field}From`]: from,
-        [`${field}To`]: to,
-      }), []);
-      if (expectedFrom === undefined) {
-        assert.doesNotMatch(sql, new RegExp(`"${field}" >=`));
-      } else {
-        assert.ok(sql.includes(`"${field}" >= ${expectedFrom}`));
-      }
-      if (expectedTo === undefined) {
-        assert.doesNotMatch(sql, new RegExp(`"${field}" <=`));
-      } else {
-        assert.ok(sql.includes(`"${field}" <= ${expectedTo}`));
-      }
-    }
-  }
-});
-
-test('a tag search without matches keeps an empty ID filter instead of returning every listing', async () => {
-  const { service, sequelize } = createService();
-  const queries = [];
-  sequelize.query = async (sql) => {
-    queries.push(sql);
-    return [];
-  };
-  assert.deepEqual(await service.getFilteredListings({ tags: [{ id: 73 }] }), []);
-  assert.equal(queries.length, 2);
-  assert.match(queries[1], /"Listing"\."id" IN \(NULL\)/);
-});
-
-test('tag search excludes null listing IDs and retains an empty ID filter when necessary', async () => {
-  for (const [ids, expected] of [
-    [[null, 42], /"Listing"\."id" IN \(42\)/],
-    [[null], /"Listing"\."id" IN \(NULL\)/],
-  ]) {
-    const { service, sequelize } = createService();
-    const queries = [];
-    sequelize.query = async (sql) => {
-      queries.push(sql);
-      return queries.length === 1 ? ids.map((listingId) => ({ listingId })) : [];
-    };
-    assert.deepEqual(await service.getFilteredListings({ tags: [{ id: 73 }] }), []);
-    assert.equal(queries.length, 2);
-    assert.match(queries[1], expected);
-  }
-});
-
-test('absent, empty and invalid-only tag selections skip the tag query and ID restriction', async () => {
-  for (const tags of [undefined, [], [{ id: 0 }, { id: -1 }, { id: 'bad' }]]) {
-    const { service, sequelize } = createService();
-    const queries = [];
-    sequelize.query = async (sql) => {
-      queries.push(sql);
-      return [];
-    };
-    assert.deepEqual(await service.getFilteredListings({ tags }), []);
-    assert.equal(queries.length, 1);
-    assert.doesNotMatch(queries[0], /HAVING|"Listing"\."id" IN/);
-  }
-});
-
-test('filtering logs and preserves the original error from either database query', async () => {
-  for (const failedQuery of [1, 2]) {
-    const logs = [];
-    const { service, sequelize } = createService({ error: (...args) => logs.push(args) });
-    const failure = new Error('database unavailable');
-    let queries = 0;
-    sequelize.query = async () => {
-      queries += 1;
-      if (queries === failedQuery) {
-        throw failure;
-      }
-      return [];
-    };
-    await assert.rejects(
-      service.getFilteredListings({ tags: [{ id: 73 }] }),
-      (error) => error === failure,
-    );
-    assert.equal(queries, failedQuery);
-    assert.deepEqual(logs, [['Ошибка при фильтрации объявлений:', failure]]);
-  }
-});
-
-test('filter preparation errors stay outside database access and database-error logging', async () => {
-  const logs = [];
-  const { service, sequelize } = createService({ error: (...args) => logs.push(args) });
-  let queries = 0;
-  sequelize.query = async () => {
-    queries += 1;
-    return [];
-  };
-  await assert.rejects(
-    service.getFilteredListings({ tags: {} }),
-    (error) => error.name === 'TypeError',
-  );
-  assert.equal(queries, 0);
-  assert.deepEqual(logs, []);
-});

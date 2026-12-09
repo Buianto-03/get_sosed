@@ -6,15 +6,12 @@ import handleUpload = require('../middlewares/handleUpload');
 
 listingRouter
   .route('/')
-  .get(listingController.getListings)
   .post(
     verifyAccessToken,
     handleUpload('files', true),
     listingController.createListing,
-  )
-  .get(listingController.getFilteredListings);
+  );
 
-listingRouter.route('/filters').post(listingController.getFilteredListings);
 listingRouter
   .route('/filters/page')
   .post(listingController.getFilteredListingsPage);

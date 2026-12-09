@@ -13,17 +13,6 @@ class UserController {
     private readonly profileService: typeof profileServiceInstance,
   ) {}
 
-  getUsers = async (req: Request, res: AuthResponse) => {
-    try {
-      res.json(await this.userService.getUsers());
-    } catch (error) {
-      console.error('Cannot load users:', error);
-      res
-        .status(500)
-        .json({ code: 'USERS_LOAD_FAILED', message: 'Cannot load users' });
-    }
-  };
-
   getReceiverUsers = async (req: Request, res: AuthResponse) => {
     if (
       !isValidId(req.params.userId) ||

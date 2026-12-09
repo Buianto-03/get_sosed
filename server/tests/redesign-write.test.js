@@ -469,7 +469,7 @@ test('conversation list queries latest messages first and returns one latest row
         assert.deepEqual(Array.from(options.include, ({ as }) => as), ['receiver', 'sender']);
         for (const participant of options.include) {
           assert.equal(participant.model, user);
-          assert.deepEqual(Array.from(participant.attributes), ['id', 'name', 'email']);
+          assert.deepEqual(Array.from(participant.attributes), ['id', 'name']);
           assert.equal(participant.include[0].model, userProfile);
           assert.deepEqual(Array.from(participant.include[0].attributes), ['photo']);
         }

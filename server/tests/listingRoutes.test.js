@@ -47,7 +47,7 @@ function request(app, method, url) {
 test('listing DELETE reaches API fallback while listing GET and like DELETE remain available', async () => {
   const noop = (req, res, next) => next();
   const listingController = {
-    getListings: noop, createListing: noop, getFilteredListings: noop,
+    createListing: noop,
     getFilteredListingsPage: (req, res) => res.json({ page: Number(req.query.page || 1) }),
     getFreshListings: (req, res) => res.json({ limit: Number(req.query.limit || 3) }),
     likedListingsHandler: noop, getTopListingsByLikes: noop, getTagsBySearch: noop,
@@ -92,6 +92,12 @@ test('listing DELETE reaches API fallback while listing GET and like DELETE rema
     status: 404,
     body: { code: 'API_ROUTE_NOT_FOUND', message: 'API route not found' },
   });
+  const notFound = {
+    status: 404,
+    body: { code: 'API_ROUTE_NOT_FOUND', message: 'API route not found' },
+  };
+  assert.deepEqual(await request(app, 'GET', '/api/listings'), notFound);
+  assert.deepEqual(await request(app, 'POST', '/api/listings/filters'), notFound);
   assert.deepEqual(await request(app, 'GET', '/api/listings/42'), {
     status: 200, body: { listingId: '42' },
   });

@@ -57,10 +57,9 @@ test('user read failures return stable codes and safe messages while logging ori
   const failure = Object.assign(new Error('private database diagnostic'), { code: 'EACCES' });
   const reject = async () => { throw failure; };
   const { controller, logs } = setup({}, {
-    getUsers: reject, getReceiverUsers: reject, getSummary: reject,
+    getReceiverUsers: reject, getSummary: reject,
   });
   for (const [method, code, message, label] of [
-    ['getUsers', 'USERS_LOAD_FAILED', 'Cannot load users', 'Cannot load users:'],
     ['getReceiverUsers', 'CONVERSATIONS_LOAD_FAILED', 'Cannot load conversations', 'Cannot load conversations:'],
     ['getSummary', 'USER_LOAD_FAILED', 'Cannot load user', 'Cannot load user:'],
   ]) {
@@ -70,7 +69,7 @@ test('user read failures return stable codes and safe messages while logging ori
     assert.equal(JSON.stringify(res.body), JSON.stringify({ code, message }));
     assert.deepEqual(logs.at(-1), [label, failure]);
   }
-  assert.equal(logs.length, 3);
+  assert.equal(logs.length, 2);
 });
 
 test('conversation ownership and invalid IDs return FORBIDDEN without accessing the service', async () => {
@@ -102,16 +101,13 @@ test('invalid and missing user summaries return USER_NOT_FOUND with 404', async 
 });
 
 test('user read successes preserve empty lists and the requested user summary', async () => {
-  const users = [];
   const conversations = [];
   const summary = { id: 8, name: 'Anna' };
   const { controller, logs } = setup({}, {
-    getUsers: async () => users,
     getReceiverUsers: async (id) => { assert.equal(id, 7); return conversations; },
     getSummary: async (id) => { assert.equal(id, 8); return summary; },
   });
   for (const [method, userId, expected] of [
-    ['getUsers', '7', users],
     ['getReceiverUsers', '7', conversations],
     ['getSummary', '8', summary],
   ]) {

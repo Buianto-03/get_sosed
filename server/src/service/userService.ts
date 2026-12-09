@@ -22,19 +22,11 @@ class UserService {
     private readonly chat: typeof db.Chat,
   ) {}
 
-  getUsers() {
-    return this.user.findAll({
-      order: [['id', 'ASC']],
-      attributes: { exclude: ['hashpass'] },
-      include: 'UserProfile',
-    });
-  }
-
   getConversationIncludes() {
     return ['receiver', 'sender'].map((participant) => ({
       model: this.user,
       as: participant,
-      attributes: ['id', 'name', 'email'],
+      attributes: ['id', 'name'],
       include: [{ model: this.userProfile, attributes: ['photo'] }],
     }));
   }
