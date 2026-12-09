@@ -15,6 +15,7 @@ interface ListingContactCardProps {
   contact: ListingContactData;
   saved: boolean;
   contactDisabled: boolean;
+  contactHidden?: boolean;
   saveDisabled?: boolean;
   onContact: () => void;
   onSavedChange: (saved: boolean) => void;
@@ -24,6 +25,7 @@ export function ListingContactCard({
   contact,
   saved,
   contactDisabled,
+  contactHidden = false,
   saveDisabled = false,
   onContact,
   onSavedChange,
@@ -34,14 +36,24 @@ export function ListingContactCard({
         <strong className={styles.listingContactCard__price}>
           {contact.price === null ? 'Цена не указана' : `${contact.price.toLocaleString('ru-RU')} ₽`}
         </strong>
-        <p className={styles.listingContactCard__note}>Период и предмет аренды уточняются у автора</p>
-        <div className={styles.listingContactCard__author}>
-          <PersonSummary name={contact.author} city={contact.authorCity} />
-        </div>
+        {contactHidden ? (
+          <p className={[styles.listingContactCard__note, styles.listingContactCard__note_hidden].join(' ')}>
+            Объявление снято с публикации, контакты автора скрыты.
+          </p>
+        ) : (
+          <>
+            <p className={styles.listingContactCard__note}>Период и предмет аренды уточняются у автора</p>
+            <div className={styles.listingContactCard__author}>
+              <PersonSummary name={contact.author} city={contact.authorCity} />
+            </div>
+          </>
+        )}
         <div className={styles.listingContactCard__actions}>
-          <Button className={styles.listingContactCard__button} disabled={contactDisabled} onClick={onContact}>
-            Написать автору
-          </Button>
+          {!contactHidden && (
+            <Button className={styles.listingContactCard__button} disabled={contactDisabled} onClick={onContact}>
+              Написать автору
+            </Button>
+          )}
           <Button
             className={styles.listingContactCard__button}
             variant={ButtonVariant.Secondary}

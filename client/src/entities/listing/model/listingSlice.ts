@@ -1,7 +1,19 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { isRequestCanceled } from '@shared/api/cancellation';
-import { getListingByIdThunk, getFilteredListingsThunk, getTopListingsThunk } from './listingThunk';
-import { ListingDetailStatus, type ListingState } from './listingModel';
+import {
+  deleteListingThunk,
+  getListingByIdThunk,
+  getFilteredListingsThunk,
+  getTopListingsThunk,
+  updateListingStatusThunk,
+  updateListingThunk,
+} from './listingThunk';
+import {
+  ListingDetailStatus,
+  ListingStatus,
+  type Listing,
+  type ListingState,
+} from './listingModel';
 
 const initialState: ListingState = {
   search: {
@@ -21,6 +33,27 @@ const initialState: ListingState = {
   detailStatus: ListingDetailStatus.Idle,
   detailRequestId: null,
 };
+
+// Catalog collections (search and top) only contain active listings.
+function removeFromCatalog(state: ListingState, id: Listing['id']): void {
+  const { search } = state;
+  const items = search.items.filter((item) => item.id !== id);
+  if (items.length !== search.items.length) {
+    search.items = items;
+    search.total = Math.max(0, search.total - 1);
+  }
+  state.populars = state.populars.filter((item) => item.id !== id);
+}
+
+function replaceInCatalog(state: ListingState, listing: Listing): void {
+  if (listing.status === ListingStatus.Archived) {
+    removeFromCatalog(state, listing.id);
+    return;
+  }
+  const replace = (item: Listing): Listing => (item.id === listing.id ? listing : item);
+  state.search.items = state.search.items.map(replace);
+  state.populars = state.populars.map(replace);
+}
 
 export const listingSlice = createSlice({
   name: 'listing',
@@ -114,6 +147,34 @@ export const listingSlice = createSlice({
       })
       .addCase(getTopListingsThunk.fulfilled, (state, action) => {
         state.populars = action.payload;
+      })
+      .addCase(updateListingThunk.fulfilled, (state, action) => {
+        if (state.chosenListing?.id === action.payload.id) {
+          state.chosenListing = action.payload;
+        }
+        replaceInCatalog(state, action.payload);
+      })
+      .addCase(updateListingStatusThunk.fulfilled, (state, action) => {
+        const { id, status } = action.payload;
+        if (state.chosenListing?.id === id) {
+          state.chosenListing.status = status;
+        }
+        if (status === ListingStatus.Archived) {
+          removeFromCatalog(state, id);
+        } else {
+          state.search.items = state.search.items.map((item) =>
+            item.id === id ? { ...item, status } : item,
+          );
+        }
+      })
+      .addCase(deleteListingThunk.fulfilled, (state, action) => {
+        const id = action.payload;
+        if (state.chosenListing?.id === id) {
+          state.chosenListing = null;
+          state.detailRequestId = null;
+          state.detailStatus = ListingDetailStatus.NotFound;
+        }
+        removeFromCatalog(state, id);
       });
   },
 });

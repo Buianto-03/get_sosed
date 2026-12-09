@@ -25,6 +25,16 @@
   font-size: 34px;
 }
 
+.listingHeader__status {
+  display: flex;
+  width: fit-content;
+  margin-bottom: tokens.$space-3;
+}
+
+.listingHeader__actions {
+  margin: calc(-1 * tokens.$space-2) 0 tokens.$space-6;
+}
+
 @container (max-width: 680px) {
   .listingHeader__title {
     font-size: 27px;

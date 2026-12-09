@@ -1,6 +1,8 @@
+import React from 'react';
 import { matchRoutes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { RoutePattern } from '@shared/config/routes';
+import ProtectedRoute from './ProtectedRoute';
 import { appRouteObjects } from './router';
 
 function matchedLeaf(pathname: string): string | undefined {
@@ -12,6 +14,13 @@ describe('application routes', () => {
   it('matches the static listing-create route before the dynamic listing detail route', () => {
     expect(matchedLeaf(RoutePattern.ListingCreate)).toBe(RoutePattern.ListingCreate);
     expect(matchedLeaf('/listings/42')).toBe('/listings/:listingId');
+    expect(matchedLeaf('/listings/42/edit')).toBe('/listings/:listingId/edit');
+  });
+
+  it('protects the listing edit route for signed-in users', () => {
+    const matches = matchRoutes(appRouteObjects, '/listings/42/edit');
+    const leaf = matches?.[matches.length - 1]?.route;
+    expect(React.isValidElement(leaf?.element) && leaf.element.type).toBe(ProtectedRoute);
   });
 
   it('uses the canonical paths for migrated screens', () => {

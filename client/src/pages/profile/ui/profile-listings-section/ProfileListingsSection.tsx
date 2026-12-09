@@ -2,15 +2,23 @@ import React, { useRef } from 'react';
 import { useFocusAfterUpdate } from '@shared/lib/focus/use-focus-after-update';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Spinner } from '@shared/ui/feedback/Spinner';
-import type { Listing } from '@entities/listing/model';
+import type { Listing, ListingStatusResult } from '@entities/listing/model';
 import { ListingCardVariant } from '@entities/listing/ui/listing-card/ListingCard';
 import { ListingCardWithSave } from '@features/liked-listings/ui/listing-card-with-save/ListingCardWithSave';
-import { Button, ButtonVariant } from '@shared/ui/button/Button';
+import { ListingManager } from '@features/listing-create/listing-manager';
+import { ListingManageActions } from '@features/listing-create/ui/listing-manage-actions/ListingManageActions';
+import { Button, ButtonSize, ButtonVariant } from '@shared/ui/button/Button';
 import { EmptyState } from '@shared/ui/feedback/EmptyState';
 import { Heading, HeadingLevel, HeadingSize } from '@shared/ui/heading/Heading';
 import { toProfileListing } from '../../helper';
 import { getCollectionFocusTarget } from './helper';
 import styles from './ProfileListingsSection.module.scss';
+
+// Owner actions for the cards of a collection (only the own listings collection).
+export interface ProfileCollectionManagement {
+  onStatusChanged: (result: ListingStatusResult) => void;
+  onDeleted: (listingId: number) => void;
+}
 
 export interface ProfileCollection {
   items: readonly Listing[];
@@ -18,6 +26,7 @@ export interface ProfileCollection {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  management?: ProfileCollectionManagement;
   pagination?: {
     hasMore: boolean;
     loading: boolean;
@@ -77,15 +86,33 @@ export function ProfileListingsSection({
         !collection.error &&
         (collection.items.length > 0 ? (
           <div className={styles.collection__grid}>
-            {collection.items.map((listing) => (
-              <ListingCardWithSave
-                key={listing.id}
-                listing={listing}
-                toListing={toProfileListing}
-                variant={ListingCardVariant.Profile}
-                onOpen={onOpenListing}
-              />
-            ))}
+            {collection.items.map((listing) =>
+              collection.management ? (
+                <div key={listing.id} className={styles.collection__item}>
+                  <ListingCardWithSave
+                    listing={listing}
+                    toListing={toProfileListing}
+                    variant={ListingCardVariant.Profile}
+                    onOpen={onOpenListing}
+                  />
+                  <ListingManageActions
+                    listing={listing}
+                    manager={ListingManager.Owner}
+                    size={ButtonSize.Sm}
+                    onStatusChanged={collection.management.onStatusChanged}
+                    onDeleted={collection.management.onDeleted}
+                  />
+                </div>
+              ) : (
+                <ListingCardWithSave
+                  key={listing.id}
+                  listing={listing}
+                  toListing={toProfileListing}
+                  variant={ListingCardVariant.Profile}
+                  onOpen={onOpenListing}
+                />
+              ),
+            )}
           </div>
         ) : (
           <EmptyState

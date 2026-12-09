@@ -44,6 +44,32 @@ export const listingSchema = z.object({
   photos: z.array(photoSchema).nullable().optional(),
 });
 
+export const listingStatusResultSchema = z.object({
+  id: z.number().int().positive(),
+  status: z.nativeEnum(ListingStatus),
+});
+
+export type ListingStatusResult = z.infer<typeof listingStatusResultSchema>;
+
+export enum ListingMutationErrorCode {
+  EmailNotVerified = 'EMAIL_NOT_VERIFIED',
+  Forbidden = 'FORBIDDEN',
+  NotFound = 'LISTING_NOT_FOUND',
+  InvalidData = 'INVALID_LISTING_DATA',
+  TooManyRequests = 'TOO_MANY_REQUESTS',
+  Unknown = 'UNKNOWN',
+}
+
+export interface UpdateListingRequest {
+  id: number;
+  data: FormData;
+}
+
+export interface UpdateListingStatusRequest {
+  id: number;
+  status: ListingStatus;
+}
+
 export const collectionListingSchema = listingSchema.extend({
   tags: tagSchema.array(),
   photos: photoSchema.array(),

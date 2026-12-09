@@ -1,0 +1,159 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { listingService } from '@entities/listing/api/listingService';
+import {
+  likedListingsReducer,
+  listingReducer,
+  ListingStatus,
+  type Listing,
+} from '@entities/listing/model';
+import likesReducer from '@entities/like/model/likesSlice';
+import authReducer, { setSession } from '@entities/session/model/authSlice';
+import { UserRole } from '@entities/session/model/authModel';
+import ProfileRoute from './ProfileRoute';
+
+const own = (id: number, status = ListingStatus.Active): Listing => ({
+  id,
+  title: `Комната ${id}`,
+  body: null,
+  price: 20000,
+  userId: 1,
+  floor: null,
+  rooms: null,
+  square: null,
+  createdAt: '',
+  updatedAt: '',
+  status,
+  user: { id: 1, name: 'User' },
+  location: null,
+});
+
+function renderProfile(items: Listing[]): void {
+  const store = configureStore({
+    reducer: {
+      auth: authReducer,
+      listing: listingReducer,
+      likedListings: likedListingsReducer,
+      likes: likesReducer,
+    },
+  });
+  store.dispatch(
+    setSession({
+      accessToken: 'token',
+      user: {
+        id: 1,
+        name: 'User',
+        email: 'a@b.c',
+        roleId: 2,
+        role: UserRole.User,
+        emailVerifiedAt: '2026-01-01T00:00:00.000Z',
+      },
+    }),
+  );
+  vi.spyOn(listingService, 'getMine').mockResolvedValue({
+    items,
+    total: items.length,
+    page: 1,
+    limit: 12,
+  });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={['/profile']}>
+        <Routes>
+          <Route path="/profile" element={<ProfileRoute />} />
+          <Route path="/listings/:listingId/edit" element={<h1>Редактирование</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+async function myListingsRegion(): Promise<HTMLElement> {
+  const region = await screen.findByRole('region', { name: 'Мои объявления' });
+  await within(region).findByRole('heading', { name: 'Комната 1' });
+  return region;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('own listings in the profile', () => {
+  it('shows the archived badge and owner actions on own cards', async () => {
+    renderProfile([own(1), own(2, ListingStatus.Archived)]);
+    const mine = within(await myListingsRegion());
+    const first = mine.getByRole('group', { name: 'Управление объявлением: Комната 1' });
+    const second = mine.getByRole('group', { name: 'Управление объявлением: Комната 2' });
+    expect(within(first).getByRole('button', { name: 'Снять с публикации' })).toBeInTheDocument();
+    expect(within(second).getByRole('button', { name: 'Вернуть в публикацию' })).toBeInTheDocument();
+    expect(mine.getAllByText('Снято с публикации', { selector: 'span' })).toHaveLength(1);
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Редактировать' }));
+    expect(screen.getByRole('heading', { name: 'Редактирование' })).toBeInTheDocument();
+  });
+
+  it('archives and restores a listing in place', async () => {
+    const update = vi
+      .spyOn(listingService, 'updateListingStatus')
+      .mockResolvedValueOnce({ id: 1, status: ListingStatus.Archived })
+      .mockResolvedValueOnce({ id: 1, status: ListingStatus.Active });
+    renderProfile([own(1)]);
+    const mine = within(await myListingsRegion());
+    fireEvent.click(mine.getByRole('button', { name: 'Снять с публикации' }));
+    expect(await mine.findByText('Снято с публикации', { selector: 'span' })).toBeInTheDocument();
+    fireEvent.click(mine.getByRole('button', { name: 'Вернуть в публикацию' }));
+    expect(await mine.findByRole('button', { name: 'Снять с публикации' })).toBeEnabled();
+    expect(mine.queryByText('Снято с публикации', { selector: 'span' })).not.toBeInTheDocument();
+    expect(update).toHaveBeenNthCalledWith(1, 1, ListingStatus.Archived);
+    expect(update).toHaveBeenNthCalledWith(2, 1, ListingStatus.Active);
+  });
+
+  it('removes a listing after a confirmed deletion and keeps it after cancel', async () => {
+    const remove = vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    renderProfile([own(1), own(2)]);
+    const mine = within(await myListingsRegion());
+    const second = mine.getByRole('group', { name: 'Управление объявлением: Комната 2' });
+
+    fireEvent.click(within(second).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отмена' }));
+    expect(remove).not.toHaveBeenCalled();
+    expect(mine.getByRole('heading', { name: 'Комната 2' })).toBeInTheDocument();
+
+    fireEvent.click(within(second).getByRole('button', { name: 'Удалить' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить объявление' }),
+    );
+    await vi.waitFor(() =>
+      expect(mine.queryByRole('heading', { name: 'Комната 2' })).not.toBeInTheDocument(),
+    );
+    expect(remove).toHaveBeenCalledWith(2);
+    expect(mine.getByRole('heading', { name: 'Комната 1' })).toBeInTheDocument();
+    expect(mine.getByText('1', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('shows a readable error when the listing was already removed', async () => {
+    vi.spyOn(listingService, 'updateListingStatus').mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404, data: { code: 'LISTING_NOT_FOUND' } },
+    });
+    renderProfile([own(1)]);
+    const mine = within(await myListingsRegion());
+    fireEvent.click(mine.getByRole('button', { name: 'Снять с публикации' }));
+    expect(await mine.findByRole('alert')).toHaveTextContent('Объявление не найдено');
+  });
+
+  it('reports rate limiting', async () => {
+    vi.spyOn(listingService, 'updateListingStatus').mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 429, data: { code: 'TOO_MANY_REQUESTS' } },
+    });
+    renderProfile([own(1)]);
+    const mine = within(await myListingsRegion());
+    fireEvent.click(mine.getByRole('button', { name: 'Снять с публикации' }));
+    expect(await mine.findByRole('alert')).toHaveTextContent('Слишком много запросов');
+  });
+});

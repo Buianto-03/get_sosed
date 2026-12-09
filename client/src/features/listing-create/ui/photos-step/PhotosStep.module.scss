@@ -1,5 +1,69 @@
 @use '../step-layout' as step;
+@use '../../../../shared/styles/tokens' as tokens;
 
 .photos_step {
   @include step.content;
+}
+
+.photos_step__existing {
+  display: grid;
+  gap: tokens.$space-3;
+}
+
+.photos_step__subtitle {
+  margin: 0;
+  font-size: tokens.$font-size-lg;
+  font-weight: 650;
+}
+
+.photos_step__hint {
+  margin: 0;
+  color: tokens.$color-muted;
+  font-size: tokens.$font-size-sm;
+}
+
+.photos_step__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: tokens.$space-3;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos_step__photo {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid tokens.$color-border;
+  border-radius: tokens.$radius-md;
+  background: tokens.$color-surface;
+}
+
+.photos_step__photo_removed .photos_step__thumbnail {
+  opacity: 0.4;
+}
+
+.photos_step__thumbnail {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: tokens.$color-soft;
+}
+
+.photos_step__badge {
+  position: absolute;
+  top: tokens.$space-2;
+  left: tokens.$space-2;
+  padding: tokens.$space-1 tokens.$space-2;
+  border-radius: tokens.$radius-sm;
+  background: tokens.$color-surface;
+  color: tokens.$color-ink;
+  font-size: tokens.$font-size-xs;
+}
+
+.photos_step__action {
+  margin: tokens.$space-2;
 }

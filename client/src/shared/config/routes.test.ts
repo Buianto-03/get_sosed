@@ -9,11 +9,13 @@ describe('canonical browser route builders', () => {
 
   it('builds detail and conversation paths from actual ids', () => {
     expect(routes.listingDetails(42)).toBe('/listings/42');
+    expect(routes.listingEdit(42)).toBe('/listings/42/edit');
     expect(routes.messageThread('7')).toBe('/messages/7');
   });
 
   it.each([0, -1, 'not-an-id', '1/other'])('rejects an invalid route id: %s', (id) => {
     expect(() => routes.listingDetails(id)).toThrow();
+    expect(() => routes.listingEdit(id)).toThrow();
     expect(() => routes.messageThread(id)).toThrow();
   });
 });

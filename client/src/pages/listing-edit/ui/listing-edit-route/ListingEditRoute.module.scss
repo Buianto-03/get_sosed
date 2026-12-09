@@ -1,0 +1,21 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.listing_edit {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: tokens.$space-4;
+
+  > * {
+    width: 100%;
+  }
+
+  > button {
+    width: auto;
+  }
+}
+
+.listing_edit__text {
+  margin: 0;
+  color: tokens.$color-muted;
+}

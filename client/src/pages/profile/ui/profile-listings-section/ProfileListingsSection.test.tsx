@@ -7,7 +7,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { UserRole } from '@entities/session/model/authModel';
 import { listingService } from '@entities/listing/api/listingService';
-import { type Listing, likedListingsReducer, getLikedListingsThunk } from '@entities/listing/model';
+import {
+  type Listing,
+  likedListingsReducer,
+  getLikedListingsThunk,
+  ListingStatus,
+} from '@entities/listing/model';
 import likeService from '@entities/like/api/likeService';
 import likesReducer from '@entities/like/model/likesSlice';
 import authReducer, { setSession } from '@entities/session/model/authSlice';
@@ -131,4 +136,32 @@ it('shares pending and error states between matching cards in both collections',
   expect(mine.getByRole('alert')).toHaveTextContent('Не удалось удалить объявление');
   expect(favoriteSave).toBeEnabled();
   expect(mySave).toBeEnabled();
+});
+
+it('renders saved cards without owner actions and marks archived listings', async () => {
+  const wrapper = await prepareStore();
+  render(
+    <ProfileListingsSection
+      {...props}
+      collection={{ ...collection, items: [{ ...listing, status: ListingStatus.Archived }] }}
+    />,
+    { wrapper },
+  );
+  expect(screen.getByText('Снято с публикации')).toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: /Управление объявлением/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument();
+});
+
+it('renders owner actions when the collection is manageable', async () => {
+  const wrapper = await prepareStore();
+  render(
+    <ProfileListingsSection
+      {...props}
+      collection={{ ...collection, management: { onStatusChanged: vi.fn(), onDeleted: vi.fn() } }}
+    />,
+    { wrapper },
+  );
+  const actions = screen.getByRole('group', { name: 'Управление объявлением: Комната' });
+  expect(within(actions).getByRole('button', { name: 'Редактировать' })).toBeInTheDocument();
+  expect(within(actions).getByRole('button', { name: 'Удалить' })).toBeInTheDocument();
 });

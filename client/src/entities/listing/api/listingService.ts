@@ -6,9 +6,17 @@ import {
   listingSchema,
   collectionListingSchema,
   filteredListingPageSchema,
+  listingStatusResultSchema,
   tagSchema,
 } from '../model/listingModel';
-import type { ListingPage, Listing, ListingFilters, TagType } from '../model/listingModel';
+import type {
+  ListingPage,
+  Listing,
+  ListingFilters,
+  ListingStatus,
+  ListingStatusResult,
+  TagType,
+} from '../model/listingModel';
 import { likedListingSchema, type LikedListing } from '../model/likedListingsModel';
 
 class ListingService {
@@ -42,6 +50,27 @@ class ListingService {
     } catch (error) {
       return Promise.reject(error);
     }
+  }
+
+  async updateListing(id: Listing['id'], listing: FormData): Promise<Listing> {
+    const response = await this.client.patch(`/listings/${id}`, listing, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return listingSchema.parse(response.data);
+  }
+
+  async updateListingStatus(
+    id: Listing['id'],
+    status: ListingStatus,
+  ): Promise<ListingStatusResult> {
+    const response = await this.client.patch(`/listings/${id}/status`, { status });
+    return listingStatusResultSchema.parse(response.data);
+  }
+
+  async deleteListing(id: Listing['id']): Promise<void> {
+    await this.client.delete(`/listings/${id}`);
   }
 
   async getFilteredListingsPage(

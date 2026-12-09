@@ -302,16 +302,12 @@ export function createFixture(size, { photos = false, legacyWire = false } = {})
     switch (`${method} ${pathname}`) {
       case 'GET /api/tokens/refresh':
         return result({ accessToken: 'synthetic-profile-token', user: signedInUser });
-      case 'GET /api/listings':
-        return listingResult(listings);
       case 'GET /api/listings/fresh': {
         const limit = readPageNumber(searchParams, 'limit', 3, 3);
         return listingResult([...listings].reverse().slice(0, limit));
       }
       case 'GET /api/listings/top':
         return listingResult([...liked.keys()].slice(0, 4).map((id) => listings[id - 1]));
-      case 'POST /api/listings/filters':
-        return listingResult(listings.filter((listing) => matchesFilters(listing, body)));
       case 'POST /api/listings/filters/page': {
         const page = readPageNumber(searchParams, 'page', 1);
         const limit = readPageNumber(searchParams, 'limit', 8, 50);

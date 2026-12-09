@@ -28,6 +28,8 @@ export const routes = {
   listings: RoutePattern.Listings,
   listingDetails: (listingId: string | number): string =>
     `/listings/${positiveId(listingId, 'listingId')}`,
+  listingEdit: (listingId: string | number): string =>
+    `/listings/${positiveId(listingId, 'listingId')}/edit`,
   listingCreate: RoutePattern.ListingCreate,
   about: RoutePattern.About,
   signIn: RoutePattern.SignIn,

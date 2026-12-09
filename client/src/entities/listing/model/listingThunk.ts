@@ -2,7 +2,17 @@ import { isAxiosError } from 'axios';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { isRequestCanceled } from '@shared/api/cancellation';
 import { listingService } from '../api/listingService';
-import type { ListingPage, ListingSearchRequest, ListingState, Listing } from './listingModel';
+import { getListingMutationErrorCode } from '../api/listingErrors';
+import type {
+  ListingMutationErrorCode,
+  ListingPage,
+  ListingSearchRequest,
+  ListingState,
+  ListingStatusResult,
+  Listing,
+  UpdateListingRequest,
+  UpdateListingStatusRequest,
+} from './listingModel';
 
 export const getFilteredListingsThunk = createAsyncThunk<
   ListingPage,
@@ -49,3 +59,40 @@ export const getListingByIdThunk = createAsyncThunk<Listing, number, { rejectVal
 export const getTopListingsThunk = createAsyncThunk('listings/getTopListings', async (_, { signal }) =>
   listingService.getTopListings({ signal }),
 );
+
+export const updateListingThunk = createAsyncThunk<
+  Listing,
+  UpdateListingRequest,
+  { rejectValue: ListingMutationErrorCode }
+>('listings/updateListing', async ({ id, data }, { rejectWithValue }) => {
+  try {
+    return await listingService.updateListing(id, data);
+  } catch (error) {
+    return rejectWithValue(getListingMutationErrorCode(error));
+  }
+});
+
+export const updateListingStatusThunk = createAsyncThunk<
+  ListingStatusResult,
+  UpdateListingStatusRequest,
+  { rejectValue: ListingMutationErrorCode }
+>('listings/updateListingStatus', async ({ id, status }, { rejectWithValue }) => {
+  try {
+    return await listingService.updateListingStatus(id, status);
+  } catch (error) {
+    return rejectWithValue(getListingMutationErrorCode(error));
+  }
+});
+
+export const deleteListingThunk = createAsyncThunk<
+  Listing['id'],
+  Listing['id'],
+  { rejectValue: ListingMutationErrorCode }
+>('listings/deleteListing', async (id, { rejectWithValue }) => {
+  try {
+    await listingService.deleteListing(id);
+    return id;
+  } catch (error) {
+    return rejectWithValue(getListingMutationErrorCode(error));
+  }
+});

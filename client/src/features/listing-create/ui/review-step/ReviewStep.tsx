@@ -1,10 +1,21 @@
 import React from 'react';
-import { getTagCatalogView, getTagLabel, type TagCatalog } from '@entities/listing/model';
+import {
+  getListingMutationErrorMessage,
+  getTagCatalogView,
+  getTagLabel,
+  ListingMutationErrorCode,
+  type TagCatalog,
+} from '@entities/listing/model';
 import { ListingCard, ListingCardVariant } from '@entities/listing/ui/listing-card/ListingCard';
-import { EMAIL_NOT_VERIFIED_CODE, emailNotVerifiedMessages } from '@shared/config/messages';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import type { UploadAreaPhoto } from '@shared/ui/upload-area/UploadArea';
-import { ListingCreatePublishState, type ListingDraft } from '../../model';
+import {
+  ListingCreatePublishState,
+  ListingEditorMode,
+  listingEditorText,
+  type ExistingListingPhoto,
+  type ListingDraft,
+} from '../../model';
 import styles from './ReviewStep.module.scss';
 
 export interface ReviewStepProps {
@@ -13,6 +24,9 @@ export interface ReviewStepProps {
   photos: UploadAreaPhoto[];
   publishState: ListingCreatePublishState;
   publishErrorCode?: string;
+  mode?: ListingEditorMode;
+  // Existing photos that stay after the edit; the first one remains the main photo.
+  existingPhotos?: ExistingListingPhoto[];
 }
 
 export function ReviewStep({
@@ -21,9 +35,17 @@ export function ReviewStep({
   photos,
   publishState,
   publishErrorCode,
+  mode = ListingEditorMode.Create,
+  existingPhotos = [],
 }: ReviewStepProps): JSX.Element {
+  const text = listingEditorText[mode];
   const mainPhoto = photos.find(({ isMain }) => isMain);
+  const mainExisting = existingPhotos[0];
   const catalogView = getTagCatalogView(tagCatalog.tags);
+  const errorText =
+    publishErrorCode && publishErrorCode !== String(ListingMutationErrorCode.Unknown)
+      ? getListingMutationErrorMessage(publishErrorCode)
+      : 'Проверьте данные и попробуйте ещё раз.';
 
   return (
     <div className={styles.review_step}>
@@ -32,8 +54,8 @@ export function ReviewStep({
         listing={{
           title: draft.title || 'Новое объявление',
           price: Number(draft.price) || 0,
-          imageUrl: mainPhoto?.previewUrl,
-          imageAlt: mainPhoto?.file.name ?? 'Главное фото объявления',
+          imageUrl: mainExisting?.src ?? mainPhoto?.previewUrl,
+          imageAlt: (mainExisting ? undefined : mainPhoto?.file.name) ?? 'Главное фото объявления',
           city: draft.city,
           metro: draft.metro ? `м. ${draft.metro}` : '',
           tags: draft.tagIds.map((id) => getTagLabel(catalogView, id)),
@@ -65,7 +87,7 @@ export function ReviewStep({
         </div>
         <div>
           <dt>Фотографии</dt>
-          <dd>{photos.length}</dd>
+          <dd>{existingPhotos.length + photos.length}</dd>
         </div>
         <div>
           <dt>Описание</dt>
@@ -73,19 +95,17 @@ export function ReviewStep({
         </div>
       </dl>
       {publishState === ListingCreatePublishState.Error && (
-        <Alert variant={AlertVariant.Error} title="Не удалось опубликовать объявление">
-          {publishErrorCode === EMAIL_NOT_VERIFIED_CODE
-            ? emailNotVerifiedMessages.publish
-            : 'Проверьте данные и попробуйте ещё раз.'}
+        <Alert variant={AlertVariant.Error} title={text.failureTitle}>
+          {errorText}
         </Alert>
       )}
       {publishState === ListingCreatePublishState.Success && (
-        <Alert variant={AlertVariant.Success} title="Объявление опубликовано">
-          Объявление доступно на сайте.
+        <Alert variant={AlertVariant.Success} title={text.successTitle}>
+          {text.successText}
         </Alert>
       )}
       {publishState === ListingCreatePublishState.Idle && (
-        <p>Проверьте сведения перед публикацией.</p>
+        <p>{text.idleText}</p>
       )}
     </div>
   );

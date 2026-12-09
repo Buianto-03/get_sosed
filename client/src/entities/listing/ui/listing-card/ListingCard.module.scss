@@ -50,6 +50,11 @@
   color: #a43c29;
 }
 
+.card__status {
+  align-self: flex-start;
+  margin-top: tokens.$space-2;
+}
+
 .content h3 {
   margin: tokens.$space-2 0 tokens.$space-1;
   font-size: tokens.$font-size-md;

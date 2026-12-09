@@ -5,21 +5,27 @@ import { ListingHeader } from '@widgets/listing-header/ListingHeader';
 import { ListingDetails } from '@widgets/listing-details/listing-details/ListingDetails';
 import { PersonSummary } from '@entities/person/ui/PersonSummary';
 import {
+  ARCHIVED_LISTING_LABEL,
   getListingByIdThunk,
+  isListingArchived,
   ListingDetailStatus,
   selectListingState,
 } from '@entities/listing/model';
 import { UserStatus } from '@entities/session/model/authModel';
 import { useSavedListing } from '@features/liked-listings/model/use-saved-listing';
 import { useSavedCollectionStatus } from '@features/liked-listings/model/use-saved-collection-status';
+import { getListingManager, ListingManager } from '@features/listing-create/listing-manager';
+import { ListingManageActions } from '@features/listing-create/ui/listing-manage-actions/ListingManageActions';
 import { Button } from '@shared/ui/button/Button';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
+import { Link } from '@shared/ui/link/Link';
 import { Spinner } from '@shared/ui/feedback/Spinner';
 import { YMap } from '@shared/ui/y-map/YMap';
+import { SUPPORT_EMAIL } from '@shared/config/env';
 import { getMediaUrl } from '@shared/config/media';
 import { routes } from '@shared/config/routes';
 import { getAuthenticationPath } from '@shared/lib/navigation/safe-return-to';
-import { searchDestination, toListingDetails } from './helper';
+import { complaintHref, searchDestination, toListingDetails } from './helper';
 import { useInterestedPeople } from './use-interested-people';
 import styles from './ListingRoute.module.scss';
 
@@ -70,12 +76,32 @@ export default function ListingRoute(): JSX.Element {
   }
   const authorId = listing.userId;
   const details = toListingDetails(listing);
+  const manager = getListingManager(user, listing);
+  const archived = isListingArchived(listing);
+  let headerActions: React.ReactNode = null;
+  if (manager) {
+    headerActions = (
+      <ListingManageActions
+        listing={listing}
+        manager={manager}
+        onDeleted={() =>
+          navigate(manager === ListingManager.Owner ? routes.profile : routes.listings, {
+            replace: true,
+          })
+        }
+      />
+    );
+  } else if (SUPPORT_EMAIL) {
+    headerActions = <Link href={complaintHref(SUPPORT_EMAIL, listing.id)}>Пожаловаться</Link>;
+  }
 
   return (
     <main className={styles.listing__page}>
       <ListingHeader
         title={details.title}
         photos={details.photos}
+        statusLabel={archived ? ARCHIVED_LISTING_LABEL : undefined}
+        actions={headerActions}
         onBack={() => navigate(searchDestination(location.state))}
       />
       {savedCollection.error && (
@@ -89,6 +115,7 @@ export default function ListingRoute(): JSX.Element {
         saved={saved.saved}
         saveDisabled={saved.disabled}
         contactDisabled={!authorId || (user.status === UserStatus.Logged && user.id === authorId)}
+        contactHidden={archived}
         onContact={() => {
           if (authorId) {
             message(authorId, true);

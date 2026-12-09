@@ -2,6 +2,8 @@ import { CanceledError } from 'axios';
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { afterEach, expect, it, vi } from 'vitest';
 import axiosInstance from '@shared/api/client';
+import { ListingMutationErrorCode, ListingStatus } from '../model/listingModel';
+import { getListingMutationErrorCode } from './listingErrors';
 import { listingService } from './listingService';
 
 const originalAdapter = axiosInstance.defaults.adapter;
@@ -158,4 +160,64 @@ it.each([
   await vi.waitFor(() => expect(adapter).toHaveBeenCalledOnce());
   controller.abort();
   await request;
+});
+
+it('sends listing edits as multipart PATCH and parses the updated listing', async () => {
+  const patch = vi
+    .spyOn(axiosInstance, 'patch')
+    .mockResolvedValueOnce({ data: { ...listing, status: 'active' } });
+  const data = new FormData();
+  data.set('removePhotoIds', '[3]');
+
+  await expect(listingService.updateListing(listing.id, data)).resolves.toMatchObject({
+    id: listing.id,
+    status: ListingStatus.Active,
+  });
+  expect(patch).toHaveBeenCalledWith('/listings/1', data, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+});
+
+it('rejects a malformed updated listing', async () => {
+  vi.spyOn(axiosInstance, 'patch').mockResolvedValueOnce({ data: { id: 1 } });
+  await expect(listingService.updateListing(1, new FormData())).rejects.toThrow();
+});
+
+it('changes the listing status and parses the {id,status} response', async () => {
+  const patch = vi
+    .spyOn(axiosInstance, 'patch')
+    .mockResolvedValueOnce({ data: { id: 1, status: 'archived' } })
+    .mockResolvedValueOnce({ data: { id: 1, status: 'deleted' } });
+
+  await expect(listingService.updateListingStatus(1, ListingStatus.Archived)).resolves.toEqual({
+    id: 1,
+    status: ListingStatus.Archived,
+  });
+  expect(patch).toHaveBeenCalledWith('/listings/1/status', { status: 'archived' });
+  await expect(listingService.updateListingStatus(1, ListingStatus.Active)).rejects.toThrow();
+});
+
+it('deletes a listing', async () => {
+  const remove = vi.spyOn(axiosInstance, 'delete').mockResolvedValueOnce({ status: 204, data: '' });
+  await expect(listingService.deleteListing(5)).resolves.toBeUndefined();
+  expect(remove).toHaveBeenCalledWith('/listings/5');
+});
+
+it.each([
+  [403, { code: 'EMAIL_NOT_VERIFIED' }, ListingMutationErrorCode.EmailNotVerified],
+  [403, { code: 'FORBIDDEN' }, ListingMutationErrorCode.Forbidden],
+  [404, { code: 'LISTING_NOT_FOUND' }, ListingMutationErrorCode.NotFound],
+  [404, '', ListingMutationErrorCode.NotFound],
+  [400, { code: 'INVALID_LISTING_DATA' }, ListingMutationErrorCode.InvalidData],
+  [429, { code: 'TOO_MANY_REQUESTS' }, ListingMutationErrorCode.TooManyRequests],
+  [429, 'Too many requests', ListingMutationErrorCode.TooManyRequests],
+  [500, { code: 'LISTING_UPDATE_FAILED' }, ListingMutationErrorCode.Unknown],
+])('maps a %i mutation response to a readable error code', (status, data, expected) => {
+  expect(getListingMutationErrorCode({ isAxiosError: true, response: { status, data } })).toBe(
+    expected,
+  );
+});
+
+it('maps a network failure to the unknown mutation error', () => {
+  expect(getListingMutationErrorCode(new Error('offline'))).toBe(ListingMutationErrorCode.Unknown);
 });

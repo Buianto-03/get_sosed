@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { listingService } from '@entities/listing/api/listingService';
+import type { ListingStatusResult } from '@entities/listing/model';
 import { isRequestCanceled } from '@shared/api/cancellation';
-import { initialMyListings, mergeListings } from './helper';
+import { initialMyListings, mergeListings, removeListing, withListingStatus } from './helper';
 import type { MyListingsState } from './helper';
 
 interface MyListingsResult extends MyListingsState {
   loadMore: () => Promise<void>;
   retry: () => void;
+  applyStatus: (result: ListingStatusResult) => void;
+  remove: (listingId: number) => void;
 }
 
 export function useMyListings(userId: number | null): MyListingsResult {
@@ -107,6 +110,21 @@ export function useMyListings(userId: number | null): MyListingsResult {
     }
   }
 
+  const retry = (): void => setAttempt((value) => value + 1);
+
+  function applyStatus(result: ListingStatusResult): void {
+    setState((previous) => ({ ...previous, items: withListingStatus(previous.items, result) }));
+  }
+
+  // Server pages shift after a deletion; reload when more pages exist so none is skipped.
+  function remove(listingId: number): void {
+    if (state.hasMore || inFlight.current) {
+      retry();
+      return;
+    }
+    setState((previous) => removeListing(previous, listingId));
+  }
+
   const visibleState = state.ownerId === userId ? state : initialMyListings(userId);
-  return { ...visibleState, loadMore, retry: () => setAttempt((value) => value + 1) };
+  return { ...visibleState, loadMore, retry, applyStatus, remove };
 }

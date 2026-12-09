@@ -21,6 +21,9 @@ const MessagesRoute = React.lazy(() => import('@pages/chat/ui/messages-route/Mes
 const ListingCreateRoute = React.lazy(
   () => import('@pages/listing-create/ui/listing-create-route/ListingCreateRoute'),
 );
+const ListingEditRoute = React.lazy(
+  () => import('@pages/listing-edit/ui/listing-edit-route/ListingEditRoute'),
+);
 const PrivacyPage = React.lazy(() => import('@pages/legal/ui/privacy-page/PrivacyPage'));
 const TermsPage = React.lazy(() => import('@pages/legal/ui/terms-page/TermsPage'));
 const VerifyEmailPage = React.lazy(
@@ -111,6 +114,14 @@ export const appRouteObjects: RouteObject[] = [
       {
         path: '/listings/:listingId',
         element: <ListingRoute />,
+      },
+      {
+        path: '/listings/:listingId/edit',
+        element: (
+          <ProtectedRoute access="logged" redirect={routes.signIn}>
+            <ListingEditRoute />
+          </ProtectedRoute>
+        ),
       },
       {
         path: RoutePattern.Privacy,

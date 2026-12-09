@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@app/store/hooks';
 import { postListingThunk } from '@features/create-listing/thunks';
 import { geocodeAddress } from '@features/create-listing/model/geocode-address';
+import { toListingFormData } from '@features/listing-create/model';
 import { useTagCatalog } from '@entities/listing/model/use-tag-catalog';
 import { routes } from '@shared/config/routes';
 import { ListingCreatePage } from '../listing-create-page/ListingCreatePage';
-import { publicationData } from './helper';
 import styles from './ListingCreateRoute.module.scss';
 
 export default function ListingCreateRoute(): JSX.Element {
@@ -20,7 +20,7 @@ export default function ListingCreateRoute(): JSX.Element {
         onPublish={async (draft, photos) => {
           const coordinates = await geocodeAddress(draft.city, draft.address);
           const listing = await dispatch(
-            postListingThunk(publicationData(draft, photos, coordinates)),
+            postListingThunk(toListingFormData(draft, photos, { coordinates })),
           ).unwrap();
           navigate(routes.listingDetails(listing.id), { replace: true });
         }}
