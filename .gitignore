@@ -139,5 +139,6 @@ docs/*
 !docs/client-optimization-progress.md
 !docs/optimization-measurements/
 !docs/server-service-refactoring-plan.md
+!docs/archive/
 !docs/devops/
 !docs/production-deploy.md

@@ -482,4 +482,4 @@ overflow, редактор остаётся в панели. ResizeObserver со
 `npm run build` создаёт manifest. `npm run check:bundle` проверяет начальный JS
 и полные статические графы ленивых маршрутов; обе команды выполняются в CI.
 Бюджеты, условия повторения и ограничения описаны в
-[O16 журнала](../docs/client-optimization-progress.md#o16-бюджеты-и-документация).
+[O16 журнала](../docs/archive/client-optimization-progress.md#o16-бюджеты-и-документация).

@@ -50,7 +50,16 @@ engineering decision. Report any escalation and the models used.
 
 Keep a task journal in `docs/<topic>-progress.md` (see `docs/p0-progress.md`)
 for multi-session work: branch and commit, changes in progress, completed
-checks, and remaining criteria. Resume from it.
+checks, and remaining criteria. Resume from it (`/journal resume <topic>`).
+`docs/archive/` holds closed plans and journals; read them only when the task
+needs that history.
+
+### Project skills and hooks
+
+- `/verify` — full checks for changed packages; `/contract <topic>` — draft a
+  client/server contract; `/journal <topic>` — write or resume a handoff.
+- A PostToolUse hook runs ESLint and the FSD boundary check on every edited
+  `client/src` TS/TSX file and reports problems back; fix them before moving on.
 
 ### Safety
 
