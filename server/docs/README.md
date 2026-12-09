@@ -98,21 +98,37 @@ origin API, например `/images/users/user-1/avatar.webp`.
   `POST /api/listings/filters`; второй GET-обработчик в цепочке корневого
   маршрута не достигается после отправки ответа первым.
 - `GET /api/listings/liked` возвращает записи лайков с вложенным `Listing`, а не
-  плоский массив объявлений. Только `/api/listings/mine` поддерживает пагинацию.
+  плоский массив объявлений. Пагинацию поддерживают `/api/listings/mine` и `POST /api/listings/filters/page`.
 - `GET /api/users/{userId}` возвращает последние сообщения диалогов текущего
   пользователя; краткий профиль доступен через
   `GET /api/users/{userId}/summary`.
-- Удаление объявления не реализовано. `DELETE /api/listings/{listingId}` возвращает
-  **404** `{ "code": "API_ROUTE_NOT_FOUND", "message": "API route not found" }`.
+- Объявление удаляет владелец или администратор: `DELETE /api/listings/{listingId}`
+  возвращает **204**; снятие с публикации — `PATCH /api/listings/{listingId}/status`.
 - Неизвестные `/api/*` возвращают **404**
   `{ "code": "API_ROUTE_NOT_FOUND", "message": "API route not found" }`.
 
 ## WebSocket чата
 
 Чат использует `ws://localhost:3000/ws` (в HTTPS-окружении — `wss://<host>/ws`)
-и cookie `refreshToken`. Без действительной cookie upgrade отклоняется с
-**401**; обычный HTTP-запрос `/ws` возвращает **426**. OpenAPI описывает
-HTTP-операции; события WebSocket приведены здесь отдельно.
+и cookie `refreshToken`. Обычный HTTP-запрос `/ws` возвращает **426**.
+OpenAPI описывает HTTP-операции; события WebSocket приведены здесь отдельно.
+
+Проверки upgrade выполняются по порядку:
+
+1. Путь не `/ws` — **404**.
+2. `Origin` не равен origin из `PUBLIC_URL` — **403** (если `PUBLIC_URL` не
+   задан, Origin не проверяется; некорректный `PUBLIC_URL` отклоняет все
+   upgrade).
+3. Cookie `refreshToken` отсутствует или недействительна — **401**.
+4. Версия сессии (`ver`) не совпадает с базой, токен без `ver` или
+   пользователь удалён — **401**.
+5. Ошибка базы данных при проверке сессии — **500**.
+
+Сервер отправляет ping каждые 30 секунд; клиент отвечает pong, иначе
+соединение закрывается. Если сессия отозвана (смена или сброс пароля, удаление
+аккаунта), соединения со старой версией закрываются с кодом **4001** и причиной
+`Session revoked`; перед переподключением клиент должен обновить сессию через
+`GET /api/tokens/refresh`.
 
 Клиент отправляет JSON:
 
@@ -153,7 +169,7 @@ ID выше сохранённого курсора. Курсор служит �
 | `HISTORY_PAGE` | `requestId`, `receiverId`, `payload` (страница сообщений по возрастанию ID), `hasMore` и `nextCursor`. Ответ получает запросившее подключение. |
 | `SET_MESSAGES` | `receiverId` и `payload`: полная история диалога по возрастанию ID в ответ на `INITIALIZE`.                        |
 | `ADD_MESSAGE`  | `payload`: сохранённое сообщение; рассылается подключениям обоих участников.                                     |
-| `CHAT_ERROR`   | `receiverId` и `payload`: `Не удалось выполнить запрос чата.`                                                    |
+| `CHAT_ERROR`   | `receiverId` (положительное целое или 0), `requestId` (если в запросе была непустая строка) и `payload` с текстом ошибки. Необязательное `code`: `EMAIL_NOT_VERIFIED` (`ADD_MESSAGE` без подтверждённого email) или `TOO_MANY_REQUESTS` (более 20 сообщений за 10 секунд). Без `code` — `Не удалось выполнить запрос чата.` |
 
 В `HISTORY_PAGE` поле `hasMore` указывает, остались ли сообщения в запрошенном
 направлении. При `hasMore: true` в `nextCursor` приходит минимальный ID страницы

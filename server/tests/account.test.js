@@ -325,7 +325,9 @@ test('user routes register /me before /:userId and require an access token', () 
   const upload = () => {};
   const userController = { getSummary() {}, getReceiverUsers() {}, patchUser() {} };
   const accountController = { changePassword() {}, deleteAccount() {} };
+  const accountSettings = () => {};
   load('../build/src/router/userRouter.js', {
+    '../middlewares/rateLimit': { accountSettings },
     express: { Router: () => router },
     '../middlewares/verifyAccessToken': verifyAccessToken,
     '../controllers/userController': userController,
@@ -333,8 +335,8 @@ test('user routes register /me before /:userId and require an access token', () 
     '../middlewares/handleUpload': () => upload,
   });
   assert.deepEqual(routes, [
-    ['PATCH', '/me/password', verifyAccessToken, accountController.changePassword],
-    ['DELETE', '/me', verifyAccessToken, accountController.deleteAccount],
+    ['PATCH', '/me/password', verifyAccessToken, accountSettings, accountController.changePassword],
+    ['DELETE', '/me', verifyAccessToken, accountSettings, accountController.deleteAccount],
     ['GET', '/:userId/summary', verifyAccessToken, userController.getSummary],
     ['GET', '/:userId', verifyAccessToken, userController.getReceiverUsers],
     ['PATCH', '/:userId', verifyAccessToken, upload, userController.patchUser],

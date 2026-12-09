@@ -61,6 +61,11 @@ function createRateLimiters() {
     resendVerificationPerHour: createLimiter(hour, 5, {
       keyGenerator: authenticatedUserKey,
     }),
+    // Password change and account deletion check the current password; limit
+    // guessing with a stolen access token. Runs after verifyAccessToken.
+    accountSettings: createLimiter(15 * minute, 5, {
+      keyGenerator: authenticatedUserKey,
+    }),
   };
 }
 

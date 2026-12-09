@@ -103,6 +103,26 @@ test('resend is limited per authenticated user to 1 per minute', async () => {
   });
 });
 
+test('account settings are limited per authenticated user to 5 in 15 minutes', async () => {
+  const limiters = createRateLimiters();
+  const authenticate = (req, res, next) => {
+    res.locals.user = { id: Number(req.headers['x-user-id']) };
+    next();
+  };
+  await withServer((app) => app.post(
+    '/account',
+    authenticate,
+    limiters.accountSettings,
+    ok,
+  ), async (post) => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      assert.equal((await post('/account', { headers: { 'x-user-id': '7' } })).status, 200);
+    }
+    await expectTooManyRequests(await post('/account', { headers: { 'x-user-id': '7' } }));
+    assert.equal((await post('/account', { headers: { 'x-user-id': '8' } })).status, 200);
+  });
+});
+
 test('limiter instances keep separate counters', async () => {
   const first = createRateLimiters();
   const second = createRateLimiters();

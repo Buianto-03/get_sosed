@@ -10,6 +10,14 @@ info:
     Max-Age совпадает со сроком токена). WebSocket /ws описан отдельно в
     README.md, поскольку сообщения WebSocket не входят в HTTP-контракт OpenAPI.
 
+    Сессии: payload access и refresh JWT — `{user: {id, name}, ver}`, где `ver` —
+    версия сессии пользователя (tokenVersion в базе). Смена пароля
+    (PATCH /api/users/me/password), сброс пароля и удаление аккаунта увеличивают
+    версию или удаляют пользователя: все остальные сессии отзываются (refresh
+    возвращает 401 SESSION_REVOKED, WebSocket закрывается с кодом 4001). Токены,
+    выпущенные до этого изменения, не содержат `ver`, поэтому после развёртывания
+    все пользователи должны войти заново.
+
     Глобальные ошибки (для любого маршрута):
     - 413 `{code: PAYLOAD_TOO_LARGE, message}` — JSON или urlencoded тело больше 100 КБ.
     - 400 `{code: INVALID_JSON, message}` — тело не разобрано как JSON.
@@ -23,9 +31,17 @@ info:
       IP, password/forgot 5 за час по IP и 3 за час по email, email/resend 1 в
       минуту и 5 за час на пользователя.
 
-    WebSocket: сервер отправляет ping каждые 30 секунд (heartbeat; клиент
-    отвечает pong, иначе соединение закрывается). CHAT_ERROR может содержать
-    `code: TOO_MANY_REQUESTS`, если отправлено более 20 сообщений за 10 секунд.
+    WebSocket (подробности в README.md): проверки upgrade выполняются по
+    порядку — путь не /ws: 404; Origin не равен origin из PUBLIC_URL: 403
+    (если PUBLIC_URL не задан, Origin не проверяется); отсутствует или
+    недействительна cookie refreshToken: 401; версия сессии не совпадает с
+    базой: 401; ошибка базы данных: 500. Сервер отправляет ping каждые 30 секунд
+    (heartbeat; клиент отвечает pong, иначе соединение закрывается). CHAT_ERROR
+    может содержать `code: TOO_MANY_REQUESTS` (более 20 сообщений за 10 секунд)
+    или `code: EMAIL_NOT_VERIFIED` (ADD_MESSAGE без подтверждённого email) и
+    повторяет `receiverId` (положительное целое или 0) и `requestId` (если он
+    непустая строка). Отозванные сессии закрываются с кодом 4001 и причиной
+    `Session revoked`.
 externalDocs:
   description: Стандарт OpenAPI 3.0.3
   url: https://spec.openapis.org/oas/v3.0.3.html
@@ -629,6 +645,10 @@ paths:
         - Auth
       operationId: refreshTokens
       summary: Обновить токены по cookie
+      description:
+        Подпись refresh token проверяется middleware, затем версия сессии
+        (`ver`) сравнивается с базой. Токен без `ver`, с устаревшей версией или
+        удалённый пользователь дают 401 SESSION_REVOKED.
       security:
         - refreshCookie: []
       responses:
@@ -648,15 +668,28 @@ paths:
                 type: string
         '401':
           description:
-            Refresh token отсутствует или недействителен; cookie очищается.
-            Подписанный payload также должен содержать объект user с положительным
-            безопасным целочисленным id; name, если присутствует, — строка или null.
+            Cookie отсутствует или недействительна (тело пустое; подписанный
+            payload также должен содержать объект user с положительным безопасным
+            целочисленным id, name — строка или null) либо сессия отозвана
+            (`SESSION_REVOKED` — нет `ver`, устаревший `ver` или пользователь
+            удалён). В обоих случаях cookie очищается.
           content:
-            text/plain:
+            application/json:
               schema:
-                type: string
-                enum:
-                  - Unauthorized
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - SESSION_REVOKED
+              example:
+                message: Session is no longer valid
+                code: SESSION_REVOKED
           headers:
             Set-Cookie:
               description: Удаляет refreshToken.
@@ -664,16 +697,25 @@ paths:
                 type: string
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          description:
-            Ошибка при загрузке пользователя или обновлении токенов (фактический
-            статус реализации).
+        '500':
+          description: Не удалось обновить сессию.
           content:
-            text/plain:
+            application/json:
               schema:
-                type: string
-                enum:
-                  - Not Implemented
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - SESSION_REFRESH_FAILED
+              example:
+                message: Cannot refresh session
+                code: SESSION_REFRESH_FAILED
   /api/listings:
     post:
       tags:
@@ -689,8 +731,11 @@ paths:
             schema:
               $ref: '#/components/schemas/PublishListingInput'
       description:
-        Владелец определяется из access token. Фото сохраняются как WebP; ID
-        тегов должны существовать.
+        Владелец определяется из access token. Порядок middleware —
+        verifyAccessToken, requireVerifiedEmail (email читается из базы),
+        загрузка файлов. Фото сохраняются как WebP по пути
+        `/images/listings/listing-{id}/{uuid}.webp`; ID тегов должны существовать.
+        Новое объявление получает status `active`.
       responses:
         '201':
           description: Созданное объявление со связями.
@@ -718,8 +763,10 @@ paths:
               example:
                 message: Invalid title
                 code: INVALID_LISTING_DATA
-        5XX:
-          description: Не удалось опубликовать объявление
+        '500':
+          description:
+            Не удалось проверить подтверждение email
+            (EMAIL_VERIFICATION_CHECK_FAILED) или опубликовать объявление.
           content:
             application/json:
               schema:
@@ -734,11 +781,35 @@ paths:
                     type: string
                     enum:
                       - LISTING_PUBLISH_FAILED
+                      - EMAIL_VERIFICATION_CHECK_FAILED
               example:
                 message: Cannot publish listing
                 code: LISTING_PUBLISH_FAILED
         '403':
-          $ref: '#/components/responses/InvalidAccessToken'
+          description:
+            Access token недействителен (HTML) либо email не подтверждён (JSON).
+          content:
+            text/html:
+              schema:
+                type: string
+                enum:
+                  - Invalid access token
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - EMAIL_NOT_VERIFIED
+              example:
+                message: Email is not verified
+                code: EMAIL_NOT_VERIFIED
   /api/listings/filters/page:
     post:
       tags:
@@ -761,7 +832,8 @@ paths:
             maximum: 50
             default: 8
       description:
-        Принимаются только скалярные положительные целые без ведущего нуля.
+        Возвращает только объявления со status `active`. Принимаются только
+        скалярные положительные целые без ведущего нуля.
         Отклоняются массивы и небезопасное смещение (page - 1) * limit. Тело
         можно опустить для пустых фильтров. Фильтры сохраняют текущую семантику,
         включая совпадение всех выбранных тегов. Порядок — createdAt DESC,
@@ -808,7 +880,8 @@ paths:
             maximum: 3
             default: 3
       description:
-        Принимаются только скалярные положительные целые без ведущего нуля;
+        Возвращает только объявления со status `active`. Принимаются только
+        скалярные положительные целые без ведущего нуля;
         массивы и другие значения возвращают INVALID_PAGINATION. Порядок —
         createdAt DESC, id DESC.
       responses:
@@ -839,6 +912,7 @@ paths:
         - Listings
       operationId: listLikedListings
       summary: Получить свои избранные объявления
+      description: Включает объявления в любом статусе (active и archived).
       security:
         - bearerAuth: []
       responses:
@@ -871,6 +945,7 @@ paths:
         - Listings
       operationId: listTopListings
       summary: Получить до четырёх самых популярных объявлений
+      description: Учитываются только объявления со status `active`.
       responses:
         '200':
           description:
@@ -969,6 +1044,7 @@ paths:
             maximum: 50
             default: 12
       description:
+        Включает свои объявления в любом статусе (active и archived).
         Принимаются только скалярные положительные целые без ведущего нуля.
         Отклоняются массивы и небезопасное смещение (page - 1) * limit.
       responses:
@@ -1034,6 +1110,7 @@ paths:
         - Listings
       operationId: getListing
       summary: Получить объявление по ID
+      description: Возвращает объявление в любом статусе (active или archived).
       responses:
         '200':
           description: Объявление со связями.
@@ -1073,6 +1150,563 @@ paths:
                     type: string
               example:
                 message: server error
+    patch:
+      tags:
+        - Listings
+      operationId: updateListing
+      summary: Изменить своё объявление
+      description:
+        Только владелец (администратор не может). Порядок middleware —
+        verifyAccessToken, requireVerifiedEmail, загрузка файлов. Поля те же, что
+        при публикации; тело заменяет данные объявления целиком (включая теги и
+        адрес). `removePhotoIds` удаляет существующие фото объявления,
+        `files` добавляет новые; итоговое число фото должно быть от 1 до 10.
+        Некорректный listingId даёт 404 LISTING_NOT_FOUND.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateListingInput'
+      responses:
+        '200':
+          description: Обновлённое объявление со связями.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+        '400':
+          description: Неверные поля, теги, removePhotoIds или итоговое число фото
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - INVALID_LISTING_DATA
+                      - INVALID_UPLOAD
+              example:
+                message: Invalid title
+                code: INVALID_LISTING_DATA
+        '403':
+          description:
+            Access token недействителен (HTML) либо операция запрещена (JSON).
+          content:
+            text/html:
+              schema:
+                type: string
+                enum:
+                  - Invalid access token
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - FORBIDDEN
+                      - EMAIL_NOT_VERIFIED
+              example:
+                message: Access denied
+                code: FORBIDDEN
+        '404':
+          description: Объявление не найдено или ID некорректен
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_NOT_FOUND
+              example:
+                message: Listing not found
+                code: LISTING_NOT_FOUND
+        '500':
+          description: Не удалось обновить объявление или проверить подтверждение email.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_UPDATE_FAILED
+                      - EMAIL_VERIFICATION_CHECK_FAILED
+              example:
+                message: Cannot update listing
+                code: LISTING_UPDATE_FAILED
+    delete:
+      tags:
+        - Listings
+      operationId: deleteListing
+      summary: Удалить объявление
+      description:
+        Владелец или администратор (роль читается из базы). Вместе с объявлением
+        удаляются лайки, теги, фото и локация; каталог фото удаляется с диска.
+        Некорректный listingId даёт 404 LISTING_NOT_FOUND.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Объявление удалено.
+        '403':
+          description:
+            Access token недействителен (HTML) либо операция запрещена (JSON).
+          content:
+            text/html:
+              schema:
+                type: string
+                enum:
+                  - Invalid access token
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - FORBIDDEN
+              example:
+                message: Access denied
+                code: FORBIDDEN
+        '404':
+          description: Объявление не найдено или ID некорректен
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_NOT_FOUND
+              example:
+                message: Listing not found
+                code: LISTING_NOT_FOUND
+        '500':
+          description: Не удалось удалить объявление.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_DELETE_FAILED
+              example:
+                message: Cannot delete listing
+                code: LISTING_DELETE_FAILED
+  /api/listings/{listingId}/status:
+    parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+    patch:
+      tags:
+        - Listings
+      operationId: updateListingStatus
+      summary: Архивировать или вернуть объявление
+      description:
+        Владелец или администратор (роль читается из базы). Владелец может
+        вернуть объявление в `active` только с подтверждённым email; архивировать
+        можно без подтверждения. Некорректный listingId даёт 404 LISTING_NOT_FOUND.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - archived
+            example:
+              status: archived
+      responses:
+        '200':
+          description: Новый статус объявления.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - status
+                properties:
+                  id:
+                    type: integer
+                    minimum: 1
+                  status:
+                    type: string
+                    enum:
+                      - active
+                      - archived
+              example:
+                id: 1
+                status: archived
+        '400':
+          description: Некорректный status
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - INVALID_LISTING_DATA
+              example:
+                message: Invalid status
+                code: INVALID_LISTING_DATA
+        '403':
+          description:
+            Access token недействителен (HTML) либо операция запрещена (JSON).
+          content:
+            text/html:
+              schema:
+                type: string
+                enum:
+                  - Invalid access token
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - FORBIDDEN
+                      - EMAIL_NOT_VERIFIED
+              example:
+                message: Access denied
+                code: FORBIDDEN
+        '404':
+          description: Объявление не найдено или ID некорректен
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_NOT_FOUND
+              example:
+                message: Listing not found
+                code: LISTING_NOT_FOUND
+        '500':
+          description: Не удалось изменить статус объявления.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_STATUS_UPDATE_FAILED
+              example:
+                message: Cannot update listing status
+                code: LISTING_STATUS_UPDATE_FAILED
+  /api/users/me/password:
+    patch:
+      tags:
+        - Users
+      operationId: changePassword
+      summary: Сменить пароль
+      description:
+        Требует текущий пароль. Версия сессии увеличивается, поэтому все остальные
+        сессии и WebSocket-соединения пользователя отзываются, а текущая
+        продолжается с новой парой токенов.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                  writeOnly: true
+                newPassword:
+                  type: string
+                  writeOnly: true
+            example:
+              currentPassword: password123
+              newPassword: newPassword456
+      responses:
+        '200':
+          description: Пароль изменён; refreshToken обновляется в cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          headers:
+            Set-Cookie:
+              description:
+                Устанавливает HttpOnly cookie refreshToken (Path=/, Max-Age 30
+                дней).
+              schema:
+                type: string
+        '400':
+          description: Новый пароль не соответствует требованиям
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - INVALID_PASSWORD
+              example:
+                message: Invalid password
+                code: INVALID_PASSWORD
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '403':
+          description:
+            Access token недействителен (HTML) либо текущий пароль неверен (JSON).
+          content:
+            text/html:
+              schema:
+                type: string
+                enum:
+                  - Invalid access token
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - WRONG_PASSWORD
+              example:
+                message: Wrong password
+                code: WRONG_PASSWORD
+        '404':
+          description: Пользователь не найден
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - USER_NOT_FOUND
+              example:
+                message: User not found
+                code: USER_NOT_FOUND
+        '500':
+          description: Не удалось сменить пароль.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - PASSWORD_CHANGE_FAILED
+              example:
+                message: Cannot change password
+                code: PASSWORD_CHANGE_FAILED
+  /api/users/me:
+    delete:
+      tags:
+        - Users
+      operationId: deleteAccount
+      summary: Удалить свой аккаунт
+      description:
+        Требует пароль в JSON-теле. Все сессии и WebSocket-соединения
+        пользователя завершаются; cookie refreshToken очищается.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                password:
+                  type: string
+                  writeOnly: true
+            example:
+              password: password123
+      responses:
+        '204':
+          description: Аккаунт удалён.
+          headers:
+            Set-Cookie:
+              description: Удаляет refreshToken.
+              schema:
+                type: string
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '403':
+          description:
+            Access token недействителен (HTML) либо пароль неверен (JSON).
+          content:
+            text/html:
+              schema:
+                type: string
+                enum:
+                  - Invalid access token
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - WRONG_PASSWORD
+              example:
+                message: Wrong password
+                code: WRONG_PASSWORD
+        '404':
+          description: Пользователь не найден
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - USER_NOT_FOUND
+              example:
+                message: User not found
+                code: USER_NOT_FOUND
+        '500':
+          description: Не удалось удалить аккаунт.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - ACCOUNT_DELETE_FAILED
+              example:
+                message: Cannot delete account
+                code: ACCOUNT_DELETE_FAILED
   /api/users/{userId}/summary:
     parameters:
       - name: userId
@@ -1227,11 +1861,11 @@ paths:
         habits является JSON-строкой.
       responses:
         '200':
-          description: Обновлённый пользователь.
+          description: Обновлённый пользователь (собственная форма OwnUser).
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/OwnUser'
         '400':
           description: Неверные поля или фото
           content:
@@ -1500,25 +2134,6 @@ components:
             type: string
             enum:
               - Invalid access token
-    InvalidUpload:
-      description: Ошибка загрузки файла
-      content:
-        application/json:
-          schema:
-            type: object
-            required:
-              - message
-              - code
-            properties:
-              message:
-                type: string
-              code:
-                type: string
-                enum:
-                  - INVALID_UPLOAD
-          example:
-            message: JPG/PNG/WebP, at most 10 files of 10 MB each
-            code: INVALID_UPLOAD
   schemas:
     Profile:
       type: object
@@ -1593,31 +2208,6 @@ components:
         Собственный пользователь (login, signup, tokens/refresh). Единственная
         форма, содержащая email и телефон владельца; без hashpass. UserProfile
         равен null, если профиля нет.
-    User:
-      type: object
-      required:
-        - id
-        - name
-        - email
-        - roleId
-        - UserProfile
-      properties:
-        id:
-          type: integer
-          minimum: 1
-          maximum: 9007199254740991
-        name:
-          type: string
-        email:
-          type: string
-        roleId:
-          type: integer
-          nullable: true
-        UserProfile:
-          $ref: '#/components/schemas/Profile'
-      description:
-        Результат PATCH /api/users/{userId} (выбираются id, name, email, roleId
-        и поля профиля). В отличие от OwnUser, нет role и emailVerifiedAt.
     UserSummary:
       type: object
       required:
@@ -1802,6 +2392,7 @@ components:
         - floor
         - square
         - rooms
+        - status
         - createdAt
         - updatedAt
         - user
@@ -1834,6 +2425,14 @@ components:
         rooms:
           type: integer
           nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - archived
+          description:
+            Архивные объявления не попадают в filters/page, fresh и top, но
+            доступны по ID, в /mine и /liked.
         createdAt:
           type: string
           format: date-time
@@ -2165,6 +2764,83 @@ components:
           maxItems: 10
           description:
             'Повторяемое поле files: 1–10 фотографий, до 10 MiB каждая.'
+    UpdateListingInput:
+      type: object
+      required:
+        - title
+        - body
+        - city
+        - address
+        - price
+        - square
+        - rooms
+        - floor
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        address:
+          type: string
+          minLength: 1
+          maxLength: 255
+        district:
+          type: string
+          maxLength: 100
+        metro:
+          type: string
+          maxLength: 100
+        price:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        square:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        rooms:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        floor:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        coordinates:
+          type: string
+          example: 55.75,37.61
+        tagIds:
+          type: string
+          default: '[]'
+          example: '[1,2]'
+          description: JSON-массив ID существующих тегов (как при публикации).
+        removePhotoIds:
+          type: string
+          default: '[]'
+          example: '[3,5]'
+          description:
+            JSON-массив положительных ID существующих фото этого объявления
+            для удаления. Передавать текстовым полем формы.
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+          maxItems: 10
+          description:
+            'Необязательное повторяемое поле: новые фото (JPG, PNG, WebP, до 10
+            MiB). Итоговое число фото — от 1 до 10.'
+      description:
+        Поля как при публикации (PublishListingInput), но `files` необязателен,
+        добавлено `removePhotoIds`.
     ListingFilters:
       type: object
       properties:
