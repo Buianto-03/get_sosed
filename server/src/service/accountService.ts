@@ -86,10 +86,13 @@ class AccountService {
     const hashpass = await this.passwordService.hashPassword(newPassword);
     return this.sequelize.transaction(async (transaction) => {
       await this.getVerifiedUser(userId, currentPassword, transaction);
+      // The controller ends open WebSocket sessions after the response with
+      // the new cookie is sent (see AccountController.changePassword).
       const tokenVersion = await this.passwordService.updatePassword(
         userId,
         hashpass,
         transaction,
+        { notifyAfterCommit: false },
       );
       const user = await this.ownUserService.findOwnUser(userId, transaction);
       if (tokenVersion === null || !user) {

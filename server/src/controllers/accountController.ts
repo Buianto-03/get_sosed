@@ -35,11 +35,15 @@ class AccountController {
   }
 
   // The new version revokes every other session; this one continues with a
-  // fresh token pair.
+  // fresh token pair. Open WebSocket sessions (this tab's included) are closed
+  // only once the response has gone out: the tab recovers its socket through
+  // refresh, which must already carry the new cookie, or it would be revoked
+  // and clear that cookie.
   changePassword = async (req: Request, res: AuthResponse) => {
     try {
+      const userId = res.locals.user.id;
       const { user, tokenVersion } = await this.accountService.changePassword(
-        res.locals.user.id,
+        userId,
         req.body?.currentPassword,
         req.body?.newPassword,
       );
@@ -47,6 +51,9 @@ class AccountController {
         user,
         tokenVersion,
       );
+      res.once('close', () => {
+        this.sessionService.notifySessionsRevoked(userId, tokenVersion);
+      });
       res
         .cookie('refreshToken', refreshToken, cookiesConfig)
         .json({ accessToken, user });

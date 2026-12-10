@@ -153,8 +153,8 @@ test('password change verifies the current password, stores the new hash and bum
   assert.equal(result.tokenVersion, 1);
   assert.equal(env.userRow.hashpass, 'hash:newpassword2');
   assert.equal(env.userRow.tokenVersion, 1);
-  // Other sessions end only after commit.
-  assert.deepEqual(env.revocations, [[7, 1]]);
+  // The controller ends open sessions after its response; the service must not.
+  assert.deepEqual(env.revocations, []);
   assert.deepEqual(env.events, ['begin', 'update:User', 'commit']);
   // Every later change bumps the version again.
   await env.service.changePassword(7, 'newpassword2', 'thirdpassword3');
@@ -258,18 +258,25 @@ function response() {
     clearCookie(name) { this.clearedCookie = name; return this; },
     sendStatus(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; },
+    closeHandlers: [],
+    once(event, handler) { assert.equal(event, 'close'); this.closeHandlers.push(handler); return this; },
+    emitClose() { this.closeHandlers.splice(0).forEach((handler) => handler()); },
   };
 }
 
 test('PATCH /users/me/password returns new tokens with the new version and sets the refresh cookie', async () => {
   const calls = [];
+  const revocations = [];
   const { controller, cookiesConfig, logs } = createController(
     { changePassword: async (...args) => { calls.push(args); return { user: ownUser, tokenVersion: 4 }; } },
-    { createSession: (user, tokenVersion) => {
-      assert.equal(user, ownUser);
-      assert.equal(tokenVersion, 4);
-      return { accessToken: 'access-4', refreshToken: 'refresh-4' };
-    } },
+    {
+      createSession: (user, tokenVersion) => {
+        assert.equal(user, ownUser);
+        assert.equal(tokenVersion, 4);
+        return { accessToken: 'access-4', refreshToken: 'refresh-4' };
+      },
+      notifySessionsRevoked: (...args) => revocations.push(args),
+    },
   );
   const res = response();
   const { changePassword } = controller;
@@ -279,6 +286,11 @@ test('PATCH /users/me/password returns new tokens with the new version and sets 
   assert.deepEqual({ ...res.body }, { accessToken: 'access-4', user: ownUser });
   assert.deepEqual(res.cookies, [['refreshToken', 'refresh-4', cookiesConfig]]);
   assert.deepEqual(logs, []);
+  // Sockets close only after the response with the new cookie has gone out,
+  // so this tab's socket recovery refreshes with that cookie.
+  assert.deepEqual(revocations, []);
+  res.emitClose();
+  assert.deepEqual(revocations, [[7, 4]]);
 });
 
 test('account controller maps expected errors and hides unexpected ones', async () => {

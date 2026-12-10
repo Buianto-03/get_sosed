@@ -42,13 +42,18 @@ class PasswordService {
 
   // Single place where an existing user's password changes (reset and
   // change). Bumps the session version so every token issued before stops
-  // working, and ends open WebSocket sessions after commit. Returns the new
-  // version, or null when the user does not exist.
+  // working, and by default ends open WebSocket sessions after commit. A caller
+  // that hands the current client a new session passes notifyAfterCommit:
+  // false and ends them itself once that client has the new cookie. Returns
+  // the new version, or null when the user does not exist.
   async updatePassword(
     userId: number,
     hashpass: string,
     transaction: Transaction,
-    { markEmailVerified = false }: { markEmailVerified?: boolean } = {},
+    {
+      markEmailVerified = false,
+      notifyAfterCommit = true,
+    }: { markEmailVerified?: boolean; notifyAfterCommit?: boolean } = {},
   ) {
     const user = await this.user.findByPk(userId, {
       attributes: ['id', 'emailVerifiedAt', 'tokenVersion'],
@@ -68,9 +73,11 @@ class PasswordService {
       values.emailVerifiedAt = new Date();
     }
     await user.update(values, { transaction });
-    transaction.afterCommit(() => {
-      this.sessionService.notifySessionsRevoked(userId, tokenVersion);
-    });
+    if (notifyAfterCommit) {
+      transaction.afterCommit(() => {
+        this.sessionService.notifySessionsRevoked(userId, tokenVersion);
+      });
+    }
     return tokenVersion;
   }
 }

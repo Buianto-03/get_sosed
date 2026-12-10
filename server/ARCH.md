@@ -32,7 +32,7 @@ Sessions:
 
 - `SessionService` is the only place that signs access and refresh tokens. The payload is `{user:{id,name}, ver}`, where `ver` is `Users.tokenVersion`. Token lifetimes come from `configs/tokenTtl.ts`.
 - `SessionController` handles `GET /api/tokens/refresh`: it rejects tokens without `ver`, with a stale `ver`, or for a deleted user with `401 SESSION_REVOKED` and clears the cookie.
-- `PasswordService.updatePassword` is the only place a password changes. It increments `tokenVersion` under a row lock and, after commit, signals `SessionService.notifySessionsRevoked`; `ws/connection.ts` subscribes and closes that user's older sockets with code `4001`. Services never import WebSocket code.
+- `PasswordService.updatePassword` is the only place a password changes. It increments `tokenVersion` under a row lock and, after commit, signals `SessionService.notifySessionsRevoked`; `ws/connection.ts` subscribes and closes that user's older sockets with code `4001`. Password change (`notifyAfterCommit: false`) signals from `AccountController` once the response with the new refresh cookie has been sent (`res.once('close')`), so the current tab's socket recovery refreshes with the new cookie instead of being revoked. Services never import WebSocket code.
 - The WebSocket upgrade checks `Origin` against `PUBLIC_URL`, then the refresh cookie and `ver` against the database.
 - Access tokens are not checked against the database; a revoked session keeps a valid access token until it expires.
 - Account settings (`PATCH /api/users/me/password`, `DELETE /api/users/me`) belong to `AccountController` and `AccountService`; account deletion removes files only after commit.
