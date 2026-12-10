@@ -114,6 +114,21 @@ UPDATE "Users" SET "roleId" = (SELECT id FROM "Roles" WHERE name='Admin') WHERE 
 
 Роль читается из БД на каждый запрос, перелогин не нужен.
 
+Запрос должен обновить одну строку, а `roleId` после него не должен быть `NULL`.
+На свежей базе без сидов таблица `Roles` пустая (миграции её не заполняют), и
+подзапрос вернёт `NULL`. Проверка и заполнение справочников:
+
+```
+SELECT id, name FROM "Roles";   -- ожидается Admin и User
+docker compose --env-file production.env -f compose.production.yaml run --rm migrate \
+  ./node_modules/.bin/sequelize db:seed --seed 20240822073001-Roles.js
+docker compose --env-file production.env -f compose.production.yaml run --rm migrate \
+  ./node_modules/.bin/sequelize db:seed --seed 20240827092605-Tags.js
+```
+
+Сиды ролей и тегов запускайте только на пустых таблицах: повторный запуск
+добавит дубликаты или упадёт на уникальности.
+
 ## Заголовки безопасности и CSP
 
 Страницу приложения отдаёт nginx клиентского контейнера (и Express при
