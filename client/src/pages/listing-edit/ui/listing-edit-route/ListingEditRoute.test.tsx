@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
@@ -14,8 +14,9 @@ import {
   type Listing,
 } from '@entities/listing/model';
 import authReducer, { setSession } from '@entities/session/model/authSlice';
-import { UserRole } from '@entities/session/model/authModel';
+import { ResendStatus, resendMessages, UserRole } from '@entities/session/model/authModel';
 import { emailNotVerifiedMessages } from '@shared/config/messages';
+import authService from '@entities/session/api/authService';
 import ListingEditRoute from './ListingEditRoute';
 
 const OWNER_ID = 2;
@@ -287,7 +288,13 @@ describe('ListingEditRoute', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Не удалось сохранить изменения');
-    expect(alert).toHaveTextContent(emailNotVerifiedMessages.publish);
+    expect(alert).toHaveTextContent(emailNotVerifiedMessages.publishWithAction);
+    const resend = vi.spyOn(authService, 'resendVerification').mockResolvedValue();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Отправить письмо ещё раз' }));
+    expect(await within(alert).findByRole('status')).toHaveTextContent(
+      resendMessages[ResendStatus.Sent],
+    );
+    expect(resend).toHaveBeenCalledTimes(1);
   });
 
   it.each([

@@ -7,6 +7,8 @@ import {
   type TagCatalog,
 } from '@entities/listing/model';
 import { ListingCard, ListingCardVariant } from '@entities/listing/ui/listing-card/ListingCard';
+import { ResendVerification } from '@entities/session/ui/resend-verification/ResendVerification';
+import { EMAIL_NOT_VERIFIED_CODE, emailNotVerifiedMessages } from '@shared/config/messages';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import type { UploadAreaPhoto } from '@shared/ui/upload-area/UploadArea';
 import {
@@ -42,10 +44,13 @@ export function ReviewStep({
   const mainPhoto = photos.find(({ isMain }) => isMain);
   const mainExisting = existingPhotos[0];
   const catalogView = getTagCatalogView(tagCatalog.tags);
-  const errorText =
-    publishErrorCode && publishErrorCode !== String(ListingMutationErrorCode.Unknown)
-      ? getListingMutationErrorMessage(publishErrorCode)
-      : 'Проверьте данные и попробуйте ещё раз.';
+  const emailNotVerified = publishErrorCode === EMAIL_NOT_VERIFIED_CODE;
+  let errorText = 'Проверьте данные и попробуйте ещё раз.';
+  if (emailNotVerified) {
+    errorText = emailNotVerifiedMessages.publishWithAction;
+  } else if (publishErrorCode && publishErrorCode !== String(ListingMutationErrorCode.Unknown)) {
+    errorText = getListingMutationErrorMessage(publishErrorCode);
+  }
 
   return (
     <div className={styles.review_step}>
@@ -97,6 +102,7 @@ export function ReviewStep({
       {publishState === ListingCreatePublishState.Error && (
         <Alert variant={AlertVariant.Error} title={text.failureTitle}>
           {errorText}
+          {emailNotVerified && <ResendVerification />}
         </Alert>
       )}
       {publishState === ListingCreatePublishState.Success && (
