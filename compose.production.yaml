@@ -48,6 +48,9 @@ services:
   client:
     image: ${CLIENT_IMAGE:?Set CLIENT_IMAGE}
     restart: unless-stopped
+    # nginx resolves the "server" upstream at startup.
+    depends_on:
+      - server
     ports:
       - '127.0.0.1:8082:80'
 
