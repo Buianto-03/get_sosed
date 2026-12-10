@@ -121,6 +121,39 @@ describe('own listings in the profile', () => {
     expect(update).toHaveBeenNthCalledWith(2, 1, ListingStatus.Active);
   });
 
+  it('keeps focus on the status button after archiving and restoring', async () => {
+    // Browsers move focus to <body> when the focused button becomes disabled;
+    // jsdom does not, so drop it there explicitly.
+    const dropFocusToBody = (): void => {
+      const holder = document.createElement('input');
+      document.body.append(holder);
+      holder.focus();
+      holder.remove();
+    };
+    let resolveArchive: (value: { id: number; status: ListingStatus }) => void = () => {};
+    vi.spyOn(listingService, 'updateListingStatus')
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveArchive = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ id: 1, status: ListingStatus.Active });
+    renderProfile([own(1)]);
+    const mine = within(await myListingsRegion());
+    const button = mine.getByRole('button', { name: 'Снять с публикации' });
+    button.focus();
+    fireEvent.click(button);
+    dropFocusToBody();
+    expect(document.body).toHaveFocus();
+    resolveArchive({ id: 1, status: ListingStatus.Archived });
+    const restore = await mine.findByRole('button', { name: 'Вернуть в публикацию' });
+    expect(restore).toBe(button);
+    expect(restore).toHaveFocus();
+    fireEvent.click(restore);
+    dropFocusToBody();
+    expect(await mine.findByRole('button', { name: 'Снять с публикации' })).toHaveFocus();
+  });
+
   it('removes a listing after a confirmed deletion and keeps it after cancel', async () => {
     const remove = vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
     renderProfile([own(1), own(2)]);

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@app/store/hooks';
 import {
@@ -16,7 +16,12 @@ import { Button, ButtonSize, ButtonVariant } from '@shared/ui/button/Button';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Dialog, DialogSize } from '@shared/ui/overlay/Dialog';
 import type { ListingManager } from '../../listing-manager';
-import { getAvailableActions, ListingManageAction, toMutationErrorCode } from './helper';
+import {
+  getAvailableActions,
+  ListingManageAction,
+  STATUS_ACTION_SELECTOR,
+  toMutationErrorCode,
+} from './helper';
 import styles from './ListingManageActions.module.scss';
 
 export interface ListingManageActionsProps {
@@ -42,6 +47,8 @@ export function ListingManageActions({
   const [errorCode, setErrorCode] = useState<ListingMutationErrorCode | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const busy = useRef(false);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+  const restoreStatusFocus = useRef(false);
   const archived = isListingArchived(listing);
   const actions = getAvailableActions(manager, archived);
   const errorMessage = errorCode ? getListingMutationErrorMessage(errorCode) : null;
@@ -63,9 +70,24 @@ export function ListingManageActions({
     }
   };
 
+  // The status button is disabled while its request runs, so the browser drops
+  // its focus to <body>; give it back once the request has settled.
+  useLayoutEffect(() => {
+    if (pending !== null || !restoreStatusFocus.current) {
+      return;
+    }
+    restoreStatusFocus.current = false;
+    if (document.activeElement === document.body || document.activeElement === null) {
+      buttonsRef.current
+        ?.querySelector<HTMLButtonElement>(STATUS_ACTION_SELECTOR)
+        ?.focus();
+    }
+  }, [pending]);
+
   const changeStatus = (status: ListingStatus): void => {
     const action =
       status === ListingStatus.Archived ? ListingManageAction.Archive : ListingManageAction.Restore;
+    restoreStatusFocus.current = true;
     void run(action, async () => {
       const result = await dispatch(updateListingStatusThunk({ id: listing.id, status })).unwrap();
       onStatusChanged?.(result);
@@ -93,7 +115,7 @@ export function ListingManageActions({
       role="group"
       aria-label={`Управление объявлением: ${listing.title || 'Объявление'}`}
     >
-      <div className={styles.listing_manage_actions__buttons}>
+      <div ref={buttonsRef} className={styles.listing_manage_actions__buttons}>
         {actions.edit && (
           <Button
             variant={ButtonVariant.Secondary}
@@ -104,26 +126,22 @@ export function ListingManageActions({
             Редактировать
           </Button>
         )}
-        {actions.archive && (
+        {(actions.archive || actions.restore) && (
+          // One button for both directions keeps the same DOM node, so focus
+          // stays in place when the label flips.
           <Button
+            data-listing-status-action
             variant={ButtonVariant.Secondary}
             size={size}
             disabled={pending !== null}
-            loading={pending === ListingManageAction.Archive}
-            onClick={() => changeStatus(ListingStatus.Archived)}
+            loading={
+              pending === ListingManageAction.Archive || pending === ListingManageAction.Restore
+            }
+            onClick={() =>
+              changeStatus(actions.restore ? ListingStatus.Active : ListingStatus.Archived)
+            }
           >
-            Снять с публикации
-          </Button>
-        )}
-        {actions.restore && (
-          <Button
-            variant={ButtonVariant.Secondary}
-            size={size}
-            disabled={pending !== null}
-            loading={pending === ListingManageAction.Restore}
-            onClick={() => changeStatus(ListingStatus.Active)}
-          >
-            Вернуть в публикацию
+            {actions.restore ? 'Вернуть в публикацию' : 'Снять с публикации'}
           </Button>
         )}
         {actions.remove && (
