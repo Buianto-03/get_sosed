@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import React, { memo, useCallback, useId, useState, type FormEvent } from 'react';
 import { LuSlidersHorizontal } from 'react-icons/lu';
 import { Button, ButtonVariant } from '@shared/ui/button/Button';
 import { Drawer } from '@shared/ui/overlay/Drawer';
@@ -20,10 +20,11 @@ interface SearchFiltersProps {
   onApply: (filters: SearchFilterValues) => void;
 }
 
-export function SearchFilters({ applied, onApply, tagCatalog }: SearchFiltersProps): JSX.Element {
+function SearchFiltersView({ applied, onApply, tagCatalog }: SearchFiltersProps): JSX.Element {
   const id = useId();
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<SearchFilterValues>(applied);
+  const [syncedApplied, setSyncedApplied] = useState(applied);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const changeField = useCallback(
@@ -41,9 +42,11 @@ export function SearchFilters({ applied, onApply, tagCatalog }: SearchFiltersPro
     }));
   }, []);
 
-  useEffect(() => {
+  // Reset the draft during render when the URL filters change, without an extra commit.
+  if (syncedApplied !== applied) {
+    setSyncedApplied(applied);
     setDraft(applied);
-  }, [applied]);
+  }
 
   const apply = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -105,3 +108,6 @@ export function SearchFilters({ applied, onApply, tagCatalog }: SearchFiltersPro
     </div>
   );
 }
+
+// The search page re-renders for every results state; the filters only need their props.
+export const SearchFilters = memo(SearchFiltersView);

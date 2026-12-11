@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { SearchFilters } from '@features/listing-filter/ui/SearchFilters';
+import { SearchFilters, type SearchFilterValues } from '@features/listing-filter/ui/SearchFilters';
 import { readFilters, writeFilters } from '@features/listing-filter/model/filters';
 import { toSearchValues, toAppliedFilters } from '@features/listing-filter/model/searchFilterValues';
 import { useSavedCollectionStatus } from '@features/liked-listings/model/use-saved-collection-status';
@@ -26,6 +26,15 @@ export default function SearchRoute(): JSX.Element {
   const { error: savedError, reload: reloadSaved } = useSavedCollectionStatus();
   const result = useSearchListings(filters, query);
   const returnTo = location.pathname + location.search;
+  const applyFilters = useCallback(
+    (values: SearchFilterValues) =>
+      setParams((current) => writeFilters(current, toAppliedFilters(values))),
+    [setParams],
+  );
+  const resetFilters = useCallback(
+    () => setParams((current) => writeFilters(current, readFilters(new URLSearchParams()))),
+    [setParams],
+  );
   const openListing = useCallback(
     (id: string) => navigate(routes.listingDetails(id), { state: { searchReturnTo: returnTo } }),
     [navigate, returnTo],
@@ -45,7 +54,7 @@ export default function SearchRoute(): JSX.Element {
       <SearchFilters
         tagCatalog={catalog}
         applied={applied}
-        onApply={(values) => setParams(writeFilters(params, toAppliedFilters(values)))}
+        onApply={applyFilters}
       />
       {savedError && (
         <Alert variant={AlertVariant.Error}>
@@ -66,7 +75,7 @@ export default function SearchRoute(): JSX.Element {
           />
         ))}
         onRetry={result.retry}
-        onResetFilters={() => setParams(writeFilters(params, readFilters(new URLSearchParams())))}
+        onResetFilters={resetFilters}
         hasMore={result.hasMore}
         loadingMore={result.loadingMore}
         loadMoreError={result.loadMoreError}
