@@ -6,7 +6,7 @@
     "src/pages/legal/ui/privacy-page/PrivacyPage.tsx": 125906,
     "src/pages/legal/ui/terms-page/TermsPage.tsx": 125908,
     "src/pages/chat/ui/messages-route/MessagesRoute.tsx": 132531,
-    "src/pages/listing-create/ui/listing-create-route/ListingCreateRoute.tsx": 138165,
+    "src/pages/listing-create/ui/listing-create-route/ListingCreateRoute.tsx": 145216,
     "src/pages/listing-details/ui/listing-route/ListingRoute.tsx": 138741,
     "src/pages/profile/ui/profile-edit-route/ProfileEditRoute.tsx": 138518,
     "src/pages/profile/ui/profile-route/ProfileRoute.tsx": 142502,

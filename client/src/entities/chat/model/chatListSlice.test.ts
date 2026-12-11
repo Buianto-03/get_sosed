@@ -15,7 +15,6 @@ import chatReducer, {
   historyStarted,
   historyReceived,
   setChatConnection,
-  setOnline,
 } from './chatListSlice';
 import { getReceiverListThunk } from './chatListThunk';
 import { incomingMessageSchema } from './protocol';
@@ -121,10 +120,9 @@ describe('chat list and selectors', () => {
     expect(refreshed.chatList).toBe(loaded.chatList);
   });
 
-  it('keeps selected history stable on presence, rejects other addresses', () => {
+  it('keeps selected history stable on connection, rejects other addresses', () => {
     const opened = chatReducer(undefined, openHistory({ ownerId: 1, receiverId: 2 }));
-    const online = chatReducer(opened, setOnline([{ id: 2, name: 'Собеседник' }]));
-    const connected = chatReducer(online, setChatConnection(true));
+    const connected = chatReducer(opened, setChatConnection(true));
     const before = { chatList: opened };
     const after = { chatList: connected };
     expect(selectChatConnection(after)).toBe(true);

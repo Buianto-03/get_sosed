@@ -4,7 +4,6 @@ import {
   addMessage,
   clearChat,
   historyReceived,
-  setOnline,
   setChatConnection,
   historyFailed,
   chatSendFailed,
@@ -54,9 +53,6 @@ export function useChatConnection(): void {
               }));
             }
             break;
-          case 'SET_USERS':
-            dispatch(setOnline(action.payload));
-            break;
           case 'HISTORY_PAGE':
             dispatch(historyReceived(action));
             break;
@@ -69,6 +65,7 @@ export function useChatConnection(): void {
               }),
             );
             break;
+          // SET_USERS (presence) is not shown anywhere, so it is not stored.
           default:
             break;
         }

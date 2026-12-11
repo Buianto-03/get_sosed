@@ -47,7 +47,6 @@ export interface DialogHistory extends DialogAddress {
 
 export interface ChatListSlice {
   chatList: ChatListType[];
-  online: { id: number; name: string }[];
   history: DialogHistory | null;
   status: ChatStatus;
   error: string | null;

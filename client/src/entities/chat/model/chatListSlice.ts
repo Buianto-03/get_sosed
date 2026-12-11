@@ -14,7 +14,6 @@ import { getReceiverListThunk } from './chatListThunk';
 
 const initialState: ChatListSlice = {
   chatList: [],
-  online: [],
   history: null,
   status: ChatStatus.Idle,
   error: null,
@@ -92,9 +91,6 @@ export const chatListSlice = createSlice({
   name: 'chatList',
   initialState,
   reducers: {
-    setOnline: (state, action: PayloadAction<{ id: number; name: string }[]>) => {
-      state.online = action.payload;
-    },
     setChatConnection: (state, action: PayloadAction<boolean>) => {
       state.connected = action.payload;
       const { history } = state;
@@ -286,7 +282,6 @@ export const chatListSlice = createSlice({
   },
 });
 export const {
-  setOnline,
   openHistory,
   closeHistory,
   historyReceived,
