@@ -1,5 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+  type BoundFunctions,
+  type queries,
+} from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -10,6 +17,7 @@ import {
   listingReducer,
   ListingStatus,
   type Listing,
+  type OwnListingPage,
 } from '@entities/listing/model';
 import likesReducer from '@entities/like/model/likesSlice';
 import authReducer, { setSession } from '@entities/session/model/authSlice';
@@ -40,6 +48,7 @@ type GetMineSpy = MockInstance<
 function renderProfile(
   items: Listing[],
   total = items.length,
+  nextCursor: string | null = null,
 ): GetMineSpy {
   const store = configureStore({
     reducer: {
@@ -65,8 +74,8 @@ function renderProfile(
   const getMine = vi.spyOn(listingService, 'getMine').mockResolvedValue({
     items,
     total,
-    page: 1,
     limit: 12,
+    nextCursor,
   });
   render(
     <Provider store={store}>
@@ -98,7 +107,9 @@ describe('own listings in the profile', () => {
     const first = mine.getByRole('group', { name: 'Управление объявлением: Комната 1' });
     const second = mine.getByRole('group', { name: 'Управление объявлением: Комната 2' });
     expect(within(first).getByRole('button', { name: 'Снять с публикации' })).toBeInTheDocument();
-    expect(within(second).getByRole('button', { name: 'Вернуть в публикацию' })).toBeInTheDocument();
+    expect(
+      within(second).getByRole('button', { name: 'Вернуть в публикацию' }),
+    ).toBeInTheDocument();
     expect(mine.getAllByText('Снято с публикации', { selector: 'span' })).toHaveLength(1);
 
     fireEvent.click(within(first).getByRole('button', { name: 'Редактировать' }));
@@ -223,27 +234,79 @@ describe('own listings in the profile', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('reloads the first page after a deletion when more pages exist', async () => {
-    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
-    const firstPage = Array.from({ length: 12 }, (_, index) => own(index + 1));
-    const getMine = renderProfile(firstPage, 13);
-    const mine = within(await myListingsRegion());
-    expect(getMine).toHaveBeenCalledTimes(1);
-    getMine.mockResolvedValueOnce({
-      items: [...firstPage.slice(0, 1), ...firstPage.slice(2), own(13)],
-      total: 12,
-      page: 1,
-      limit: 12,
-    });
-    const second = mine.getByRole('group', { name: 'Управление объявлением: Комната 2' });
-    fireEvent.click(within(second).getByRole('button', { name: 'Удалить' }));
+  async function deleteListing(mine: BoundFunctions<typeof queries>, id: number): Promise<void> {
+    const card = mine.getByRole('group', { name: `Управление объявлением: Комната ${id}` });
+    fireEvent.click(within(card).getByRole('button', { name: 'Удалить' }));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить объявление' }),
     );
+    await vi.waitFor(() =>
+      expect(mine.queryByRole('heading', { name: `Комната ${id}` })).not.toBeInTheDocument(),
+    );
+  }
+
+  it('keeps loaded cards without reloading after a deletion when more pages exist', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    const firstPage = Array.from({ length: 12 }, (_, index) => own(index + 1));
+    const getMine = renderProfile(firstPage, 13, 'c1');
+    const mine = within(await myListingsRegion());
+    await deleteListing(mine, 2);
+    expect(getMine).toHaveBeenCalledTimes(1);
+    expect(getMine).toHaveBeenCalledWith({ limit: 12 }, expect.anything());
+    expect(mine.getAllByRole('heading', { name: /^Комната/ })).toHaveLength(11);
+    expect(screen.queryByText(/Загрузка/)).not.toBeInTheDocument();
+    expect(mine.getByText('12', { selector: 'span' })).toBeInTheDocument();
+    expect(mine.getByRole('button', { name: 'Показать ещё' })).toBeInTheDocument();
+  });
+
+  it('passes the cursor when showing more', async () => {
+    const firstPage = Array.from({ length: 12 }, (_, index) => own(index + 1));
+    const getMine = renderProfile(firstPage, 13, 'c1');
+    const mine = within(await myListingsRegion());
+    getMine.mockResolvedValueOnce({ items: [own(13)], total: 13, limit: 12, nextCursor: null });
+    fireEvent.click(mine.getByRole('button', { name: 'Показать ещё' }));
     expect(await mine.findByRole('heading', { name: 'Комната 13' })).toBeInTheDocument();
-    expect(getMine).toHaveBeenCalledTimes(2);
-    expect(getMine).toHaveBeenLastCalledWith(1, 12, expect.anything());
-    expect(mine.queryByRole('heading', { name: 'Комната 2' })).not.toBeInTheDocument();
+    expect(getMine).toHaveBeenLastCalledWith({ limit: 12, cursor: 'c1' }, expect.anything());
     expect(mine.queryByRole('button', { name: 'Показать ещё' })).not.toBeInTheDocument();
+  });
+
+  it('applies a load-more response that was in flight during a deletion', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    const firstPage = Array.from({ length: 12 }, (_, index) => own(index + 1));
+    const getMine = renderProfile(firstPage, 13, 'c1');
+    const mine = within(await myListingsRegion());
+    let resolveNext: (page: OwnListingPage) => void = () => {};
+    getMine.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveNext = resolve;
+      }),
+    );
+    fireEvent.click(mine.getByRole('button', { name: 'Показать ещё' }));
+    await deleteListing(mine, 2);
+    resolveNext({ items: [own(2), own(13)], total: 12, limit: 12, nextCursor: null });
+    expect(await mine.findByRole('heading', { name: 'Комната 13' })).toBeInTheDocument();
+    expect(mine.queryByRole('heading', { name: 'Комната 2' })).not.toBeInTheDocument();
+    expect(getMine).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads the next page automatically when every loaded card is deleted', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    const getMine = renderProfile([own(1)], 2, 'c1');
+    const mine = within(await myListingsRegion());
+    let resolveNext: (page: OwnListingPage) => void = () => {};
+    getMine.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveNext = resolve;
+      }),
+    );
+    await deleteListing(mine, 1);
+    expect(
+      await screen.findByRole('status', { name: 'Загрузка: Мои объявления' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Здесь будут ваши объявления')).not.toBeInTheDocument();
+    expect(getMine).toHaveBeenLastCalledWith({ limit: 12, cursor: 'c1' }, expect.anything());
+    resolveNext({ items: [own(2)], total: 1, limit: 12, nextCursor: null });
+    expect(await mine.findByRole('heading', { name: 'Комната 2' })).toBeInTheDocument();
+    expect(getMine).toHaveBeenCalledTimes(2);
   });
 });

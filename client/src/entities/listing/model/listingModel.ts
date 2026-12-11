@@ -84,6 +84,15 @@ export const listingPageSchema = z.object({
   limit: z.number().int().positive().max(50),
 });
 
+export const ownListingPageSchema = z.object({
+  items: listingSchema.array(),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive().max(50),
+  nextCursor: z.string().min(1).nullable(),
+});
+
+export type OwnListingPage = z.infer<typeof ownListingPageSchema>;
+
 export const filteredListingPageSchema = listingPageSchema
   .extend({
     items: collectionListingSchema.array(),

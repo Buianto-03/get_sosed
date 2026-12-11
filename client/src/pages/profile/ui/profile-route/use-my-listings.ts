@@ -2,10 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { listingService } from '@entities/listing/api/listingService';
 import type { ListingStatusResult } from '@entities/listing/model';
 import { isRequestCanceled } from '@shared/api/cancellation';
-import { initialMyListings, mergeListings, removeListing, withListingStatus } from './helper';
+import {
+  initialMyListings,
+  isAwaitingNextPage,
+  mergeListings,
+  removeListing,
+  withListingStatus,
+  withoutRemoved,
+} from './helper';
 import type { MyListingsState } from './helper';
 
+const PAGE_LIMIT = 12;
+
 interface MyListingsResult extends MyListingsState {
+  hasMore: boolean;
   loadMore: () => Promise<void>;
   retry: () => void;
   applyStatus: (result: ListingStatusResult) => void;
@@ -18,26 +28,30 @@ export function useMyListings(userId: number | null): MyListingsResult {
   const generation = useRef(0);
   const inFlight = useRef(false);
   const controllerRef = useRef<AbortController>();
+  const removedIds = useRef(new Set<number>());
 
   useEffect(() => {
     generation.current += 1;
     const requestGeneration = generation.current;
     const controller = new AbortController();
     controllerRef.current = controller;
+    removedIds.current = new Set();
     setState(initialMyListings(userId));
     inFlight.current = userId !== null;
     async function loadFirstPage(): Promise<void> {
       try {
-        const result = await listingService.getMine(1, 12, { signal: controller.signal });
+        const result = await listingService.getMine(
+          { limit: PAGE_LIMIT },
+          { signal: controller.signal },
+        );
         if (generation.current !== requestGeneration) {
           return;
         }
         setState((previous) => ({
           ...previous,
-          items: result.items,
+          items: withoutRemoved(result.items, removedIds.current),
           total: result.total,
-          page: result.page,
-          hasMore: result.page * result.limit < result.total,
+          nextCursor: result.nextCursor,
           loading: false,
         }));
       } catch (error) {
@@ -69,11 +83,12 @@ export function useMyListings(userId: number | null): MyListingsResult {
       userId === null ||
       state.ownerId !== userId ||
       state.loading ||
-      !state.hasMore ||
+      state.nextCursor === null ||
       inFlight.current
     ) {
       return;
     }
+    const cursor = state.nextCursor;
     const requestGeneration = generation.current;
     const signal = controllerRef.current?.signal;
     if (!signal || signal.aborted) {
@@ -82,16 +97,15 @@ export function useMyListings(userId: number | null): MyListingsResult {
     inFlight.current = true;
     setState((previous) => ({ ...previous, loadingMore: true, loadMoreError: '' }));
     try {
-      const result = await listingService.getMine(state.page + 1, 12, { signal });
+      const result = await listingService.getMine({ limit: PAGE_LIMIT, cursor }, { signal });
       if (generation.current !== requestGeneration) {
         return;
       }
       setState((previous) => ({
         ...previous,
-        items: mergeListings(previous.items, result.items),
+        items: mergeListings(previous.items, withoutRemoved(result.items, removedIds.current)),
         total: result.total,
-        page: result.page,
-        hasMore: result.page * result.limit < result.total,
+        nextCursor: result.nextCursor,
         loadingMore: false,
       }));
     } catch (error) {
@@ -116,15 +130,28 @@ export function useMyListings(userId: number | null): MyListingsResult {
     setState((previous) => ({ ...previous, items: withListingStatus(previous.items, result) }));
   }
 
-  // Server pages shift after a deletion; reload when more pages exist so none is skipped.
+  // Cursors point at a position, so a deletion keeps the loaded pages and any request in flight valid.
   function remove(listingId: number): void {
-    if (state.hasMore || inFlight.current) {
-      retry();
-      return;
-    }
+    removedIds.current.add(listingId);
     setState((previous) => removeListing(previous, listingId));
   }
 
+  // Every loaded card was deleted but older listings remain: fetch the next page.
+  const needsNextPage = state.ownerId === userId && isAwaitingNextPage(state) && !state.loading;
+  useEffect(() => {
+    if (needsNextPage && !state.loadingMore) {
+      void loadMore();
+    }
+  });
+
   const visibleState = state.ownerId === userId ? state : initialMyListings(userId);
-  return { ...visibleState, loadMore, retry, applyStatus, remove };
+  return {
+    ...visibleState,
+    loading: visibleState.loading || isAwaitingNextPage(visibleState),
+    hasMore: visibleState.nextCursor !== null,
+    loadMore,
+    retry,
+    applyStatus,
+    remove,
+  };
 }

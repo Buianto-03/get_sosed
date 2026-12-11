@@ -43,23 +43,36 @@ const listing = {
   photos: [],
 };
 
-it('requests default and explicit own-listing pages and parses pagination metadata', async () => {
+it('requests own-listing pages with optional limit and cursor and parses the cursor', async () => {
   const get = vi
     .spyOn(axiosInstance, 'get')
-    .mockResolvedValueOnce({ data: { items: [], total: 0, page: 1, limit: 12 } })
-    .mockResolvedValueOnce({ data: { items: [], total: 5, page: 2, limit: 5 } });
-  expect(await listingService.getMine()).toEqual({ items: [], total: 0, page: 1, limit: 12 });
-  expect(get).toHaveBeenNthCalledWith(1, '/listings/mine', { params: { page: 1, limit: 12 } });
-  expect(await listingService.getMine(2, 5)).toEqual({ items: [], total: 5, page: 2, limit: 5 });
-  expect(get).toHaveBeenNthCalledWith(2, '/listings/mine', { params: { page: 2, limit: 5 } });
+    .mockResolvedValueOnce({ data: { items: [], total: 0, limit: 12, nextCursor: null } })
+    .mockResolvedValueOnce({ data: { items: [], total: 5, limit: 5, nextCursor: 'abc' } });
+  expect(await listingService.getMine()).toEqual({
+    items: [],
+    total: 0,
+    limit: 12,
+    nextCursor: null,
+  });
+  expect(get).toHaveBeenNthCalledWith(1, '/listings/mine', { params: {} });
+  expect(await listingService.getMine({ limit: 5, cursor: 'xyz' })).toEqual({
+    items: [],
+    total: 5,
+    limit: 5,
+    nextCursor: 'abc',
+  });
+  expect(get).toHaveBeenNthCalledWith(2, '/listings/mine', {
+    params: { limit: 5, cursor: 'xyz' },
+  });
 });
 
 it.each([
   { data: [] },
-  { data: { items: [], total: -1, page: 1, limit: 12 } },
-  { data: { items: [], total: 0, page: 0, limit: 12 } },
-  { data: { items: [], total: 0, page: 1, limit: 51 } },
-])('rejects malformed pagination response %#', async ({ data }) => {
+  { data: { items: [], total: 0, limit: 12 } },
+  { data: { items: [], total: 0, limit: 12, nextCursor: '' } },
+  { data: { items: [], total: -1, limit: 12, nextCursor: null } },
+  { data: { items: [], total: 0, limit: 51, nextCursor: null } },
+])('rejects malformed own-listing response %#', async ({ data }) => {
   vi.spyOn(axiosInstance, 'get').mockResolvedValueOnce({ data });
   await expect(listingService.getMine()).rejects.toThrow();
 });
@@ -128,9 +141,7 @@ it('parses the canonical listing response fields directly', async () => {
         metro: null,
         coordinates: null,
       },
-      photos: [
-        { id: 2, listingId: listing.id, photo: null },
-      ],
+      photos: [{ id: 2, listingId: listing.id, photo: null }],
     },
   });
 
@@ -141,7 +152,8 @@ it('parses the canonical listing response fields directly', async () => {
 });
 
 it.each([
-  (options: { signal: AbortSignal }) => listingService.getFilteredListingsPage(filters, 1, 8, options),
+  (options: { signal: AbortSignal }) =>
+    listingService.getFilteredListingsPage(filters, 1, 8, options),
   (options: { signal: AbortSignal }) => listingService.getFreshListings(3, options),
 ])('passes request cancellation through to the Axios adapter', async (read) => {
   const controller = new AbortController();

@@ -10,6 +10,7 @@ export {
   ListingDetailStatus,
   ListingMutationErrorCode,
   ListingStatus,
+  ownListingPageSchema,
 } from './listingModel';
 export type {
   Listing,
@@ -19,6 +20,7 @@ export type {
   ListingSearchState,
   ListingState,
   ListingStatusResult,
+  OwnListingPage,
 } from './listingModel';
 export {
   selectChosenListing,

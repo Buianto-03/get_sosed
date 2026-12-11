@@ -2,11 +2,11 @@ import type { AxiosInstance } from 'axios';
 import axiosInstance from '@shared/api/client';
 import type { ReadOptions } from '@shared/api/cancellation';
 import {
-  listingPageSchema,
   listingSchema,
   collectionListingSchema,
   filteredListingPageSchema,
   listingStatusResultSchema,
+  ownListingPageSchema,
   tagSchema,
 } from '../model/listingModel';
 import type {
@@ -15,6 +15,7 @@ import type {
   ListingFilters,
   ListingStatus,
   ListingStatusResult,
+  OwnListingPage,
   TagType,
 } from '../model/listingModel';
 import { likedListingSchema, type LikedListing } from '../model/likedListingsModel';
@@ -23,15 +24,18 @@ class ListingService {
   constructor(private client: AxiosInstance) {}
 
   async getMine(
-    page: number = 1,
-    limit: number = 12,
+    { limit, cursor }: { limit?: number; cursor?: string } = {},
     options?: ReadOptions,
-  ): Promise<ListingPage> {
-    const response = await this.client.get('/listings/mine', {
-      ...options,
-      params: { page, limit },
-    });
-    return listingPageSchema.parse(response.data);
+  ): Promise<OwnListingPage> {
+    const params: { limit?: number; cursor?: string } = {};
+    if (limit !== undefined) {
+      params.limit = limit;
+    }
+    if (cursor !== undefined) {
+      params.cursor = cursor;
+    }
+    const response = await this.client.get('/listings/mine', { ...options, params });
+    return ownListingPageSchema.parse(response.data);
   }
 
   async getLikedListings(options?: ReadOptions): Promise<LikedListing[]> {

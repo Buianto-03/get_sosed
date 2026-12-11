@@ -21,14 +21,16 @@ import {
   historyFailed,
   setChatConnection,
 } from '@entities/chat/model/chatListSlice';
-import { listingSchema, type ListingPage } from '@entities/listing/model';
+import { listingSchema, type OwnListingPage } from '@entities/listing/model';
 import { clearAuth, setSession } from '@entities/session/model/authSlice';
 import axiosInstance from '@shared/api/client';
 import { store } from '../store/store';
 
 const user = {
   id: 1,
-  roleId: 2, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z',
+  roleId: 2,
+  role: UserRole.User,
+  emailVerifiedAt: '2026-01-01T00:00:00.000Z',
   name: 'Анна',
   email: 'anna@example.com',
   UserProfile: {
@@ -105,7 +107,12 @@ function open(
 beforeEach(() => {
   store.dispatch(clearAuth());
   vi.spyOn(axiosInstance, 'get').mockResolvedValue({ data: [] });
-  vi.spyOn(listingService, 'getMine').mockResolvedValue({ items: [], total: 0, page: 1, limit: 12 });
+  vi.spyOn(listingService, 'getMine').mockResolvedValue({
+    items: [],
+    total: 0,
+    limit: 12,
+    nextCursor: null,
+  });
   vi.spyOn(listingService, 'getTagsBySearch').mockResolvedValue([
     { id: 1, name: 'Для некурящих' },
     { id: 2, name: 'Питомцы разрешены' },
@@ -264,7 +271,8 @@ it('does not request invalid IDs and offers retry for failed detail reads', asyn
 
 it('retries interested people without reloading the listing', async () => {
   const listingRequest = vi.spyOn(listingService, 'getListingById').mockResolvedValue(listing);
-  const interested = vi.spyOn(likeService, 'getLikesByListingId')
+  const interested = vi
+    .spyOn(likeService, 'getLikesByListingId')
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce([{ id: 1, userId: 3, listingId: listing.id }]);
   open('/listings/42');
@@ -282,7 +290,7 @@ it('shows own-list errors independently from empty favorites and retries the pro
   login();
   vi.spyOn(listingService, 'getMine')
     .mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValue({ items: [listing], total: 1, page: 1, limit: 12 });
+    .mockResolvedValue({ items: [listing], total: 1, limit: 12, nextCursor: null });
   open('/profile');
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Не удалось загрузить ваши объявления',
@@ -307,9 +315,9 @@ it('loads more own listings without duplicate requests or cards and retains the 
   ];
   const get = vi
     .spyOn(listingService, 'getMine')
-    .mockResolvedValueOnce({ items: first, total: 14, page: 1, limit: 12 })
+    .mockResolvedValueOnce({ items: first, total: 14, limit: 12, nextCursor: 'c1' })
     .mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValueOnce({ items: second, total: 14, page: 2, limit: 12 });
+    .mockResolvedValueOnce({ items: second, total: 14, limit: 12, nextCursor: null });
   open('/profile');
   await screen.findByRole('heading', { name: 'Моё объявление 12' });
   const collection = within(screen.getByRole('region', { name: 'Мои объявления' }));
@@ -326,7 +334,7 @@ it('loads more own listings without duplicate requests or cards and retains the 
   await collection.findByRole('heading', { name: 'Моё объявление 14' });
   expect(collection.getAllByRole('heading', { name: /^Моё объявление/ })).toHaveLength(14);
   expect(collection.queryByRole('button', { name: 'Показать ещё' })).not.toBeInTheDocument();
-  expect(get.mock.calls.map(([page]) => page)).toEqual([1, 2, 2]);
+  expect(get.mock.calls.map(([params]) => params?.cursor)).toEqual([undefined, 'c1', 'c1']);
 });
 
 it('ignores a late next-page response after the profile owner changes', async () => {
@@ -336,19 +344,19 @@ it('ignores a late next-page response after the profile owner changes', async ()
     id: 100 + index,
     title: `Старое объявление ${index + 1}`,
   }));
-  let resolveNext!: (page: ListingPage) => void;
-  const pending = new Promise<ListingPage>((resolve) => {
+  let resolveNext!: (page: OwnListingPage) => void;
+  const pending = new Promise<OwnListingPage>((resolve) => {
     resolveNext = resolve;
   });
   const get = vi
     .spyOn(listingService, 'getMine')
-    .mockResolvedValueOnce({ items: first, total: 13, page: 1, limit: 12 })
+    .mockResolvedValueOnce({ items: first, total: 13, limit: 12, nextCursor: 'c1' })
     .mockReturnValueOnce(pending)
     .mockResolvedValueOnce({
       items: [{ ...listing, id: 901, title: 'Объявление нового пользователя' }],
       total: 1,
-      page: 1,
       limit: 12,
+      nextCursor: null,
     });
   open('/profile');
   await screen.findByRole('heading', { name: 'Старое объявление 1' });
@@ -357,14 +365,14 @@ it('ignores a late next-page response after the profile owner changes', async ()
     store.dispatch(setSession({ user: { ...user, id: 2 }, accessToken: 'new-token' }));
   });
   await screen.findByRole('heading', { name: 'Объявление нового пользователя' });
-  expect(get.mock.calls[1][2]?.signal?.aborted).toBe(true);
-  expect(get.mock.calls[2][2]?.signal?.aborted).toBe(false);
+  expect(get.mock.calls[1][1]?.signal?.aborted).toBe(true);
+  expect(get.mock.calls[2][1]?.signal?.aborted).toBe(false);
   expect(screen.queryByRole('heading', { name: 'Старое объявление 1' })).not.toBeInTheDocument();
   await act(async () => {
     resolveNext({
       items: [{ ...listing, id: 113, title: 'Позднее объявление' }],
       total: 13,
-      page: 2,
+      nextCursor: null,
       limit: 12,
     });
     await pending;
@@ -373,7 +381,7 @@ it('ignores a late next-page response after the profile owner changes', async ()
   expect(
     screen.getByRole('heading', { name: 'Объявление нового пользователя' }),
   ).toBeInTheDocument();
-  expect(get.mock.calls.map(([page]) => page)).toEqual([1, 2, 1]);
+  expect(get.mock.calls.map(([params]) => params?.cursor)).toEqual([undefined, 'c1', undefined]);
 });
 
 it('keeps profile input on failure, updates the session from the API response and retains the access token', async () => {
