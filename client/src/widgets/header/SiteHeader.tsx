@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LuHome, LuMenu, LuX } from 'react-icons/lu';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, ButtonSize, ButtonVariant } from '@shared/ui/button/Button';
@@ -25,7 +25,7 @@ export interface SiteHeaderProps {
   availableRoutes?: readonly HeaderPage[];
 }
 
-export function SiteHeader({ onSignOut, availableRoutes }: SiteHeaderProps): JSX.Element {
+function SiteHeaderView({ onSignOut, availableRoutes }: SiteHeaderProps): JSX.Element {
   const user = useAppSelector(selectAuthUser);
   const isLoggedIn = user.status === UserStatus.Logged;
 
@@ -36,7 +36,7 @@ export function SiteHeader({ onSignOut, availableRoutes }: SiteHeaderProps): JSX
   const menuTriggerRef = useRef<HTMLSpanElement>(null);
   const userName = user.status === UserStatus.Logged ? user?.name : undefined;
   const returnTo = searchParams.get('returnTo');
-  const closeMobileMenu = (): void => setMobileMenuOpen(false);
+  const closeMobileMenu = useCallback((): void => setMobileMenuOpen(false), []);
   const isRouteAvailable = (page: HeaderPage): boolean =>
     availableRoutes === undefined || availableRoutes.includes(page);
 
@@ -190,3 +190,5 @@ export function SiteHeader({ onSignOut, availableRoutes }: SiteHeaderProps): JSX
     </>
   );
 }
+
+export const SiteHeader = memo(SiteHeaderView);

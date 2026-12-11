@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, AvatarSize } from '@shared/ui/avatar/Avatar';
 import { Menu } from '@shared/ui/overlay/Menu';
@@ -13,7 +13,7 @@ interface HeaderProfileMenuProps {
   availableRoutes?: readonly HeaderPage[];
 }
 
-export function HeaderProfileMenu({
+function HeaderProfileMenuView({
   name,
   avatarUrl,
   onSignOut,
@@ -52,3 +52,6 @@ export function HeaderProfileMenu({
     />
   );
 }
+
+// Toggling the mobile menu re-renders the header, not the profile menus inside it.
+export const HeaderProfileMenu = memo(HeaderProfileMenuView);
