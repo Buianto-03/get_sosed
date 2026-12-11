@@ -5,6 +5,7 @@ import type { HistoryPageRequest, IncomingMessage, OutgoingMessage } from './pro
 type SocketListener = (message: IncomingMessage) => void;
 
 export const SESSION_REVOKED_CLOSE_CODE = 4001;
+const MAX_RETRY_DELAY_MS = 30_000;
 
 export enum SessionRecovery {
   Ok = 'ok',
@@ -30,6 +31,9 @@ class ChatSocket {
 
   private generation = 0;
 
+  // Set after a successful refresh in the current failure streak; reset when a socket opens.
+  private recoveredInStreak = false;
+
   setSessionRecovery(handler: SessionRecoveryHandler | null): void {
     this.recovery = handler;
   }
@@ -38,9 +42,16 @@ class ChatSocket {
     this.disconnect();
     this.generation += 1;
     this.retries = 0;
+    this.recoveredInStreak = false;
     this.listener = listener;
     this.onConnection = onConnection ?? null;
     this.open();
+  }
+
+  private nextDelay(): number {
+    const delay = Math.min(1000 * 2 ** this.retries, MAX_RETRY_DELAY_MS);
+    this.retries += 1;
+    return delay;
   }
 
   private open(): void {
@@ -55,8 +66,9 @@ class ChatSocket {
         return;
       }
       opened = true;
-      this.onConnection?.(true);
       this.retries = 0;
+      this.recoveredInStreak = false;
+      this.onConnection?.(true);
     };
     socket.onmessage = (event: MessageEvent) => {
       if (this.socket !== socket) {
@@ -89,10 +101,11 @@ class ChatSocket {
       }
       this.socket = null;
       this.onConnection?.(false);
-      const delay = Math.min(1000 * 2 ** this.retries, 10000);
-      this.retries += 1;
-      // A revoked session or a failed upgrade (never opened) needs a fresh session first.
-      const needsRecovery = event?.code === SESSION_REVOKED_CLOSE_CODE || !opened;
+      const revoked = event?.code === SESSION_REVOKED_CLOSE_CODE;
+      // A failed upgrade may mean an expired token, but only once per failure streak:
+      // if a fresh session did not help, the cause is the network or a proxy.
+      const needsRecovery = revoked || (!opened && !this.recoveredInStreak);
+      const delay = this.nextDelay();
       this.retryTimer = window.setTimeout(() => {
         this.retryTimer = null;
         void this.reconnect(needsRecovery);
@@ -122,14 +135,14 @@ class ChatSocket {
         return;
       }
       if (result === SessionRecovery.Unavailable) {
-        const delay = Math.min(1000 * 2 ** this.retries, 10000);
-        this.retries += 1;
+        const delay = this.nextDelay();
         this.retryTimer = window.setTimeout(() => {
           this.retryTimer = null;
           void this.reconnect(true);
         }, delay);
         return;
       }
+      this.recoveredInStreak = true;
     }
     this.open();
   }

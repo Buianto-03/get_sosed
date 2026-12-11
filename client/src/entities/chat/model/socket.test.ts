@@ -124,7 +124,7 @@ it('stops reconnecting when the refresh after 4001 is unauthorized', async () =>
   chatSocket.setSessionRecovery(null);
 });
 
-it('does one refresh per failed-upgrade attempt and backs off on a rate limit', async () => {
+it('refreshes once per failure streak and backs off while the refresh is unavailable', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('WebSocket', FakeSocket);
   const recovery = vi
@@ -140,10 +140,53 @@ it('does one refresh per failed-upgrade attempt and backs off on a rate limit', 
   await vi.advanceTimersByTimeAsync(2000);
   expect(recovery).toHaveBeenCalledTimes(2);
   expect(FakeSocket.instances).toHaveLength(2);
+  // The fresh session did not help: the cause is the network or a proxy, so no more refreshes.
   FakeSocket.instances[1].onclose?.({ code: 1006 });
   await vi.advanceTimersByTimeAsync(4000);
-  expect(recovery).toHaveBeenCalledTimes(3);
+  expect(recovery).toHaveBeenCalledTimes(2);
+  expect(FakeSocket.instances).toHaveLength(3);
   await flush();
+  chatSocket.setSessionRecovery(null);
+});
+
+it('caps the reconnect delay at 30 seconds without refreshing again', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('WebSocket', FakeSocket);
+  const recovery = vi.fn().mockResolvedValue(SessionRecovery.Ok);
+  chatSocket.setSessionRecovery(recovery);
+  chatSocket.connect(vi.fn());
+  // Delays 1s, 2s, 4s, 8s, 16s, then 30s instead of 32s.
+  await [1000, 2000, 4000, 8000, 16000].reduce(async (previous, delay) => {
+    await previous;
+    FakeSocket.instances[FakeSocket.instances.length - 1].onclose?.({ code: 1006 });
+    await vi.advanceTimersByTimeAsync(delay);
+  }, Promise.resolve());
+  const before = FakeSocket.instances.length;
+  FakeSocket.instances[before - 1].onclose?.({ code: 1006 });
+  await vi.advanceTimersByTimeAsync(29_999);
+  expect(FakeSocket.instances).toHaveLength(before);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(FakeSocket.instances).toHaveLength(before + 1);
+  expect(recovery).toHaveBeenCalledTimes(1);
+  chatSocket.setSessionRecovery(null);
+});
+
+it('allows one refresh again after a socket has opened', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('WebSocket', FakeSocket);
+  const recovery = vi.fn().mockResolvedValue(SessionRecovery.Ok);
+  chatSocket.setSessionRecovery(recovery);
+  chatSocket.connect(vi.fn());
+  FakeSocket.instances[0].onclose?.({ code: 1006 });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(recovery).toHaveBeenCalledTimes(1);
+  FakeSocket.instances[1].onopen?.();
+  FakeSocket.instances[1].onclose?.({ code: 1006 });
+  await vi.advanceTimersByTimeAsync(1000);
+  FakeSocket.instances[2].onclose?.({ code: 1006 });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(recovery).toHaveBeenCalledTimes(2);
+  expect(FakeSocket.instances).toHaveLength(4);
   chatSocket.setSessionRecovery(null);
 });
 
