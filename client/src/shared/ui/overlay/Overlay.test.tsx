@@ -27,8 +27,15 @@ function RemovingHarness(): JSX.Element {
   const [removed, setRemoved] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
-    if (removed) {
-      headingRef.current?.focus();
+    const heading = headingRef.current;
+    if (removed && heading) {
+      // Browsers ignore focus() inside an inert subtree; jsdom does not, so check it here.
+      const inert = Array.from(document.body.children).some(
+        (element) => element instanceof HTMLElement && element.inert && element.contains(heading),
+      );
+      if (!inert) {
+        heading.focus();
+      }
     }
   }, [removed]);
   return (

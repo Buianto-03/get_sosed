@@ -313,6 +313,24 @@ describe('own listings in the profile', () => {
     expect(getMine).toHaveBeenCalledTimes(2);
   });
 
+  it('moves focus to the section heading when a focused delete removes the card', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    renderProfile([own(1), own(2)], 2, null);
+    const mine = within(await myListingsRegion());
+    const card = mine.getByRole('group', { name: 'Управление объявлением: Комната 1' });
+    const trigger = within(card).getByRole('button', { name: 'Удалить' });
+    // Browsers focus a button on click; fireEvent alone does not.
+    trigger.focus();
+    fireEvent.click(trigger);
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить объявление' });
+    confirm.focus();
+    fireEvent.click(confirm);
+    await vi.waitFor(() =>
+      expect(mine.queryByRole('heading', { name: 'Комната 1' })).not.toBeInTheDocument(),
+    );
+    expect(mine.getByRole('heading', { name: 'Мои объявления' })).toHaveFocus();
+  });
+
   it('moves focus to the section heading when the last loaded card is deleted', async () => {
     vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
     const getMine = renderProfile([own(1)], 2, 'c1');

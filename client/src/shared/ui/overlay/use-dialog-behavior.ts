@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { getDialogFocusable, lockDialogBackground, restoreDialogFocus } from './helper';
 
 interface UseDialogBehaviorOptions {
@@ -10,15 +10,26 @@ export function useDialogBehavior({ open, onClose }: UseDialogBehaviorOptions): 
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+
+  // The background stays inert only until the closing commit's mutations: the
+  // page's layout effects may then move focus there (focus() is ignored in inert
+  // subtrees). The opener is read first, because making it inert blurs it.
+  useLayoutEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+    return lockDialogBackground(panelRef.current);
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
       return undefined;
     }
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previouslyFocused = previouslyFocusedRef.current;
     const panel = panelRef.current;
-    const unlockBackground = lockDialogBackground(panel);
     const firstFocusable = panel ? getDialogFocusable(panel)[0] : undefined;
     (firstFocusable ?? panel)?.focus();
 
@@ -65,7 +76,6 @@ export function useDialogBehavior({ open, onClose }: UseDialogBehaviorOptions): 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('focusin', keepFocusInside);
-      unlockBackground();
       restoreDialogFocus(previouslyFocused, panel);
     };
   }, [open]);
