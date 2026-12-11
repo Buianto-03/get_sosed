@@ -177,15 +177,20 @@ describe('own listings in the profile', () => {
     expect(mine.getByText('1', { selector: 'span' })).toBeInTheDocument();
   });
 
-  it('shows a readable error when the listing was already removed', async () => {
+  it('drops a listing that was already deleted when its status changes', async () => {
     vi.spyOn(listingService, 'updateListingStatus').mockRejectedValue({
       isAxiosError: true,
       response: { status: 404, data: { code: 'LISTING_NOT_FOUND' } },
     });
-    renderProfile([own(1)]);
+    renderProfile([own(1), own(2)]);
     const mine = within(await myListingsRegion());
-    fireEvent.click(mine.getByRole('button', { name: 'Снять с публикации' }));
-    expect(await mine.findByRole('alert')).toHaveTextContent('Объявление не найдено');
+    const first = mine.getByRole('group', { name: 'Управление объявлением: Комната 1' });
+    fireEvent.click(within(first).getByRole('button', { name: 'Снять с публикации' }));
+    await vi.waitFor(() =>
+      expect(mine.queryByRole('heading', { name: 'Комната 1' })).not.toBeInTheDocument(),
+    );
+    expect(mine.getByRole('heading', { name: 'Комната 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('reports rate limiting', async () => {

@@ -10,6 +10,7 @@ import {
 } from './listingThunk';
 import {
   ListingDetailStatus,
+  ListingMutationErrorCode,
   ListingStatus,
   type Listing,
   type ListingState,
@@ -42,6 +43,17 @@ function removeFromCatalog(state: ListingState, id: Listing['id']): void {
     state.search = { ...initialState.search, limit: state.search.limit };
   }
   state.populars = state.populars.filter((item) => item.id !== id);
+}
+
+// The listing no longer exists (deleted here, or already gone on the server).
+// Idle (not NotFound): the page that acted on the listing navigates away right after.
+function dropListing(state: ListingState, id: Listing['id']): void {
+  if (state.chosenListing?.id === id) {
+    state.chosenListing = null;
+    state.detailRequestId = null;
+    state.detailStatus = ListingDetailStatus.Idle;
+  }
+  removeFromCatalog(state, id);
 }
 
 function replaceInCatalog(state: ListingState, listing: Listing): void {
@@ -166,15 +178,13 @@ export const listingSlice = createSlice({
           );
         }
       })
-      .addCase(deleteListingThunk.fulfilled, (state, action) => {
-        const id = action.payload;
-        // Idle (not NotFound): the page that deleted the listing navigates away right after.
-        if (state.chosenListing?.id === id) {
-          state.chosenListing = null;
-          state.detailRequestId = null;
-          state.detailStatus = ListingDetailStatus.Idle;
+      .addCase(updateListingStatusThunk.rejected, (state, action) => {
+        if (action.payload === ListingMutationErrorCode.NotFound) {
+          dropListing(state, action.meta.arg.id);
         }
-        removeFromCatalog(state, id);
+      })
+      .addCase(deleteListingThunk.fulfilled, (state, action) => {
+        dropListing(state, action.payload);
       });
   },
 });

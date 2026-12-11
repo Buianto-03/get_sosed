@@ -5,10 +5,10 @@ import {
   deleteListingThunk,
   getListingMutationErrorMessage,
   isListingArchived,
+  ListingMutationErrorCode,
   ListingStatus,
   updateListingStatusThunk,
   type Listing,
-  type ListingMutationErrorCode,
   type ListingStatusResult,
 } from '@entities/listing/model';
 import { routes } from '@shared/config/routes';
@@ -89,8 +89,19 @@ export function ListingManageActions({
       status === ListingStatus.Archived ? ListingManageAction.Archive : ListingManageAction.Restore;
     restoreStatusFocus.current = true;
     void run(action, async () => {
-      const result = await dispatch(updateListingStatusThunk({ id: listing.id, status })).unwrap();
-      onStatusChanged?.(result);
+      try {
+        const result = await dispatch(
+          updateListingStatusThunk({ id: listing.id, status }),
+        ).unwrap();
+        onStatusChanged?.(result);
+      } catch (failure) {
+        // Already deleted (for example in another tab): handle it like a deletion.
+        if (failure === ListingMutationErrorCode.NotFound) {
+          onDeleted?.(listing.id);
+          return;
+        }
+        throw failure;
+      }
     });
   };
 

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { ListingDetailStatus, type ListingSearchRequest } from './listingModel';
+import {
+  ListingDetailStatus,
+  ListingMutationErrorCode,
+  ListingStatus,
+  type Listing,
+  type ListingSearchRequest,
+} from './listingModel';
 import listingReducer from './listingSlice';
-import { getFilteredListingsThunk, getListingByIdThunk } from './listingThunk';
+import {
+  getFilteredListingsThunk,
+  getListingByIdThunk,
+  updateListingStatusThunk,
+} from './listingThunk';
 
 describe('listingSlice', () => {
   it('ignores older filtered listing responses', () => {
@@ -47,4 +57,24 @@ it('keeps detail requests separate and ignores stale success and 404 after a new
   const absent = listingReducer(stale, getListingByIdThunk.rejected(null, 'new', 2, 404));
   expect(absent.detailStatus).toBe(ListingDetailStatus.NotFound);
   expect(absent.search.error).toBeNull();
+});
+
+it('drops a listing from the catalog when a status change finds it already deleted', () => {
+  const base = listingReducer(undefined, { type: 'init' });
+  const listing = { id: 3, status: ListingStatus.Active } as Listing;
+  const state = { ...base, search: { ...base.search, items: [listing], total: 1 } };
+  const request = { id: 3, status: ListingStatus.Archived };
+
+  const failed = listingReducer(
+    state,
+    updateListingStatusThunk.rejected(null, 'r1', request, ListingMutationErrorCode.Forbidden),
+  );
+  expect(failed.search.items).toHaveLength(1);
+
+  const gone = listingReducer(
+    state,
+    updateListingStatusThunk.rejected(null, 'r2', request, ListingMutationErrorCode.NotFound),
+  );
+  expect(gone.search.items).toHaveLength(0);
+  expect(gone.search.total).toBe(0);
 });

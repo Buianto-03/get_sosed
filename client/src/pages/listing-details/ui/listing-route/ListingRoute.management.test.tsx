@@ -231,6 +231,17 @@ describe('listing details actions', () => {
     expect(remove).toHaveBeenCalledWith(7);
   });
 
+  it('leaves for the profile when the listing was already deleted on archive', async () => {
+    vi.spyOn(listingService, 'updateListingStatus').mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404, data: { code: 'LISTING_NOT_FOUND' } },
+    });
+    renderRoute(Viewer.Owner);
+    fireEvent.click(await screen.findByRole('button', { name: 'Снять с публикации' }));
+    expect(await screen.findByRole('heading', { name: 'Профиль' })).toBeInTheDocument();
+    expect(screen.queryByText('Объявление не найдено')).not.toBeInTheDocument();
+  });
+
   it('deletes after confirmation and opens the catalog for an admin', async () => {
     vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
     renderRoute(Viewer.Admin);
