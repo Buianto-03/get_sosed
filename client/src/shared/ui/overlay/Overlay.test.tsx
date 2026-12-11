@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Modal } from './Modal';
@@ -21,7 +21,57 @@ function ModalHarness({ onClose }: ModalHarnessProps): JSX.Element {
   );
 }
 
+// Closing removes the opener, and the page moves focus to its heading in the same commit.
+function RemovingHarness(): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (removed) {
+      headingRef.current?.focus();
+    }
+  }, [removed]);
+  return (
+    <main>
+      <h1>Страница</h1>
+      <h2 ref={headingRef} tabIndex={-1}>Раздел</h2>
+      {!removed && (
+        <button type="button" onClick={() => setOpen(true)}>Удалить</button>
+      )}
+      <Modal open={open} onClose={() => setOpen(false)} title="Подтверждение">
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setRemoved(true);
+          }}
+        >
+          Подтвердить
+        </button>
+      </Modal>
+    </main>
+  );
+}
+
 describe('overlay components', () => {
+  it('keeps the focus the page moved while the dialog closed', () => {
+    render(<RemovingHarness />);
+    const opener = screen.getByRole('button', { name: 'Удалить' });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить' }));
+    expect(screen.getByRole('heading', { name: 'Раздел' })).toHaveFocus();
+  });
+
+  it('still returns focus to the opener after Escape', () => {
+    render(<RemovingHarness />);
+    const opener = screen.getByRole('button', { name: 'Удалить' });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(opener).toHaveFocus();
+  });
+
   it('does not reset dialog focus when its callback or content changes', () => {
     const { rerender, unmount } = render(
       <Modal open onClose={() => undefined} title="Фото 1"><button type="button">Следующее</button></Modal>,

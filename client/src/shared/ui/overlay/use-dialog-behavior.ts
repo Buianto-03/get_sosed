@@ -66,7 +66,7 @@ export function useDialogBehavior({ open, onClose }: UseDialogBehaviorOptions): 
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('focusin', keepFocusInside);
       unlockBackground();
-      restoreDialogFocus(previouslyFocused);
+      restoreDialogFocus(previouslyFocused, panel);
     };
   }, [open]);
 

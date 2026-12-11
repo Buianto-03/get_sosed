@@ -39,7 +39,17 @@ export function lockDialogBackground(panel: HTMLElement | null): () => void {
   };
 }
 
-export function restoreDialogFocus(previouslyFocused: HTMLElement | null): void {
+export function restoreDialogFocus(
+  previouslyFocused: HTMLElement | null,
+  panel: HTMLElement | null,
+): void {
+  // The page already moved focus while the dialog closed (for example to a section
+  // heading after its opener was removed): keep that choice.
+  const active = document.activeElement;
+  if (active && active !== document.body && active.isConnected && !panel?.contains(active)) {
+    return;
+  }
+
   if (previouslyFocused?.isConnected && previouslyFocused !== document.body && isVisible(previouslyFocused)) {
     previouslyFocused.focus();
     return;

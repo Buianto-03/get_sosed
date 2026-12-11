@@ -313,14 +313,13 @@ describe('own listings in the profile', () => {
     expect(getMine).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps focus on the page heading instead of body when the last loaded card is deleted', async () => {
+  it('moves focus to the section heading when the last loaded card is deleted', async () => {
     vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
     const getMine = renderProfile([own(1)], 2, 'c1');
     const mine = within(await myListingsRegion());
     getMine.mockReturnValueOnce(new Promise(() => {}));
     await deleteListing(mine, 1);
-    expect(document.body).not.toHaveFocus();
-    expect(screen.getByRole('heading', { name: 'Мой профиль' })).toHaveFocus();
+    expect(mine.getByRole('heading', { name: 'Мои объявления' })).toHaveFocus();
   });
 
   it('shows only the error and retry when the automatic next page fails', async () => {
