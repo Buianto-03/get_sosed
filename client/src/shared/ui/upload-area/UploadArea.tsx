@@ -184,7 +184,7 @@ export function UploadArea({
             const isMain = mainSelectable && photo.isMain;
             return (
               <li key={photo.id} className={styles.photo} data-photo-id={photo.id}>
-                <img className={styles.thumbnail} src={photo.previewUrl} alt="" />
+                <img className={styles.thumbnail} src={photo.previewUrl} alt="" decoding="async" />
                 {isMain && (
                   <span className={styles.mainBadge}>
                     <LuStar aria-hidden="true" />

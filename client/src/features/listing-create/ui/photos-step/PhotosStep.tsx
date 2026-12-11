@@ -49,6 +49,8 @@ export function PhotosStep({
                     className={styles.photos_step__thumbnail}
                     src={photo.src}
                     alt={`Сохранённое фото ${index + 1}`}
+                    loading="lazy"
+                    decoding="async"
                   />
                   {photo.id === mainExistingId && (
                     <span className={styles.photos_step__badge}>Главное фото</span>
