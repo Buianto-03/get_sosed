@@ -5,6 +5,11 @@ interface AuthRoot {
 }
 
 export const selectAuthUser = (state: AuthRoot): UserT => state.auth.user;
+export const selectUserStatus = (state: AuthRoot): UserStatus => state.auth.user.status;
+export const selectUserId = (state: AuthRoot): number | null => {
+  const user = selectAuthUser(state);
+  return user.status === UserStatus.Logged ? user.id : null;
+};
 export const selectIsLoggedIn = (state: AuthRoot): boolean =>
   selectAuthUser(state).status === UserStatus.Logged;
 

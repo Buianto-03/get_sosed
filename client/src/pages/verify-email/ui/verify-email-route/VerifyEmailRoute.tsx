@@ -4,7 +4,7 @@ import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import authService from '@entities/session/api/authService';
 import { getAuthErrorInfo, isTooManyRequests } from '@entities/session/api/authErrors';
 import { ResendStatus, UserStatus, resendMessages } from '@entities/session/model/authModel';
-import { selectAuthUser, selectIsLoggedIn } from '@entities/session/model/authSelectors';
+import { selectIsLoggedIn, selectUserStatus } from '@entities/session/model/authSelectors';
 import { refreshSessionThunk } from '@entities/session/model/authThunk';
 import { useResendVerification } from '@entities/session/model/useResendVerification';
 import { routes } from '@shared/config/routes';
@@ -23,7 +23,7 @@ export default function VerifyEmailRoute(): JSX.Element {
   // Read once: the token is removed from the address bar right after mount.
   const [token] = useState(() => params.get('token') ?? '');
   const isLoggedIn = useAppSelector(selectIsLoggedIn);
-  const sessionStatus = useAppSelector(selectAuthUser).status;
+  const sessionStatus = useAppSelector(selectUserStatus);
   const [status, setStatus] = useState(token ? VerifyStatus.Pending : VerifyStatus.Invalid);
   const started = useRef(false);
   const refreshedAfterVerify = useRef(false);

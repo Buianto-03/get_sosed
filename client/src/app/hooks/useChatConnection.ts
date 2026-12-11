@@ -10,14 +10,13 @@ import {
 } from '@entities/chat/model/chatListSlice';
 import authService from '@entities/session/api/authService';
 import { getAuthErrorInfo } from '@entities/session/api/authErrors';
-import { UserStatus } from '@entities/session/model/authModel';
 import { clearAuth, setSession } from '@entities/session/model/authSlice';
+import { selectUserId } from '@entities/session/model/authSelectors';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 
 export function useChatConnection(): void {
   const dispatch = useAppDispatch();
-  const user = useAppSelector((state) => state.auth.user);
-  const userId = user.status === UserStatus.Logged ? user.id : null;
+  const userId = useAppSelector(selectUserId);
 
   useEffect(() => {
     if (userId === null) {
