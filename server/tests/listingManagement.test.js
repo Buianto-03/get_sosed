@@ -305,6 +305,7 @@ test('public reads filter active listings while reading by id, mine and liked ha
   const model = {
     findAll: async (q) => { queries.push(q); return []; },
     findAndCountAll: async (q) => { queries.push(q); return { rows: [], count: 0 }; },
+    count: async () => 0,
     findByPk: async (id, q) => { queries.push(q); return { id }; },
   };
   const like = { findAll: async (q) => { queries.push(q); return []; } };

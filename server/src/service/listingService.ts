@@ -45,6 +45,47 @@ function parsePageValue(value: unknown) {
   return Number(value);
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+function encodeCursor(listing: { id: number; createdAt: Date }) {
+  return Buffer.from(
+    JSON.stringify({ c: listing.createdAt.toISOString(), i: listing.id }),
+  ).toString('base64url');
+}
+
+function decodeCursor(cursor: unknown) {
+  if (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw invalidPagination();
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+  } catch {
+    throw invalidPagination();
+  }
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    Array.isArray(payload) ||
+    Object.keys(payload).sort().join() !== 'c,i'
+  ) {
+    throw invalidPagination();
+  }
+  const { c, i } = payload as { c: unknown; i: unknown };
+  if (
+    typeof c !== 'string' ||
+    !ISO_DATE.test(c) ||
+    Number.isNaN(Date.parse(c)) ||
+    new Date(c).toISOString() !== c ||
+    typeof i !== 'number' ||
+    !Number.isSafeInteger(i) ||
+    i < 1
+  ) {
+    throw invalidPagination();
+  }
+  return { c, i };
+}
+
 class ListingService {
   constructor(
     private readonly listing: typeof db.Listing,
@@ -56,7 +97,9 @@ class ListingService {
     private readonly listingTag: typeof db.ListingTags,
   ) {}
 
-  getReadIncludes(locationWhere?: WhereOptions<LocationAttributes>): IncludeOptions[] {
+  getReadIncludes(
+    locationWhere?: WhereOptions<LocationAttributes>,
+  ): IncludeOptions[] {
     return [
       { model: this.user, as: 'user', attributes: ['id', 'name'] },
       {
@@ -82,26 +125,58 @@ class ListingService {
 
   async getMine(
     userId: number,
-    { page = 1, limit = 12 }: { page?: unknown; limit?: unknown } = {},
+    { limit = 12, cursor }: { limit?: unknown; cursor?: unknown } = {},
   ) {
-    const currentPage = parsePageValue(page);
     const pageSize = parsePageValue(limit);
-    const offset = (currentPage - 1) * pageSize;
-    if (pageSize > 50 || !Number.isSafeInteger(offset)) {
+    if (pageSize > 50) {
       throw invalidPagination();
     }
-    const { rows, count } = await this.listing.findAndCountAll({
-      where: { userId },
-      limit: pageSize,
-      offset,
-      distinct: true,
+    const position = cursor === undefined ? null : decodeCursor(cursor);
+    const createdAt = Sequelize.fn(
+      'date_trunc',
+      'milliseconds',
+      Sequelize.col('Listing.createdAt'),
+    );
+    const where: WhereOptions<ListingAttributes> = position
+      ? {
+          [Op.and]: [
+            { userId },
+            {
+              [Op.or]: [
+                Sequelize.where(createdAt, Op.lt, position.c),
+                {
+                  [Op.and]: [
+                    Sequelize.where(createdAt, Op.eq, position.c),
+                    { id: { [Op.lt]: position.i } },
+                  ],
+                },
+              ],
+            },
+          ],
+        }
+      : { userId };
+    const total = await this.listing.count({ where: { userId } });
+    const rows = await this.listing.findAll({
+      where,
+      limit: pageSize + 1,
       order: [
-        ['createdAt', 'DESC'],
+        [
+          Sequelize.fn(
+            'date_trunc',
+            'milliseconds',
+            Sequelize.col('Listing.createdAt'),
+          ),
+          'DESC',
+        ],
         ['id', 'DESC'],
       ],
       include: this.getReadIncludes(),
     });
-    return { items: rows, total: count, page: currentPage, limit: pageSize };
+    const items = rows.slice(0, pageSize);
+    const last = items[items.length - 1];
+    const nextCursor =
+      rows.length > pageSize && last ? encodeCursor(last) : null;
+    return { items, total, limit: pageSize, nextCursor };
   }
 
   async getListingById(id: number) {

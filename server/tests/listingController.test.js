@@ -58,8 +58,8 @@ test('own listings read failures return a stable code and safe message while log
 });
 
 test('own listings success uses the authenticated user and forwards pagination parameters', async () => {
-  const listings = { items: [], total: 0, page: 2, limit: 12 };
-  const query = { page: '2', limit: '12' };
+  const listings = { items: [], total: 0, limit: 12, nextCursor: null };
+  const query = { limit: '12', cursor: 'abc' };
   const { controller, logs } = setup({}, {
     getMine: async (id, params) => {
       assert.equal(id, 7);
@@ -78,7 +78,7 @@ test('invalid pagination returns 400 without logging a server failure', async ()
   const failure = new AppError(400, 'INVALID_PAGINATION', 'Invalid pagination parameters');
   const { controller, logs } = setup({}, { getMine: async () => { throw failure; } });
   const res = response();
-  await controller.getMine({ query: { page: '0' } }, res);
+  await controller.getMine({ query: { cursor: '' } }, res);
   assert.equal(res.statusCode, 400);
   assert.equal(res.body.code, 'INVALID_PAGINATION');
   assert.equal(res.body.message, 'Invalid pagination parameters');

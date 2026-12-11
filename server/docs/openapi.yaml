@@ -1029,13 +1029,6 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - name: page
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 9007199254740991
-            default: 1
         - name: limit
           in: query
           schema:
@@ -1043,15 +1036,28 @@ paths:
             minimum: 1
             maximum: 50
             default: 12
+        - name: cursor
+          in: query
+          description:
+            Непрозрачный курсор из nextCursor предыдущего ответа. Без него
+            возвращается первая страница. Параметр page игнорируется.
+          schema:
+            type: string
+            minLength: 1
       description:
         Включает свои объявления в любом статусе (active и archived).
-        Принимаются только скалярные положительные целые без ведущего нуля.
-        Отклоняются массивы и небезопасное смещение (page - 1) * limit.
+        Курсорная (keyset) пагинация по createdAt DESC, id DESC. limit -
+        скалярное положительное целое без ведущего нуля; массивы отклоняются.
+        Курсор указывает на позицию, а не на запись, поэтому удаление
+        объявления курсора не ломает следующую страницу. Отклоняются
+        (400 INVALID_PAGINATION) cursor, который не строка (массив, объект),
+        пустой, не base64url, не JSON, не объект ровно с ключами c (дата ISO
+        с миллисекундами) и i (положительное безопасное целое).
       responses:
         '200':
           description:
             По createdAt DESC, id DESC. За пределами списка items пуст, total
-            сохраняется.
+            сохраняется, nextCursor null.
           content:
             application/json:
               schema:
@@ -2479,8 +2485,8 @@ components:
       required:
         - items
         - total
-        - page
         - limit
+        - nextCursor
       properties:
         items:
           type: array
@@ -2489,13 +2495,17 @@ components:
         total:
           type: integer
           minimum: 0
-        page:
-          type: integer
-          minimum: 1
         limit:
           type: integer
           minimum: 1
           maximum: 50
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          description:
+            Курсор следующей страницы или null, если страница последняя.
+            Ключ присутствует всегда.
     InvalidPaginationError:
       type: object
       required:
