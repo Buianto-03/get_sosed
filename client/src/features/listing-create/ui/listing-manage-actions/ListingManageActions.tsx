@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@app/store/hooks';
 import {
@@ -33,7 +33,7 @@ export interface ListingManageActionsProps {
   onDeleted?: (listingId: number) => void;
 }
 
-export function ListingManageActions({
+function ListingManageActionsView({
   listing,
   manager,
   size = ButtonSize.Md,
@@ -204,3 +204,6 @@ export function ListingManageActions({
     </div>
   );
 }
+
+// Rendered under every own listing card; the profile re-renders for unrelated collection state.
+export const ListingManageActions = memo(ListingManageActionsView);

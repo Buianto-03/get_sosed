@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { listingService } from '@entities/listing/api/listingService';
 import type { ListingStatusResult } from '@entities/listing/model';
 import { isRequestCanceled } from '@shared/api/cancellation';
@@ -129,17 +129,18 @@ export function useMyListings(userId: number | null): MyListingsResult {
     }
   }
 
-  const retry = (): void => setAttempt((value) => value + 1);
+  // Stable callbacks: every card's memoized manage actions receive them.
+  const retry = useCallback((): void => setAttempt((value) => value + 1), []);
 
-  function applyStatus(result: ListingStatusResult): void {
+  const applyStatus = useCallback((result: ListingStatusResult): void => {
     setState((previous) => ({ ...previous, items: withListingStatus(previous.items, result) }));
-  }
+  }, []);
 
   // Cursors point at a position, so a deletion keeps the loaded pages and any request in flight valid.
-  function remove(listingId: number): void {
+  const remove = useCallback((listingId: number): void => {
     removedIds.current.add(listingId);
     setState((previous) => removeListing(previous, listingId));
-  }
+  }, []);
 
   // Every loaded card was deleted but older listings remain: fetch the next page.
   const needsNextPage = state.ownerId === userId && isAwaitingNextPage(state) && !state.loading;
