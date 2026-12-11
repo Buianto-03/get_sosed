@@ -1,6 +1,6 @@
 import React from 'react';
 import { configureStore, type EnhancedStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -95,6 +95,37 @@ describe('DeleteAccountSection', () => {
     expect(request.method).toBe('delete');
     expect(request.url).toBe('/users/me');
     expect(JSON.parse(request.data as string)).toEqual({ password: 'secret-123' });
+  });
+
+  it('keeps the password field focusable and read-only while deleting', async () => {
+    let fail: () => void = () => undefined;
+    axiosInstance.defaults.adapter = vi.fn(
+      (config: InternalAxiosRequestConfig) =>
+        new Promise((_resolve, reject) => {
+          fail = () =>
+            reject(
+              new AxiosError('Rejected', 'ERR_BAD_REQUEST', config, undefined, {
+                data: { code: 'WRONG_PASSWORD' },
+                status: 403,
+                statusText: 'Rejected',
+                headers: {},
+                config,
+              }),
+            );
+        }),
+    ) as never;
+    setup();
+
+    open();
+    const field = screen.getByLabelText('Пароль');
+    field.focus();
+    confirm('secret-123');
+    await waitFor(() => expect(field).toHaveAttribute('readonly'));
+    expect(field).toBeEnabled();
+    expect(field).toHaveFocus();
+    fail();
+    expect(await screen.findByText('Неверный пароль')).toBeInTheDocument();
+    expect(field).not.toHaveAttribute('readonly');
   });
 
   it('keeps the dialog open on WRONG_PASSWORD and does not refresh', async () => {

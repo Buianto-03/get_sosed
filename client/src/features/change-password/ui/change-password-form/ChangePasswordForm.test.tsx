@@ -175,15 +175,24 @@ describe('ChangePasswordForm', () => {
     setup();
 
     fill('old-pass', 'newpass123', 'newpass123');
+    screen.getByLabelText('Новый пароль').focus();
     submit();
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Изменить пароль' })).toBeDisabled(),
     );
+    // readOnly (not disabled) keeps the fields focusable while the request runs.
+    ['Текущий пароль', 'Новый пароль', 'Повторите новый пароль'].forEach((label) => {
+      const field = screen.getByLabelText(label);
+      expect(field).toHaveAttribute('readonly');
+      expect(field).toBeEnabled();
+    });
+    expect(screen.getByLabelText('Новый пароль')).toHaveFocus();
     fireEvent.submit(
       screen.getByRole('button', { name: 'Изменить пароль' }).closest('form') as HTMLFormElement,
     );
     expect(adapter).toHaveBeenCalledTimes(1);
     finish();
     expect(await screen.findByText('Пароль изменён.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Текущий пароль')).not.toHaveAttribute('readonly');
   });
 });
