@@ -47,10 +47,12 @@ export function useMyListings(userId: number | null): MyListingsResult {
         if (generation.current !== requestGeneration) {
           return;
         }
+        // A delete that raced this request: the server may still have counted those cards.
+        const kept = withoutRemoved(result.items, removedIds.current);
         setState((previous) => ({
           ...previous,
-          items: withoutRemoved(result.items, removedIds.current),
-          total: result.total,
+          items: kept,
+          total: Math.max(0, result.total - (result.items.length - kept.length)),
           nextCursor: result.nextCursor,
           loading: false,
         }));
@@ -89,6 +91,7 @@ export function useMyListings(userId: number | null): MyListingsResult {
       return;
     }
     const cursor = state.nextCursor;
+    const removals = removedIds.current.size;
     const requestGeneration = generation.current;
     const signal = controllerRef.current?.signal;
     if (!signal || signal.aborted) {
@@ -103,8 +106,10 @@ export function useMyListings(userId: number | null): MyListingsResult {
       }
       setState((previous) => ({
         ...previous,
+        // Defensive: pages after a cursor never repeat loaded cards, so this filters nothing normally.
         items: mergeListings(previous.items, withoutRemoved(result.items, removedIds.current)),
-        total: result.total,
+        // A delete during the request may or may not be in the server count; keep ours then.
+        total: removedIds.current.size === removals ? result.total : previous.total,
         nextCursor: result.nextCursor,
         loadingMore: false,
       }));

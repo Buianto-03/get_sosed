@@ -115,12 +115,14 @@ export function ProfileListingsSection({
             )}
           </div>
         ) : (
-          <EmptyState
-            title={emptyState.title}
-            description={emptyState.description}
-            icon={emptyState.icon}
-            action={emptyState.action}
-          />
+          !collection.pagination?.hasMore && (
+            <EmptyState
+              title={emptyState.title}
+              description={emptyState.description}
+              icon={emptyState.icon}
+              action={emptyState.action}
+            />
+          )
         ))}
       {!collection.loading && !collection.error && collection.pagination?.hasMore && (
         <div className={styles.collection__pagination}>

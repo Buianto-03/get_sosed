@@ -257,6 +257,7 @@ describe('own listings in the profile', () => {
     expect(screen.queryByText(/Загрузка/)).not.toBeInTheDocument();
     expect(mine.getByText('12', { selector: 'span' })).toBeInTheDocument();
     expect(mine.getByRole('button', { name: 'Показать ещё' })).toBeInTheDocument();
+    expect(document.body).not.toHaveFocus();
   });
 
   it('passes the cursor when showing more', async () => {
@@ -283,8 +284,10 @@ describe('own listings in the profile', () => {
     );
     fireEvent.click(mine.getByRole('button', { name: 'Показать ещё' }));
     await deleteListing(mine, 2);
-    resolveNext({ items: [own(2), own(13)], total: 12, limit: 12, nextCursor: null });
+    // The server counted before the delete committed: the count must not come back up.
+    resolveNext({ items: [own(2), own(13)], total: 13, limit: 12, nextCursor: null });
     expect(await mine.findByRole('heading', { name: 'Комната 13' })).toBeInTheDocument();
+    expect(mine.getByText('12', { selector: 'span' })).toBeInTheDocument();
     expect(mine.queryByRole('heading', { name: 'Комната 2' })).not.toBeInTheDocument();
     expect(getMine).toHaveBeenCalledTimes(2);
   });
@@ -308,5 +311,28 @@ describe('own listings in the profile', () => {
     resolveNext({ items: [own(2)], total: 1, limit: 12, nextCursor: null });
     expect(await mine.findByRole('heading', { name: 'Комната 2' })).toBeInTheDocument();
     expect(getMine).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps focus on the page heading instead of body when the last loaded card is deleted', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    const getMine = renderProfile([own(1)], 2, 'c1');
+    const mine = within(await myListingsRegion());
+    getMine.mockReturnValueOnce(new Promise(() => {}));
+    await deleteListing(mine, 1);
+    expect(document.body).not.toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Мой профиль' })).toHaveFocus();
+  });
+
+  it('shows only the error and retry when the automatic next page fails', async () => {
+    vi.spyOn(listingService, 'deleteListing').mockResolvedValue(undefined);
+    const getMine = renderProfile([own(1)], 2, 'c1');
+    const mine = within(await myListingsRegion());
+    getMine.mockRejectedValueOnce(new Error('offline'));
+    await deleteListing(mine, 1);
+    expect(await mine.findByRole('alert')).toHaveTextContent('Не удалось загрузить следующие');
+    expect(screen.queryByText('Здесь будут ваши объявления')).not.toBeInTheDocument();
+    getMine.mockResolvedValueOnce({ items: [own(2)], total: 1, limit: 12, nextCursor: null });
+    fireEvent.click(mine.getByRole('button', { name: 'Повторить загрузку' }));
+    expect(await mine.findByRole('heading', { name: 'Комната 2' })).toBeInTheDocument();
   });
 });
