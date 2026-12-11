@@ -13,12 +13,24 @@ export function parseId(value: string | null | undefined): number | null {
   return value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(id) ? id : null;
 }
 
+// Store messages keep their identity across history merges and live inserts, so their
+// views do too: unchanged rows of a memoized list then receive the same props.
+const messageViews = new WeakMap<ChatType, { userId: number; view: ChatMessage }>();
+
 export function toMessages(messages: ChatType[], userId: number): ChatMessage[] {
-  return messages.map((message) => ({
-    id: String(message.id),
-    from: message.senderId === userId ? 'me' : 'them',
-    text: message.message,
-  }));
+  return messages.map((message) => {
+    const cached = messageViews.get(message);
+    if (cached?.userId === userId) {
+      return cached.view;
+    }
+    const view: ChatMessage = {
+      id: String(message.id),
+      from: message.senderId === userId ? 'me' : 'them',
+      text: message.message,
+    };
+    messageViews.set(message, { userId, view });
+    return view;
+  });
 }
 
 const toConversationRow = createSelector(

@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { memo, useId, useState } from 'react';
 import { Button, ButtonSize, ButtonType, ButtonVariant } from '@shared/ui/button/Button';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Input } from '@shared/ui/input/Input';
@@ -10,7 +10,7 @@ interface MessageComposerProps {
   onSendMessage: (conversationId: string, message: string) => boolean;
 }
 
-export function MessageComposer({
+function MessageComposerView({
   conversationId,
   loading,
   onSendMessage,
@@ -80,3 +80,6 @@ export function MessageComposer({
     </>
   );
 }
+
+// Typing state stays local; the thread re-renders for each message without touching the draft.
+export const MessageComposer = memo(MessageComposerView);

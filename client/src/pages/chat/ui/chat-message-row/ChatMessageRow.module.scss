@@ -1,0 +1,20 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.chat_message_row,
+.chat_message_row_mine {
+  flex-shrink: 0;
+  max-width: min(78%, 560px);
+  margin: 0;
+  padding: tokens.$space-3 tokens.$space-4;
+  border-radius: 12px 12px 12px 3px;
+  background: tokens.$color-soft;
+  font-size: tokens.$font-size-md;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.chat_message_row_mine {
+  align-self: flex-end;
+  border-radius: 12px 12px 3px 12px;
+  background: tokens.$color-highlight;
+}
