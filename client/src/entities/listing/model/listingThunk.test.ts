@@ -4,7 +4,7 @@ import { CanceledError } from 'axios';
 import { listingService } from '../api/listingService';
 import listingReducer from './listingSlice';
 import { getListingByIdThunk, getFilteredListingsThunk } from './listingThunk';
-import { ListingDetailStatus, type Listing } from './listingModel';
+import { ListingDetailStatus, type Listing, ListingStatus } from './listingModel';
 import { selectSearchHasMore } from './listingSelectors';
 
 const filters = {
@@ -19,6 +19,7 @@ const filters = {
 };
 const listing: Listing = {
   id: 7,
+  status: ListingStatus.Active,
   title: 'Комната',
   body: null,
   price: 100,

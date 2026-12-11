@@ -20,6 +20,7 @@ import { ProfileListingsSection } from './ProfileListingsSection';
 
 const listing: Listing = {
   id: 1,
+  status: ListingStatus.Active,
   title: 'Комната',
   price: 20000,
   userId: 1,
@@ -51,7 +52,17 @@ async function prepareStore(): Promise<(props: PropsWithChildren) => JSX.Element
     reducer: { auth: authReducer, likedListings: likedListingsReducer, likes: likesReducer },
   });
   store.dispatch(
-    setSession({ accessToken: 'token', user: { id: 1, name: 'User', email: 'a@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' } }),
+    setSession({
+      accessToken: 'token',
+      user: {
+        id: 1,
+        name: 'User',
+        email: 'a@b.c',
+        roleId: 1,
+        role: UserRole.User,
+        emailVerifiedAt: '2026-01-01T00:00:00.000Z',
+      },
+    }),
   );
   vi.spyOn(listingService, 'getLikedListings').mockResolvedValue([
     { id: 2, listingId: listing.id, userId: 1, listing },

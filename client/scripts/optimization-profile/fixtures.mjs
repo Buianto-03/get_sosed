@@ -112,6 +112,7 @@ export function createFixture(size, { photos = false, legacyWire = false } = {})
       square: 30 + (id % 60),
       createdAt: timestamp(id),
       updatedAt: timestamp(id),
+      status: 'active',
       user: {
         id: ownerId,
         name: participants.get(ownerId).name,

@@ -12,6 +12,7 @@ const listing = {
   square: 40,
   createdAt: '2026-10-18T00:00:00.000Z',
   updatedAt: '2026-10-18T00:00:00.000Z',
+  status: 'active',
   user: { id: 2, name: 'Сосед', email: 'user@example.com' },
   location: {
     id: 1, listingId: 1, city: 'Москва', district: null,
@@ -37,6 +38,10 @@ describe('listingSchema', () => {
     });
     expect(parsed.user).toBeNull();
     expect(parsed.location).toBeNull();
+  });
+
+  it('rejects a listing without a status', () => {
+    expect(listingSchema.safeParse({ ...listing, status: undefined }).success).toBe(false);
   });
 
   it('normalizes multiple photo URLs without changing their order', () => {

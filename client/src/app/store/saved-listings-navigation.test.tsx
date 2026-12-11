@@ -4,13 +4,14 @@ import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { clearAuth } from '@entities/session/model/authSlice';
-import type { Listing } from '@entities/listing/model';
+import { ListingStatus, type Listing } from '@entities/listing/model';
 import likeService from '@entities/like/api/likeService';
 import { useSavedListing } from '@features/liked-listings/model/use-saved-listing';
 import { store } from './store';
 
 const listing: Listing = {
   id: 7,
+  status: ListingStatus.Active,
   title: null,
   body: null,
   price: null,

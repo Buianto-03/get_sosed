@@ -10,11 +10,13 @@ import {
   listingReducer,
   tagCatalogReducer,
   type Listing,
+  ListingStatus,
 } from '@entities/listing/model';
 import ListingCreateRoute from './ListingCreateRoute';
 
 const created: Listing = {
   id: 5,
+  status: ListingStatus.Active,
   title: 'Комната',
   body: 'Описание',
   price: 25000,

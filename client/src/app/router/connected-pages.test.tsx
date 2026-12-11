@@ -63,6 +63,7 @@ const listing = listingSchema.parse({
   floor: 3,
   createdAt: '2026-10-18T00:00:00Z',
   updatedAt: '',
+  status: 'active',
   photos: [],
   tags: [],
 });

@@ -22,7 +22,7 @@ export const listingSchema = z.object({
   square: z.number().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
-  status: z.nativeEnum(ListingStatus).optional(),
+  status: z.nativeEnum(ListingStatus),
   user: z
     .object({
       id: z.number(),

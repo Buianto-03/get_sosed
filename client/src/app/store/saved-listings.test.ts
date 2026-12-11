@@ -9,6 +9,7 @@ import {
   getLikedListingsThunk,
   savedLoadRequested,
   type Listing,
+  ListingStatus,
 } from '@entities/listing/model';
 import {
   selectIsSaved,
@@ -20,6 +21,7 @@ import { store } from './store';
 
 const listing: Listing = {
   id: 7,
+  status: ListingStatus.Active,
   title: 'Комната',
   body: null,
   price: 100,
@@ -43,7 +45,17 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 }
 const login = (id: number): void => {
   store.dispatch(
-    setSession({ accessToken: 'token', user: { id, name: 'User', email: 'a@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' } }),
+    setSession({
+      accessToken: 'token',
+      user: {
+        id,
+        name: 'User',
+        email: 'a@b.c',
+        roleId: 1,
+        role: UserRole.User,
+        emailVerifiedAt: '2026-01-01T00:00:00.000Z',
+      },
+    }),
   );
 };
 const ready = async (): Promise<void> => {
@@ -157,7 +169,14 @@ describe('shared saved listings', () => {
       checkAuthThunk.fulfilled(
         {
           accessToken: 'other-token',
-          user: { id: 2, name: 'Other', email: 'other@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' },
+          user: {
+            id: 2,
+            name: 'Other',
+            email: 'other@b.c',
+            roleId: 1,
+            role: UserRole.User,
+            emailVerifiedAt: '2026-01-01T00:00:00.000Z',
+          },
         },
         'restore',
         undefined,

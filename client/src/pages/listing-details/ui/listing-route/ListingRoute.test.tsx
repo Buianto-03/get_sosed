@@ -11,6 +11,7 @@ import {
   listingReducer,
   likedListingsReducer,
   getLikedListingsThunk,
+  ListingStatus,
 } from '@entities/listing/model';
 import likeService from '@entities/like/api/likeService';
 import likesReducer from '@entities/like/model/likesSlice';
@@ -20,6 +21,7 @@ import ListingRoute from './ListingRoute';
 
 const listing: Listing = {
   id: 7,
+  status: ListingStatus.Active,
   title: 'Комната',
   price: 20000,
   userId: 2,
@@ -48,7 +50,17 @@ it('keeps a listing focused on its own saved state and displays interested peopl
   });
   const anotherListing = { ...listing, id: 8 };
   store.dispatch(
-    setSession({ accessToken: 'token', user: { id: 1, name: 'User', email: 'a@b.c', roleId: 1, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' } }),
+    setSession({
+      accessToken: 'token',
+      user: {
+        id: 1,
+        name: 'User',
+        email: 'a@b.c',
+        roleId: 1,
+        role: UserRole.User,
+        emailVerifiedAt: '2026-01-01T00:00:00.000Z',
+      },
+    }),
   );
   vi.spyOn(listingService, 'getLikedListings').mockResolvedValue([
     { id: 15, listingId: listing.id, userId: 1, listing },
