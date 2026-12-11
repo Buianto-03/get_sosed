@@ -76,6 +76,7 @@ function decodeCursor(cursor: unknown) {
     typeof c !== 'string' ||
     !ISO_DATE.test(c) ||
     Number.isNaN(Date.parse(c)) ||
+    Date.parse(c) < 0 ||
     new Date(c).toISOString() !== c ||
     typeof i !== 'number' ||
     !Number.isSafeInteger(i) ||

@@ -852,7 +852,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OwnListingsPage'
+                $ref: '#/components/schemas/ListingsPage'
         '400':
           description: Неверная пагинация
           content:
@@ -2480,6 +2480,28 @@ components:
               pattern: ^[0-9]+$
               description: PostgreSQL COUNT возвращает bigint строкой.
               example: '12'
+    ListingsPage:
+      type: object
+      required:
+        - items
+        - total
+        - page
+        - limit
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Listing'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
     OwnListingsPage:
       type: object
       required:

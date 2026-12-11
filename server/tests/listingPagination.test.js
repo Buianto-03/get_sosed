@@ -96,6 +96,7 @@ test('own listings first page is scoped to the owner, ordered by truncated creat
     assert.match(count, /"Listing"\."userId" = 7/);
     assert.match(rows, /"Listing"\."userId" = 7/);
     assert.doesNotMatch(rows, /OFFSET/);
+    assert.match(rows, /LIMIT 3\) AS "Listing"/);
     assert.match(
       rows,
       /ORDER BY date_trunc\('milliseconds', "Listing"\."createdAt"\) DESC, "Listing"\."id" DESC/,
@@ -204,7 +205,9 @@ test('invalid limit or cursor rejects before accessing the database', async () =
     { cursor: cursorOf('"x"') }, { cursor: cursorOf({ c: good.c }) },
     { cursor: cursorOf({ ...good, extra: 1 }) },
     { cursor: cursorOf({ c: 'nope', i: 3 }) }, { cursor: cursorOf({ c: '2026-13-45T00:00:00.000Z', i: 3 }) },
-    { cursor: cursorOf({ c: '2026-01-01', i: 3 }) }, { cursor: cursorOf({ c: 1767225600000, i: 3 }) },
+    { cursor: cursorOf({ c: '2026-01-01', i: 3 }) },
+    { cursor: cursorOf({ c: '0000-01-01T00:00:00.000Z', i: 1 }) },
+    { cursor: cursorOf({ c: '1969-12-31T23:59:59.999Z', i: 1 }) }, { cursor: cursorOf({ c: 1767225600000, i: 3 }) },
     { cursor: cursorOf({ c: good.c, i: 0 }) }, { cursor: cursorOf({ c: good.c, i: -1 }) },
     { cursor: cursorOf({ c: good.c, i: 1.5 }) }, { cursor: cursorOf({ c: good.c, i: '3' }) },
     { cursor: cursorOf({ c: good.c, i: 9007199254740992 }) },
