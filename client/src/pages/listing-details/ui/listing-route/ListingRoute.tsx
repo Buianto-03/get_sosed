@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import { ListingHeader } from '@widgets/listing-header/ListingHeader';
@@ -16,7 +16,6 @@ import { UserStatus } from '@entities/session/model/authModel';
 import { useSavedListing } from '@features/liked-listings/model/use-saved-listing';
 import { useSavedCollectionStatus } from '@features/liked-listings/model/use-saved-collection-status';
 import { getListingManager, ListingManager } from '@features/listing-create/listing-manager';
-import { ListingManageActions } from '@features/listing-create/ui/listing-manage-actions/ListingManageActions';
 import { Button } from '@shared/ui/button/Button';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Link } from '@shared/ui/link/Link';
@@ -29,6 +28,13 @@ import { getAuthenticationPath } from '@shared/lib/navigation/safe-return-to';
 import { complaintHref, searchDestination, toListingDetails } from './helper';
 import { useInterestedPeople } from './use-interested-people';
 import styles from './ListingRoute.module.scss';
+
+// Only owners and admins see these actions: guests do not download them.
+const ListingManageActions = lazy(() =>
+  import('@features/listing-create/ui/listing-manage-actions/ListingManageActions').then(
+    (module) => ({ default: module.ListingManageActions }),
+  ),
+);
 
 export default function ListingRoute(): JSX.Element {
   const { listingId } = useParams();
@@ -95,15 +101,17 @@ export default function ListingRoute(): JSX.Element {
     headerActions = null;
   } else if (manager) {
     headerActions = (
-      <ListingManageActions
-        listing={listing}
-        manager={manager}
-        onDeleted={() =>
-          navigate(manager === ListingManager.Owner ? routes.profile : routes.listings, {
-            replace: true,
-          })
-        }
-      />
+      <Suspense fallback={null}>
+        <ListingManageActions
+          listing={listing}
+          manager={manager}
+          onDeleted={() =>
+            navigate(manager === ListingManager.Owner ? routes.profile : routes.listings, {
+              replace: true,
+            })
+          }
+        />
+      </Suspense>
     );
   } else if (SUPPORT_EMAIL) {
     headerActions = <Link href={complaintHref(SUPPORT_EMAIL, listing.id)}>Пожаловаться</Link>;

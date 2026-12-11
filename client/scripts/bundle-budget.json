@@ -17,6 +17,7 @@
     "src/pages/sign-in/ui/sign-in-route/SignInRoute.tsx": 127886,
     "src/pages/sign-up/ui/sign-up-route/SignUpRoute.tsx": 128290,
     "src/pages/welcome/ui/home-route/HomeRoute.tsx": 133447,
-    "src/pages/listing-edit/ui/listing-edit-route/ListingEditRoute.tsx": 145533
+    "src/pages/listing-edit/ui/listing-edit-route/ListingEditRoute.tsx": 145533,
+    "src/features/listing-create/ui/listing-manage-actions/ListingManageActions.tsx": 132720
   }
 }
