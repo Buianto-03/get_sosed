@@ -93,9 +93,9 @@ Rate limits live in `middlewares/rateLimit.ts` (in-memory, per process). Keyed b
 
 ## Own Listing Pagination
 
-`GET /api/listings/mine` authenticates the request and selects the owner from `res.locals.user.id`. The optional `page` and `limit` query parameters are positive integers, defaulting to `1` and `12`; `limit` must not exceed `50`. Reject invalid scalar values, arrays, and unsafe offsets with `400 { code: 'INVALID_PAGINATION', message: 'Invalid pagination parameters' }` before querying the database.
+`GET /api/listings/mine` authenticates the request and selects the owner from `res.locals.user.id`. It uses keyset (cursor) pagination so deletions and new listings never shift pages. The optional `limit` query parameter is a positive integer, defaulting to `12` and at most `50`; the optional `cursor` is the opaque `nextCursor` of the previous response; `page` is ignored. Reject invalid scalar values, arrays, and malformed cursors with `400 { code: 'INVALID_PAGINATION', message: 'Invalid pagination parameters' }` before querying the database.
 
-Return `{ items, total, page, limit }`. Apply the owner filter to both the rows and the total count. Use `findAndCountAll` with `distinct: true` so tag joins do not inflate the count; bound the row query with `limit`/`offset` and sort by `createdAt DESC, id DESC`. A page past the end returns empty `items` and the actual total. The client and manual integration checks consume this paginated object rather than the former array response.
+Return `{ items, total, limit, nextCursor }`. Sort by `createdAt` truncated to milliseconds `DESC, id DESC`; the next page holds rows strictly after the cursor pair `(createdAt, id)` in that order. Truncation keeps the cursor (a JS `Date` with millisecond precision) equal to the stored value. The cursor is base64url JSON `{ c, i }` built from the last returned row; it marks a position, so deleting that row does not break the next page. Read `limit + 1` rows to decide `nextCursor` (`null` on the last page). Apply the owner filter to the rows and to the separate `count` that gives `total`. Keep the row `LIMIT` inside the listings subquery Sequelize builds for the tag join, so joins do not cut rows.
 
 ## Public Listing Collections
 
