@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { afterEach, expect, it, vi } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
@@ -37,7 +37,42 @@ const resendButton = (): HTMLElement =>
 afterEach(() => {
   cleanup();
   store.dispatch(clearAuth());
+  window.localStorage.clear();
   vi.restoreAllMocks();
+});
+
+function renderPending(): ReturnType<typeof configureStore> {
+  const pendingStore = configureStore({ reducer: { auth: authReducer } });
+  render(
+    <Provider store={pendingStore}>
+      <EmailVerificationBanner />
+    </Provider>,
+  );
+  return pendingStore;
+}
+
+it('reserves its place while the session of an unverified user is restored', () => {
+  open(null);
+  cleanup();
+  const pendingStore = renderPending();
+  expect(screen.getByText(/Подтвердите email/)).toBeInTheDocument();
+  expect(resendButton()).toBeDisabled();
+  act(() => {
+    pendingStore.dispatch(setSession({ accessToken: 't', user }));
+  });
+  expect(resendButton()).toBeEnabled();
+});
+
+it('shows nothing while restoring without the hint and forgets it once verified', () => {
+  renderPending();
+  expect(screen.queryByText(/Подтвердите email/)).toBeNull();
+  cleanup();
+  open(null);
+  cleanup();
+  open('2026-01-01T00:00:00.000Z');
+  cleanup();
+  renderPending();
+  expect(screen.queryByText(/Подтвердите email/)).toBeNull();
 });
 
 it('is hidden for guests and verified users', () => {
