@@ -42,7 +42,10 @@ function removeFromCatalog(state: ListingState, id: Listing['id']): void {
   if (state.search.items.some((item) => item.id === id)) {
     state.search = { ...initialState.search, limit: state.search.limit };
   }
-  state.populars = state.populars.filter((item) => item.id !== id);
+  const popular = state.populars.findIndex((item) => item.id === id);
+  if (popular !== -1) {
+    state.populars.splice(popular, 1);
+  }
 }
 
 // The listing no longer exists (deleted here, or already gone on the server).
@@ -61,9 +64,13 @@ function replaceInCatalog(state: ListingState, listing: Listing): void {
     removeFromCatalog(state, listing.id);
     return;
   }
-  const replace = (item: Listing): Listing => (item.id === listing.id ? listing : item);
-  state.search.items = state.search.items.map(replace);
-  state.populars = state.populars.map(replace);
+  // Only a collection holding the listing gets a new array, so the other's cards keep their props.
+  [state.search.items, state.populars].forEach((items) => {
+    const index = items.findIndex((item) => item.id === listing.id);
+    if (index !== -1) {
+      items[index] = listing;
+    }
+  });
 }
 
 export const listingSlice = createSlice({
@@ -173,9 +180,10 @@ export const listingSlice = createSlice({
         if (status === ListingStatus.Archived) {
           removeFromCatalog(state, id);
         } else {
-          state.search.items = state.search.items.map((item) =>
-            item.id === id ? { ...item, status } : item,
-          );
+          const item = state.search.items.find((candidate) => candidate.id === id);
+          if (item) {
+            item.status = status;
+          }
         }
       })
       .addCase(updateListingStatusThunk.rejected, (state, action) => {

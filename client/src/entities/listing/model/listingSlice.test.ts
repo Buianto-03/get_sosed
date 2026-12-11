@@ -11,6 +11,7 @@ import {
   getFilteredListingsThunk,
   getListingByIdThunk,
   updateListingStatusThunk,
+  updateListingThunk,
 } from './listingThunk';
 
 describe('listingSlice', () => {
@@ -77,4 +78,47 @@ it('drops a listing from the catalog when a status change finds it already delet
   );
   expect(gone.search.items).toHaveLength(0);
   expect(gone.search.total).toBe(0);
+});
+
+it('keeps catalog collections that do not hold the changed listing', () => {
+  const base = listingReducer(undefined, { type: 'init' });
+  const searched = { id: 3, status: ListingStatus.Active } as Listing;
+  const popular = { id: 4, status: ListingStatus.Active } as Listing;
+  const state = {
+    ...base,
+    search: { ...base.search, items: [searched], total: 1 },
+    populars: [popular],
+  };
+  const other = { id: 9, status: ListingStatus.Active } as Listing;
+
+  const unrelated = listingReducer(
+    state,
+    updateListingThunk.fulfilled(other, 'u1', { id: 9, data: new FormData() }),
+  );
+  expect(unrelated.search.items).toBe(state.search.items);
+  expect(unrelated.populars).toBe(state.populars);
+
+  const edited = { ...popular, title: 'Новое' } as Listing;
+  const updated = listingReducer(
+    state,
+    updateListingThunk.fulfilled(edited, 'u2', { id: 4, data: new FormData() }),
+  );
+  expect(updated.populars).toEqual([edited]);
+  expect(updated.search.items).toBe(state.search.items);
+
+  const request = { id: 4, status: ListingStatus.Active };
+  const status = listingReducer(
+    state,
+    updateListingStatusThunk.fulfilled({ id: 4, status: ListingStatus.Active }, 's1', request),
+  );
+  expect(status.search.items).toBe(state.search.items);
+  const archived = listingReducer(
+    state,
+    updateListingStatusThunk.fulfilled(
+      { id: 3, status: ListingStatus.Archived },
+      's2',
+      { id: 3, status: ListingStatus.Archived },
+    ),
+  );
+  expect(archived.populars).toBe(state.populars);
 });
