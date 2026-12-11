@@ -5,7 +5,7 @@ import { geocodeAddress } from '@features/create-listing/model/geocode-address';
 import { getListingManager, ListingManager } from '@features/listing-create/listing-manager';
 import { ListingEditorMode, toListingFormData } from '@features/listing-create/model';
 import { ListingEditor } from '@features/listing-create/ui/listing-editor/ListingEditor';
-import { updateListingThunk } from '@entities/listing/model';
+import { selectChosenListing, updateListingThunk } from '@entities/listing/model';
 import { useTagCatalog } from '@entities/listing/model/use-tag-catalog';
 import { selectAuthUser } from '@entities/session/model/authSelectors';
 import { routes } from '@shared/config/routes';
@@ -30,7 +30,8 @@ export default function ListingEditRoute(): JSX.Element {
   const navigate = useNavigate();
   const user = useAppSelector(selectAuthUser);
   const catalog = useTagCatalog();
-  const { status, listing, retry } = useEditableListing(id);
+  const chosenListing = useAppSelector(selectChosenListing);
+  const { status, listing, retry } = useEditableListing(id, chosenListing);
   const mounted = useRef(true);
 
   useEffect(() => {

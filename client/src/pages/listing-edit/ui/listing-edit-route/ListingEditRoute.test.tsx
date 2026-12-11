@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listingService } from '@entities/listing/api/listingService';
 import {
   likedListingsReducer,
+  getListingByIdThunk,
   ListingCondition,
   listingReducer,
   ListingStatus,
@@ -62,6 +63,7 @@ function renderRoute(
   userId: number,
   role: UserRole = UserRole.User,
   load: () => Promise<Listing> = async () => listing,
+  stored: Listing | null = null,
 ): void {
   const store = configureStore({
     reducer: {
@@ -84,6 +86,11 @@ function renderRoute(
       },
     }),
   );
+  if (stored) {
+    // The details page already loaded this listing into the store.
+    store.dispatch(getListingByIdThunk.pending('details', stored.id));
+    store.dispatch(getListingByIdThunk.fulfilled(stored, 'details', stored.id));
+  }
   vi.spyOn(listingService, 'getListingById').mockImplementation(load);
   render(
     <Provider store={store}>
@@ -121,6 +128,22 @@ afterEach(() => {
 });
 
 describe('ListingEditRoute', () => {
+  it('uses the listing already in the store without a spinner or a request', () => {
+    const load = vi.fn(async () => listing);
+    renderRoute(OWNER_ID, UserRole.User, load, { ...listing, title: 'Из store' });
+    expect(screen.getByRole('textbox', { name: 'Название объявления' })).toHaveValue('Из store');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('loads the listing when the store holds a different one', async () => {
+    const load = vi.fn(async () => listing);
+    renderRoute(OWNER_ID, UserRole.User, load, { ...listing, id: 8 });
+    expect(await screen.findByRole('textbox', { name: 'Название объявления' })).toHaveValue(
+      'Комната у парка',
+    );
+    expect(load).toHaveBeenCalledWith(7, expect.anything());
+  });
+
   it('opens the form prefilled from the listing', async () => {
     renderRoute(OWNER_ID);
     expect(await screen.findByRole('heading', { name: 'Редактирование объявления' })).toBeInTheDocument();

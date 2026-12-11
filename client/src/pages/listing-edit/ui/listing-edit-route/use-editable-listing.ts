@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { listingService } from '@entities/listing/api/listingService';
 import type { Listing } from '@entities/listing/model';
@@ -12,18 +12,35 @@ interface EditableListing {
 }
 
 // Loads the listing for the edit form directly, so the details state is not replaced.
-export function useEditableListing(listingId: number | null): EditableListing {
+// A listing already in the store (opened from its details page) is used as is,
+// without a spinner or a second request.
+export function useEditableListing(
+  listingId: number | null,
+  cached: Listing | null = null,
+): EditableListing {
+  const known = cached !== null && cached.id === listingId ? cached : null;
+  const knownRef = useRef(known);
+  knownRef.current = known;
   const [state, setState] = useState<{ status: EditableListingStatus; listing: Listing | null }>(
-    () => ({
-      status: listingId === null ? EditableListingStatus.NotFound : EditableListingStatus.Loading,
-      listing: null,
-    }),
+    () => {
+      if (listingId === null) {
+        return { status: EditableListingStatus.NotFound, listing: null };
+      }
+      return known
+        ? { status: EditableListingStatus.Ready, listing: known }
+        : { status: EditableListingStatus.Loading, listing: null };
+    },
   );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (listingId === null) {
       setState({ status: EditableListingStatus.NotFound, listing: null });
+      return undefined;
+    }
+    const stored = knownRef.current;
+    if (stored && attempt === 0) {
+      setState({ status: EditableListingStatus.Ready, listing: stored });
       return undefined;
     }
     let active = true;
