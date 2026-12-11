@@ -20,7 +20,12 @@ export type {
   ListingState,
   ListingStatusResult,
 } from './listingModel';
-export { selectListingSearch, selectListingState, selectSearchHasMore } from './listingSelectors';
+export {
+  selectChosenListing,
+  selectListingDetailStatus,
+  selectListingSearch,
+  selectSearchHasMore,
+} from './listingSelectors';
 export { default as listingReducer } from './listingSlice';
 export {
   deleteListingThunk,

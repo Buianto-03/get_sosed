@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import { ListingHeader } from '@widgets/listing-header/ListingHeader';
@@ -9,7 +9,8 @@ import {
   getListingByIdThunk,
   isListingArchived,
   ListingDetailStatus,
-  selectListingState,
+  selectChosenListing,
+  selectListingDetailStatus,
 } from '@entities/listing/model';
 import { UserStatus } from '@entities/session/model/authModel';
 import { useSavedListing } from '@features/liked-listings/model/use-saved-listing';
@@ -36,7 +37,8 @@ export default function ListingRoute(): JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const data = useAppSelector(selectListingState);
+  const chosenListing = useAppSelector(selectChosenListing);
+  const detailStatus = useAppSelector(selectListingDetailStatus);
   const user = useAppSelector((state) => state.auth.user);
   const saved = useSavedListing(id);
   const savedCollection = useSavedCollectionStatus();
@@ -50,11 +52,16 @@ export default function ListingRoute(): JSX.Element {
     const request = dispatch(getListingByIdThunk(id));
     return () => request.abort();
   }, [dispatch, id, valid, attempt]);
+  // Keeps the photo array stable for the gallery while the page re-renders for saved state.
+  const details = useMemo(
+    () => (chosenListing ? toListingDetails(chosenListing) : null),
+    [chosenListing],
+  );
   const message = (receiverId: number, withListing = false): void => {
     const to = routes.messageThread(receiverId) + (withListing ? `?listingId=${id}` : '');
     navigate(user.status === UserStatus.Logged ? to : getAuthenticationPath(routes.signIn, to));
   };
-  if (!valid || data.detailStatus === ListingDetailStatus.NotFound) {
+  if (!valid || detailStatus === ListingDetailStatus.NotFound) {
     return (
       <main className={styles.listing__page}>
         <h1>Объявление не найдено</h1>
@@ -62,7 +69,7 @@ export default function ListingRoute(): JSX.Element {
       </main>
     );
   }
-  if (data.detailStatus === ListingDetailStatus.Error) {
+  if (detailStatus === ListingDetailStatus.Error) {
     return (
       <main className={styles.listing__page}>
         <Alert variant={AlertVariant.Error}>Не удалось загрузить объявление.</Alert>
@@ -70,12 +77,16 @@ export default function ListingRoute(): JSX.Element {
       </main>
     );
   }
-  const listing = data.chosenListing;
-  if (!listing || listing.id !== id || data.detailStatus !== ListingDetailStatus.Ready) {
+  const listing = chosenListing;
+  if (
+    !listing ||
+    !details ||
+    listing.id !== id ||
+    detailStatus !== ListingDetailStatus.Ready
+  ) {
     return <Spinner label="Загрузка объявления" />;
   }
   const authorId = listing.userId;
-  const details = toListingDetails(listing);
   const manager = getListingManager(user, listing);
   const archived = isListingArchived(listing);
   let headerActions: React.ReactNode = null;

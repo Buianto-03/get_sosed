@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { memo, useRef, useState } from 'react';
 import { LuChevronLeft, LuChevronRight, LuImageOff } from 'react-icons/lu';
 import { IconButton } from '@shared/ui/button/IconButton';
 import { Modal, ModalSize } from '@shared/ui/overlay/Modal';
@@ -16,7 +16,7 @@ export interface ListingGalleryProps {
   photos: readonly ListingPhoto[];
 }
 
-export function ListingGallery({ photos }: ListingGalleryProps): JSX.Element {
+function ListingGalleryView({ photos }: ListingGalleryProps): JSX.Element {
   const galleryRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -138,3 +138,6 @@ export function ListingGallery({ photos }: ListingGalleryProps): JSX.Element {
     </>
   );
 }
+
+// The observer in useGalleryPhotos reconnects whenever photos change, so skip parent re-renders.
+export const ListingGallery = memo(ListingGalleryView);
