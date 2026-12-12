@@ -146,3 +146,4 @@ docs/*
 !docs/mvp-contract.md
 !docs/mvp-progress.md
 !docs/my-listings-cursor-contract.md
+!docs/smtp-bz-setup.md

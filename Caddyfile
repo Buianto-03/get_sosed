@@ -1,3 +1,8 @@
-get-sosed.duckdns.org {
+flatfellow.com {
     reverse_proxy client:80
+}
+
+# The old address and www keep working: paths and ?token= links from sent emails are preserved.
+www.flatfellow.com, get-sosed.duckdns.org {
+    redir https://flatfellow.com{uri} permanent
 }

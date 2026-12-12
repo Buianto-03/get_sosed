@@ -16,7 +16,8 @@ Workflow проверяет выбранный CI и артефакт `deploy-im
 ## Яндекс Карты
 
 В кабинете разработчика Яндекса создайте ключ для JavaScript API 2.1 и HTTP
-Геокодера. Настройте ограничение по HTTP Referer для `get-sosed.duckdns.org`.
+Геокодера. Настройте ограничение по HTTP Referer для `flatfellow.com`
+(на время переезда оставьте и `get-sosed.duckdns.org`).
 Браузер обращается к Яндексу напрямую, поэтому ограничение по IP сервера EC2
 для этих запросов не подходит. Проверьте доступность обоих API для ключа.
 
@@ -77,8 +78,11 @@ SSM запускает `/usr/local/lib/get-sosed/deploy-production.sh`. Сцен
 
 ## Переменные окружения почты и прокси
 
+Подключение почты (SMTP.bz, DNS на Cloudflare) и перенос сайта на
+`flatfellow.com` описаны в `docs/smtp-bz-setup.md`.
+
 В `production.env` на сервере обязательны `PUBLIC_URL` (без `/` в конце,
-например `https://get-sosed.duckdns.org`), `SMTP_HOST` и `SMTP_FROM`; без них
+например `https://flatfellow.com`), `SMTP_HOST` и `SMTP_FROM`; без них
 (а также без секретов токенов и настроек БД) сервер не стартует. Остальные:
 `SUPPORT_EMAIL`, `SMTP_PORT` (587 по умолчанию), `SMTP_SECURE` (`true` для
 порта 465), `SMTP_USER`, `SMTP_PASS`. `TRUST_PROXY_HOPS=2` (Caddy и nginx)
