@@ -301,7 +301,18 @@ cd ~/get-sosed-production
 Сохраните резервные копии для отката и подставьте новый `Caddyfile`:
 
 ```bash
-cp production.env production.env.bak && cp Caddyfile Caddyfile.bak && mv Caddyfile.new Caddyfile
+cp production.env production.env.bak && cp Caddyfile Caddyfile.bak && cp Caddyfile.new Caddyfile
+```
+
+Используйте именно `cp`, а не `mv`. `Caddyfile` подключён в контейнер как
+отдельный файл (`./Caddyfile:/etc/caddy/Caddyfile:ro`), а Docker привязывает
+такой файл к его inode. `cp` перезаписывает содержимое того же файла, а `mv`
+подменяет файл новым inode: контейнер продолжит видеть старую конфигурацию, и
+`caddy reload` молча загрузит её. Если файл уже заменили через `mv` или
+редактор, который сохраняет через новый файл, пересоздайте контейнер:
+
+```bash
+docker compose --env-file production.env -f compose.production.yaml up -d --force-recreate caddy
 ```
 
 Проверьте, что SMTP-порт открыт (см. «Проверка порта с сервера»):
