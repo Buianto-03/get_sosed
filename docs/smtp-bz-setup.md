@@ -12,6 +12,11 @@ DNS, подключение SMTP.bz и перенос сайта с `get-sosed.d
 Хост, порты и логин SMTP сервис SMTP.bz публикует только в личном кабинете,
 поэтому их значения ниже не указаны.
 
+**Статус на 2026-12-13:** домен куплен; Email Routing включён; DNS-записи
+SMTP.bz найдены, домен отправителя на модерации. Осталось: DMARC (если ещё не
+добавлен), переезд сайта и переменные SMTP (раздел 4, одним заходом, одобрения
+ждать не нужно), проверка писем после одобрения.
+
 ## Исходные данные
 
 | Что | Значение |
@@ -78,14 +83,23 @@ Cloudflare продаёт домены по цене реестра, без на
 ## 2. Входящая почта (по желанию, бесплатно)
 
 SMTP.bz только отправляет письма. Чтобы читать ответы пользователей и отчёты
-DMARC, включите **Email → Email Routing** в Cloudflare: письма на
-`support@flatfellow.com` будут пересылаться на ваш личный ящик.
+DMARC, включите Email Routing в Cloudflare: письма на `support@flatfellow.com`
+будут пересылаться на ваш личный ящик.
 
-1. **Email Routing → Get started**: создайте адрес `support@flatfellow.com` и
-   укажите ящик для пересылки. Подтвердите его по письму.
-2. Cloudflare сам добавит MX-записи и SPF-запись
-   `v=spf1 include:_spf.mx.cloudflare.net ~all`. Эту SPF-запись на шаге 3
-   нужно объединить с SPF от SMTP.bz.
+1. Откройте **Compute → Email Service → Email Routing** (меню Cloudflare на
+   декабрь 2026) и нажмите **Onboard Domain**, выберите `flatfellow.com`.
+2. На шаге **Verify DNS records** Cloudflare покажет записи и добавит их по
+   кнопке **Activate**:
+   - три MX `route1/2/3.mx.cloudflare.net` (приоритеты случайные, это нормально);
+   - TXT `cf2024-1._domainkey` — DKIM Cloudflare для пересылаемых писем, с DKIM
+     SMTP.bz не конфликтует;
+   - SPF `include:_spf.mx.cloudflare.net` — его на шаге 3 нужно держать в одной
+     записи с SPF от SMTP.bz.
+3. В **Destination addresses** добавьте личный ящик и подтвердите его по письму.
+4. Создайте адрес `support@flatfellow.com` с действием **Send to an email** на
+   этот ящик.
+5. Отправьте письмо на `support@flatfellow.com` с другого ящика и проверьте,
+   что оно пришло.
 
 ## 3. SMTP.bz
 
@@ -100,16 +114,33 @@ DMARC, включите **Email → Email Routing** в Cloudflare: письма 
 ### Регистрация и домен отправителя
 
 1. Зарегистрируйтесь на https://smtp.bz. Тариф Free подключается без карты.
-2. В кабинете откройте **Домены отправителя** и добавьте домен.
-3. Кабинет покажет DNS-записи (DKIM, SPF, CNAME). Внесите их в Cloudflare,
-   все — **DNS only**.
-4. **SPF должен быть один.** Если включён Email Routing, отредактируйте его
-   SPF-запись и добавьте в неё `include:` из SMTP.bz, а не создавайте вторую:
+2. В кабинете откройте **Домены отправителя → Добавить новый домен** и
+   введите `flatfellow.com` (без `https://` и `www`).
+3. В строке домена выставьте переключатели:
+   - **Трекинг — ВЫКЛ.** Трекинг подменяет ссылки на редирект SMTP.bz, и
+     одноразовый `?token=` из писем проходит через чужой сервер; почтовые
+     сканеры, открывая такие ссылки, могут погасить токен раньше пользователя.
+   - **Транзакции — ВКЛ.** Это режим уведомлений; ВЫКЛ означает массовые
+     рассылки.
+4. Ссылка **Инструкция** под статусом верификации покажет DNS-записи. Внесите
+   их в Cloudflare, все — **DNS only**. Для `flatfellow.com` это:
+
+   | Тип | Имя | Значение |
+   | --- | --- | --- |
+   | TXT | `smtpbz._domainkey` | DKIM из инструкции (`v=DKIM1; k=rsa; p=…`) |
+   | TXT | `@` | SPF, см. пункт 5 |
+   | CNAME | `stats` | `smtp.bz` |
+
+   У CNAME Cloudflare по умолчанию включает прокси (оранжевое облако):
+   переключите в **DNS only**, иначе проверка не пройдёт.
+5. **SPF должен быть один.** SMTP.bz выдаёт `v=spf1 a mx include:spf.smtp.bz ~all`.
+   Если включён Email Routing, впишите обе части в одну запись:
    ```
-   v=spf1 include:_spf.mx.cloudflare.net include:<значение из SMTP.bz> ~all
+   v=spf1 a mx include:_spf.mx.cloudflare.net include:spf.smtp.bz ~all
    ```
-   Две SPF-записи ломают проверку (`permerror`).
-5. **DMARC** добавьте сами, если кабинет его не выдал. Начните с режима
+   Две SPF-записи ломают проверку (`permerror`), а без `_spf.mx.cloudflare.net`
+   Email Routing покажет ошибку настройки.
+6. **DMARC** добавьте сами, если кабинет его не выдал. Начните с режима
    наблюдения:
 
    | Тип | Имя | Значение |
@@ -118,19 +149,24 @@ DMARC, включите **Email → Email Routing** в Cloudflare: письма 
 
    Когда отчёты покажут, что SPF и DKIM проходят, замените `p=none` на
    `p=quarantine`.
-6. Записи Cloudflare обычно применяются за несколько минут. Нажмите проверку
-   в кабинете SMTP.bz. Проверить записи можно и самим:
+7. Записи Cloudflare обычно применяются за несколько минут. Обновите страницу
+   доменов в SMTP.bz: DKIM, SPF и CNAME должны стать «Найдена». Проверить
+   записи можно и самим:
    ```bash
    dig +short TXT flatfellow.com
    dig +short TXT _dmarc.flatfellow.com
    ```
+8. После этого статус меняется на **«На модерации»**: домен вручную проверяет
+   сотрудник SMTP.bz (обычно от нескольких часов до суток), ответ приходит
+   письмом или в **Тикеты**. Раздел 4 можно выполнять, не дожидаясь ответа;
+   модератору даже лучше увидеть рабочий сайт на `https://flatfellow.com`.
 
 После подтверждения отправлять можно с любого адреса на домене, например
 `noreply@flatfellow.com`. Ящик для этого адреса не нужен.
 
 ### Данные для подключения
 
-В кабинете откройте **Подключение и квота** (smtp.bz/panel/connect): там хост,
+В кабинете откройте **Подключение и тариф** (smtp.bz/panel/connect): там хост,
 порты, логин и пароль SMTP. Ключ API лежит отдельно, в **Мой профиль**, и для
 SMTP не нужен.
 
@@ -157,10 +193,11 @@ nc -zv <хост из кабинета> 465
 
 ### Переменные окружения
 
-В `~/get-sosed-production/production.env`:
+Переменные лежат на сервере EC2 в `~/get-sosed-production/production.env`
+(в репозитории этого файла нет). Вписываются на шаге 4 вместе с переездом:
 
 ```
-PUBLIC_URL=https://get-sosed.duckdns.org
+PUBLIC_URL=https://flatfellow.com
 SMTP_HOST=<хост из кабинета>
 SMTP_PORT=465
 SMTP_SECURE=true
@@ -171,21 +208,22 @@ SUPPORT_EMAIL=support@flatfellow.com
 ```
 
 - `PUBLIC_URL` — адрес сайта без `/` в конце, как его видит браузер. Из него
-  строятся ссылки в письмах. После переноса сайта (шаг 4) это `https://flatfellow.com`.
+  строятся ссылки в письмах, и с ним сервер сверяет Origin соединений чата.
+  Новый адрес ставится только вместе с переездом: пока `flatfellow.com` не
+  открывается, должен оставаться `https://get-sosed.duckdns.org`.
 - Адрес в `SMTP_FROM` должен быть на подтверждённом домене.
 - `production.env` содержит пароль: не коммитьте его и не пересылайте.
 - `SUPPORT_EMAIL` показывается пользователям только после пересборки клиента с
   `VITE_SUPPORT_EMAIL` (переменная репозитория GitHub, см.
   `docs/production-deploy.md`).
 
-Перезапустите сервер, чтобы он прочитал переменные:
+**До одобрения домена** `SMTP_*` можно вписать заранее. SMTP.bz будет
+отклонять письма, сервер запишет в лог `Cannot send …`, а пользователю всё
+равно покажет «письмо отправлено». После одобрения отправка заработает без
+перезапуска; аккаунтам, зарегистрированным раньше, нажмите «Отправить письмо
+ещё раз».
 
-```bash
-cd ~/get-sosed-production
-docker compose --env-file production.env -f compose.production.yaml up -d server
-```
-
-### Проверка отправки
+### Проверка отправки (после одобрения домена)
 
 1. Зарегистрируйте тестовый аккаунт на ящик Mail.ru, затем на Яндекс и Gmail.
 2. Письмо должно прийти во «Входящие», а не в спам, и ссылка открывать
@@ -203,48 +241,121 @@ docker compose --env-file production.env -f compose.production.yaml up -d server
    - `… ETIMEDOUT` или `ECONNECTION` — порт закрыт или неверный хост.
 6. Статистика доставки и отказов есть в кабинете SMTP.bz.
 
-## 4. Перенос сайта на flatfellow.com
+## 4. Переезд на flatfellow.com и запуск SMTP
 
-Порядок важен: сначала DNS, потом Caddy, потом `PUBLIC_URL`. Если обновить
-`Caddyfile` раньше, чем `flatfellow.com` начнёт указывать на сервер, Caddy не
-получит сертификат, а редирект с DuckDNS уведёт пользователей на неработающий
-адрес. `Caddyfile` в репозитории уже содержит новую конфигурацию, но на сервер
-он попадает только вручную.
+Всё делается за один заход и не требует одобрения SMTP.bz. Порядок важен:
+сначала DNS, потом сервер. Если обновить `Caddyfile` раньше, чем
+`flatfellow.com` начнёт указывать на сервер, Caddy не получит сертификат, а
+редирект с DuckDNS уведёт пользователей на неработающий адрес.
 
-1. **DNS.** В Cloudflare добавьте записи, обе **DNS only**:
+**Подготовка**
+- IP `3.122.55.81` — Elastic IP (см. «Исходные данные»).
+- Из кабинета SMTP.bz (**Подключение и тариф**) выписаны хост, порт, логин и
+  пароль SMTP.
 
-   | Тип | Имя | Значение |
-   | --- | --- | --- |
-   | A | `@` | `3.122.55.81` (или новый Elastic IP) |
-   | CNAME | `www` | `flatfellow.com` |
+### 4.1. DNS в Cloudflare
 
-   Проверьте: `dig +short flatfellow.com` должен вернуть IP сервера.
-2. **Caddy.** Скопируйте `Caddyfile` из репозитория в `~/get-sosed-production/`
-   (деплой его не обновляет). Его содержимое:
-   ```
-   flatfellow.com {
-       reverse_proxy client:80
-   }
+**DNS → Records → Add record**, обе записи **DNS only** (серое облако):
 
-   www.flatfellow.com, get-sosed.duckdns.org {
-       redir https://flatfellow.com{uri} permanent
-   }
-   ```
-   Перезагрузите Caddy:
+| Тип | Имя | Значение |
+| --- | --- | --- |
+| A | `@` | `3.122.55.81` (или новый Elastic IP) |
+| CNAME | `www` | `flatfellow.com` |
+
+Дождитесь, пока команда на своём компьютере вернёт IP сервера:
+
+```bash
+dig +short flatfellow.com
+```
+
+### 4.2. Новый `Caddyfile` на сервер
+
+Деплой `Caddyfile` не обновляет, его нужно скопировать вручную. С компьютера,
+из корня репозитория (ключ и пользователь — ваши; у образов Ubuntu это
+`ubuntu`, у Amazon Linux — `ec2-user`):
+
+```bash
+scp -i <ключ.pem> Caddyfile ubuntu@3.122.55.81:~/get-sosed-production/Caddyfile.new
+```
+
+Содержимое файла:
+
+```
+flatfellow.com {
+    reverse_proxy client:80
+}
+
+www.flatfellow.com, get-sosed.duckdns.org {
+    redir https://flatfellow.com{uri} permanent
+}
+```
+
+### 4.3. На сервере
+
+Подключитесь по `ssh` и перейдите в каталог:
+
+```bash
+cd ~/get-sosed-production
+```
+
+Сохраните резервные копии для отката и подставьте новый `Caddyfile`:
+
+```bash
+cp production.env production.env.bak && cp Caddyfile Caddyfile.bak && mv Caddyfile.new Caddyfile
+```
+
+Проверьте, что SMTP-порт открыт (см. «Проверка порта с сервера»):
+
+```bash
+nc -zv <хост из кабинета> 465
+```
+
+Откройте `production.env` (`nano production.env`), поменяйте `PUBLIC_URL` и
+впишите переменные SMTP из раздела 3. Остальные переменные (база, секреты
+токенов) не трогайте. Сохраните: `Ctrl+O`, `Enter`, `Ctrl+X`.
+
+Перезапустите сервер с новыми переменными:
+
+```bash
+docker compose --env-file production.env -f compose.production.yaml up -d server
+```
+
+Перезагрузите Caddy, он выпустит сертификат для нового домена:
+
+```bash
+docker compose --env-file production.env -f compose.production.yaml exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+### 4.4. Яндекс Карты
+
+В кабинете разработчика добавьте `flatfellow.com` в ограничение по HTTP
+Referer. Старый адрес уберите после переезда. Пересобирать клиент не нужно.
+
+### 4.5. Проверка
+
+1. `https://flatfellow.com` открывается, сертификат действительный.
+2. `https://get-sosed.duckdns.org` перенаправляет на новый адрес.
+3. Вход работает (войти придётся заново).
+4. Чат: сообщения приходят без перезагрузки. Карта объявления, загрузка фото.
+5. Лог сервера после регистрации тестового аккаунта:
    ```bash
-   cd ~/get-sosed-production && docker compose --env-file production.env -f compose.production.yaml exec caddy caddy reload --config /etc/caddy/Caddyfile
+   docker compose --env-file production.env -f compose.production.yaml logs server | grep "Cannot send"
    ```
-   Caddy сам выпустит сертификат, если DNS уже указывает на сервер. Откройте
-   `https://flatfellow.com` и проверьте сертификат.
-3. **`PUBLIC_URL`.** В `production.env` укажите `PUBLIC_URL=https://flatfellow.com`
-   и перезапустите сервер (команда выше). От него зависят ссылки в письмах и
-   проверка Origin для чата.
-4. **Яндекс Карты.** В кабинете разработчика добавьте новый домен в ограничение
-   по HTTP Referer. Старый уберите после переезда. Пересобирать клиент не нужно.
-5. **Проверка:** вход, чат (сообщения приходят без перезагрузки), карта
-   объявления, загрузка фото, ссылка в письме, редирект со старого адреса.
+   `EAUTH 535` (неверный логин или пароль) и `ETIMEDOUT`/`ECONNECTION`
+   (неверный хост или закрыт порт) исправьте сразу. Другие ошибки до
+   одобрения домена ожидаемы.
+6. После одобрения домена пройдите «Проверка отправки» в разделе 3.
 
-Что заметят пользователи:
+### 4.6. Откат
+
+Если сайт не поднялся, верните прежние файлы и перезапустите:
+
+```bash
+cp production.env.bak production.env && cp Caddyfile.bak Caddyfile && docker compose --env-file production.env -f compose.production.yaml up -d server && docker compose --env-file production.env -f compose.production.yaml exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+### Что заметят пользователи
+
 - Всем один раз придётся войти заново: cookie сессии привязан к старому домену.
 - Старые ссылки, в том числе из уже отправленных писем, работают через редирект:
   `{uri}` сохраняет путь и `?token=…`. Держите редирект хотя бы несколько месяцев.
