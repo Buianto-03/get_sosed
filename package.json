@@ -1,8 +1,10 @@
 {
   "name": "get-sosed",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "release": "node release.js"
   },
   "devDependencies": {
     "husky": "^9.1.7",
