@@ -206,6 +206,12 @@ test('startSession signs the stored version and isSessionCurrent compares it wit
   await assert.rejects(service.startSession({ id: 8, name: 'Ghost' }));
 });
 
+test('startSession signs the version passed in without a later lookup', async () => {
+  const { service, signed } = createSessionService([{ ...storedUser, tokenVersion: 4 }]);
+  await service.startSession({ id: 7, name: 'Anna' }, 3);
+  assert.deepEqual(signed, [{ user: { id: 7, name: 'Anna' }, ver: 3 }]);
+});
+
 test('revocation listeners receive the new version and listener failures are isolated', () => {
   const { service, logs } = createSessionService([]);
   const calls = [];

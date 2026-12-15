@@ -62,6 +62,7 @@ mv -- "$db_tmp" "$backup_dir/db-$timestamp.dump"
 mv -- "$img_tmp" "$backup_dir/images-$timestamp.tar.gz"
 echo "Готово: $backup_dir/db-$timestamp.dump, $backup_dir/images-$timestamp.tar.gz"
 
+# Note: 'db-*.dump' also matches db-pre-deploy-*.dump, which expire too.
 find "$backup_dir" -maxdepth 1 -type f \
   \( -name 'db-*.dump' -o -name 'images-*.tar.gz' \) \
   -mtime "+$retention_days" -print -delete

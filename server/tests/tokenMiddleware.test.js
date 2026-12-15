@@ -19,8 +19,8 @@ function response() {
       this.clearedCookie = name;
       return this;
     },
-    sendStatus(code) {
-      this.statusCode = code;
+    end() {
+      this.ended = true;
       return this;
     },
   };
@@ -137,6 +137,9 @@ test('both token middlewares validate signed payloads and preserve compatible us
         assert.fail('Malformed token user reached a handler');
       });
       assert.equal(res.statusCode, status);
+      if (middleware === verifyRefreshToken) {
+        assert.equal(res.ended, true);
+      }
       assert.equal(res.locals.user, undefined);
       if (status === 401) {
         assert.equal(res.clearedCookie, 'refreshToken');

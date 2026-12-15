@@ -48,9 +48,10 @@ class SessionService {
     return found ? found.tokenVersion : null;
   }
 
-  // Login and signup: the user was just loaded or created.
-  async startSession<T extends SessionUser>(user: T) {
-    const tokenVersion = await this.findTokenVersion(user.id);
+  // Login passes the version loaded with the verified password hash. Signup
+  // omits it and the version of the just-created user is looked up.
+  async startSession<T extends SessionUser>(user: T, knownVersion?: number) {
+    const tokenVersion = knownVersion ?? (await this.findTokenVersion(user.id));
     if (tokenVersion === null) {
       throw new Error('Session user not found');
     }

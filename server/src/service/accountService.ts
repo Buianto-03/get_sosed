@@ -78,7 +78,11 @@ class AccountService {
     newPassword: unknown,
   ) {
     if (!this.passwordService.isValidPassword(newPassword)) {
-      throw new AppError(400, 'INVALID_PASSWORD', 'Invalid password');
+      throw new AppError(
+        400,
+        'INVALID_PASSWORD',
+        this.passwordService.invalidPasswordMessage(newPassword),
+      );
     }
     if (typeof currentPassword !== 'string' || !currentPassword) {
       throw wrongPassword();

@@ -11,6 +11,7 @@ const { Op } = sequelize;
 function load(file, dependencies, logs = []) {
   const filename = path.resolve(__dirname, file);
   const sandbox = {
+    Buffer,
     module: { exports: {} },
     require(name) {
       if (name === '../utils/appError') {
@@ -240,7 +241,7 @@ test('password reset rejects invalid passwords without spending the token', asyn
   await env.service.forgotPassword('anna@example.com');
   await flush();
   const { token } = env.letters[0];
-  for (const password of [undefined, 'short1', 'nodigitshere', `${'a'.repeat(72)}1`, 12345678901]) {
+  for (const password of [undefined, 'short1', 'nodigitshere', `${'a'.repeat(72)}1`, 'я'.repeat(40) + '1', 12345678901]) {
     await rejectsWith(env.service.resetPassword(token, password), 400, 'INVALID_PASSWORD');
   }
   assert.equal(env.users[0].hashpass, 'old-hash');

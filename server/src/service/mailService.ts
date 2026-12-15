@@ -78,10 +78,14 @@ class MailService {
     if (!this.transport) {
       const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS } =
         this.env;
+      const secure = SMTP_SECURE === 'true';
       this.transport = this.createTransport({
         host: SMTP_HOST as string,
         port: SMTP_PORT ? Number(SMTP_PORT) : undefined,
-        secure: SMTP_SECURE === 'true',
+        secure,
+        // Never send credentials over a connection that was not upgraded:
+        // without implicit TLS, fail instead of falling back to plaintext.
+        requireTLS: !secure && Boolean(SMTP_USER),
         auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
         connectionTimeout: 10_000,
         greetingTimeout: 10_000,

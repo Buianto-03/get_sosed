@@ -131,6 +131,7 @@ function setup(options = {}) {
     sequelize, listing, location, listingTags, listingPhoto,
     like, user, {}, publishService,
     { isEmailVerified: async () => verified.value },
+    { rm: async (filePath) => removed.push(filePath) },
   );
   return { service, events, logs, removed, written, state, verified };
 }

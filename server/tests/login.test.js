@@ -39,6 +39,7 @@ function setup({ found = true, matches = true, failure, roleName = 'User' } = {}
     const roleInclude = query.include.find((item) => item.model === role);
     return {
       hashpass: values.hashpass,
+      tokenVersion: 3,
       get: () => ({
         ...Object.fromEntries(query.attributes.map((key) => [key, values[key]])),
         UserProfile: Object.fromEntries(profileInclude.attributes.map((key) => [key, null])),
@@ -58,7 +59,10 @@ const body = { email: 'anna@example.invalid', password: 'password1' };
 
 test('login checks password using injected models and returns only public fields', async () => {
   const { service, calls, userProfile } = setup();
-  const user = await service.login(body);
+  const { user, tokenVersion } = await service.login(body);
+  assert.equal(tokenVersion, 3);
+  assert.ok(calls[0][1].attributes.includes('tokenVersion'));
+  assert.equal(user.tokenVersion, undefined);
   assert.equal(user.id, 7);
   assert.equal(user.hashpass, undefined);
   assert.equal(user.internalFlag, undefined);
@@ -80,9 +84,15 @@ test('login checks password using injected models and returns only public fields
   }));
 });
 
+test('login returns the version loaded with the hash even if the database changes later', async () => {
+  const { service } = setup();
+  const result = await service.login(body);
+  assert.equal(result.tokenVersion, 3);
+});
+
 test('login looks up the trimmed lowercase email and maps the Admin role name', async () => {
   const { service, calls } = setup({ roleName: 'Admin' });
-  const user = await service.login({ email: ' Anna@Example.INVALID ', password: 'password1' });
+  const { user } = await service.login({ email: ' Anna@Example.INVALID ', password: 'password1' });
   assert.equal(calls[0][1].where.email, 'anna@example.invalid');
   assert.equal(user.role, 'Admin');
   assert.equal(user.emailVerifiedAt, '2026-12-01T10:00:00.000Z');

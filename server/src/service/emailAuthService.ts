@@ -141,7 +141,11 @@ class EmailAuthService {
       throw invalidToken();
     }
     if (!this.passwordService.isValidPassword(password)) {
-      throw new AppError(400, 'INVALID_PASSWORD', 'Invalid password');
+      throw new AppError(
+        400,
+        'INVALID_PASSWORD',
+        this.passwordService.invalidPasswordMessage(password),
+      );
     }
     const hashpass = await this.passwordService.hashPassword(password);
     await this.sequelize.transaction(async (transaction) => {

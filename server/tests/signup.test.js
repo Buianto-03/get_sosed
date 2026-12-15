@@ -8,6 +8,7 @@ const { UniqueConstraintError } = sequelize;
 
 function loadService(name, dependencies) {
   const sandbox = {
+    Buffer,
     module: { exports: {} },
     require: (dependency) => {
       assert.ok(dependency in dependencies, dependency);
@@ -154,6 +155,7 @@ function setup(options = {}) {
   const models = dependencies['../../db/models'];
   dependencies['../../db/models'] = {};
   const sandbox = {
+    Buffer,
     module: { exports: {} },
     require: (name) => {
       if (name === '../utils/appError') {
@@ -223,7 +225,7 @@ test('signup without file/gender creates nullable profile and selects only publi
 
 test('validates required fields and password digit/length before inserting', async () => {
   for (const invalid of [{ name: '' }, { name: [] }, { email: 'bad' }, { password: undefined },
-    { password: 'short1' }, { password: 'no-digits' }, { password: `${'a'.repeat(72)}1` },
+    { password: 'short1' }, { password: 'no-digits' },
     { gender: 'unexpected' }]) {
     const env = setup();
     await assert.rejects(env.service.signup({ ...body, ...invalid }), (error) =>
@@ -231,6 +233,20 @@ test('validates required fields and password digit/length before inserting', asy
     assert.equal(env.rows.length, 0);
     assert.deepEqual(env.events, []);
   }
+});
+
+test('rejects passwords over 72 bytes even when they are under 72 characters', async () => {
+  const password = `${'я'.repeat(40)}1`;
+  assert.ok(password.length < 72 && Buffer.byteLength(password) > 72);
+  const env = setup();
+  for (const tooLong of [password, `${'a'.repeat(72)}1`]) {
+    await assert.rejects(env.service.signup({ ...body, password: tooLong }), (error) =>
+      error.status === 400 && error.code === 'INVALID_SIGNUP_DATA' && /too long/.test(error.message));
+  }
+  assert.equal(env.rows.length, 0);
+  const ok = `${'я'.repeat(35)}1`;
+  assert.ok(Buffer.byteLength(ok) <= 72);
+  await env.service.signup({ ...body, password: ok });
 });
 
 test('duplicate email and concurrent unique conflict return 409', async () => {

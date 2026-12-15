@@ -21,7 +21,7 @@ function verifyRefreshToken(req: Request, res: AuthResponse, next: NextFunction)
     next();
   } catch {
     console.log('Invalid refresh token');
-    res.clearCookie('refreshToken').sendStatus(401);
+    res.clearCookie('refreshToken').status(401).end();
   }
 }
 export = verifyRefreshToken;

@@ -37,7 +37,7 @@ function setup(signupService, generateTokens = () => ({}), loginService = {}, em
   }, logs);
   // Login and signup issue tokens only through sessionService.startSession.
   const sessionService = {
-    startSession: async (user) => ({ ...generateTokens({ user }), user }),
+    startSession: async (user, tokenVersion) => ({ ...generateTokens({ user, tokenVersion }), user }),
   };
   const controller = new exported.constructor(
     signupService, loginService, emailAuthService, sessionService,
@@ -196,8 +196,9 @@ test('login uses injected service and returns tokens with the refresh cookie', a
   const body = { email: 'anna@example.invalid', password: 'password1' };
   const { controller, cookiesConfig, logs } = setup({}, (payload) => {
     assert.equal(payload.user, user);
+    assert.equal(payload.tokenVersion, 3);
     return { accessToken: 'access', refreshToken: 'refresh' };
-  }, { login: async (input) => { assert.equal(input, body); return user; } });
+  }, { login: async (input) => { assert.equal(input, body); return { user, tokenVersion: 3 }; } });
   const res = response();
   const { login } = controller;
   await login({ body }, res);
@@ -227,7 +228,7 @@ test('login distinguishes invalid credentials from internal failures without lea
 
 test('login token generation failure does not set a cookie', async () => {
   const failure = new Error('signing failed');
-  const { controller, logs } = setup({}, () => { throw failure; }, { login: async () => ({ id: 7 }) });
+  const { controller, logs } = setup({}, () => { throw failure; }, { login: async () => ({ user: { id: 7 }, tokenVersion: 0 }) });
   const res = response();
   await controller.login({ body: {} }, res);
   assert.equal(res.statusCode, 500);

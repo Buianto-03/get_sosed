@@ -38,9 +38,11 @@ class AuthController {
 
   login = async (req: Request, res: Response) => {
     try {
+      const login = await this.loginService.login(req.body);
       const { accessToken, refreshToken, user } =
         await this.sessionService.startSession(
-          await this.loginService.login(req.body),
+          login.user,
+          login.tokenVersion,
         );
       res
         .cookie('refreshToken', refreshToken, cookiesConfig)

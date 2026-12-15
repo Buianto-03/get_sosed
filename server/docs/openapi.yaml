@@ -214,6 +214,7 @@ paths:
                   type: string
                   minLength: 9
                   maxLength: 72
+                  description: Не более 72 байт в UTF-8 (ограничение bcrypt).
                   pattern: '[0-9]'
                   writeOnly: true
                 consent:
@@ -231,8 +232,8 @@ paths:
         Успешная регистрация возвращает 200. Фото необязательно. Без фото можно
         также отправить application/json. Поле consent должно быть строкой
         'true', иначе 400 CONSENT_REQUIRED (проверяется первым). Email
-        обрезается и приводится к нижнему регистру; пароль 9–72 символа с
-        хотя бы одной цифрой. После регистрации отправляется письмо
+        обрезается и приводится к нижнему регистру; пароль 9–72 символа
+        (не более 72 байт в UTF-8) с хотя бы одной цифрой. После регистрации отправляется письмо
         подтверждения email.
       responses:
         '200':
@@ -575,7 +576,7 @@ paths:
       operationId: resetPassword
       summary: Установить новый пароль по токену
       description:
-        Пароль 9–72 символа с хотя бы одной цифрой. Успешный сброс также
+        Пароль 9–72 символа (не более 72 байт в UTF-8) с хотя бы одной цифрой. Успешный сброс также
         помечает email подтверждённым.
       requestBody:
         required: true
@@ -593,6 +594,7 @@ paths:
                   type: string
                   minLength: 9
                   maxLength: 72
+                  description: Не более 72 байт в UTF-8 (ограничение bcrypt).
                   pattern: '[0-9]'
                   writeOnly: true
       responses:
@@ -2701,6 +2703,7 @@ components:
           type: string
           minLength: 9
           maxLength: 72
+          description: Не более 72 байт в UTF-8 (ограничение bcrypt).
           pattern: '[0-9]'
           writeOnly: true
         consent:

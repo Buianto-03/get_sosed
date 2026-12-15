@@ -67,7 +67,13 @@ class SignupService {
       !this.isValidPassword(password) ||
       !this.isValidGender(gender)
     ) {
-      throw signupError(400, 'INVALID_SIGNUP_DATA', 'Invalid signup data');
+      throw signupError(
+        400,
+        'INVALID_SIGNUP_DATA',
+        this.passwordService.isTooLong(password)
+          ? 'Password is too long (at most 72 bytes)'
+          : 'Invalid signup data',
+      );
     }
     return {
       name: name.trim(),

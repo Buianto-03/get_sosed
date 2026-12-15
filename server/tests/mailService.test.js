@@ -95,3 +95,16 @@ test('missing mail configuration is logged instead of failing the caller', async
     assert.deepEqual(logs, [[`Cannot send verification email: ${missing} is not configured`]]);
   }
 });
+
+test('STARTTLS is required only when credentials are sent without implicit TLS', () => {
+  const cases = [
+    [{ SMTP_SECURE: 'false' }, false],
+    [{ SMTP_SECURE: 'false', SMTP_USER: 'u', SMTP_PASS: 'p' }, true],
+    [{ SMTP_SECURE: 'true', SMTP_USER: 'u', SMTP_PASS: 'p' }, false],
+  ];
+  for (const [extra, requireTLS] of cases) {
+    const { service, transports } = setup({ ...env, ...extra });
+    service.getTransport();
+    assert.equal(transports[0].requireTLS, requireTLS);
+  }
+});

@@ -35,7 +35,7 @@ class LoginService {
     const targetUser = await this.user.findOne({
       ...options,
       where: { email: email.trim().toLowerCase() },
-      attributes: [...options.attributes, 'hashpass'],
+      attributes: [...options.attributes, 'hashpass', 'tokenVersion'],
     });
     if (!targetUser) {
       throw invalidCredentials();
@@ -46,7 +46,13 @@ class LoginService {
     if (!(await bcrypt.compare(password, targetUser.hashpass))) {
       throw invalidCredentials();
     }
-    return this.ownUserService.toOwnUser(targetUser.get({ plain: true }));
+    // The version loaded together with the hash is the one the session must
+    // carry: a password reset committed during the bcrypt compare has already
+    // bumped the database version and must not be outlived by this login.
+    return {
+      user: this.ownUserService.toOwnUser(targetUser.get({ plain: true })),
+      tokenVersion: targetUser.tokenVersion,
+    };
   }
 }
 

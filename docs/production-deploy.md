@@ -85,7 +85,10 @@ SSM запускает `/usr/local/lib/get-sosed/deploy-production.sh`. Сцен
 например `https://flatfellow.com`), `SMTP_HOST` и `SMTP_FROM`; без них
 (а также без секретов токенов и настроек БД) сервер не стартует. Остальные:
 `SUPPORT_EMAIL`, `SMTP_PORT` (587 по умолчанию), `SMTP_SECURE` (`true` для
-порта 465), `SMTP_USER`, `SMTP_PASS`. `TRUST_PROXY_HOPS=2` (Caddy и nginx)
+порта 465), `SMTP_USER`, `SMTP_PASS`. Если `SMTP_SECURE` не `true`, а `SMTP_USER`
+задан, сервер требует STARTTLS и не отправляет логин и пароль по открытому
+соединению (без STARTTLS отправка завершается ошибкой); без `SMTP_USER`
+(например, Mailpit в локальном стенде) шифрование не требуется. `TRUST_PROXY_HOPS=2` (Caddy и nginx)
 задан в `compose.production.yaml`. Для клиента добавьте в GitHub Variables
 `VITE_SUPPORT_EMAIL`. Проверка живости: `curl http://127.0.0.1:8082/api/health`
 должен вернуть `{"status":"ok"}`.
@@ -95,7 +98,9 @@ SSM запускает `/usr/local/lib/get-sosed/deploy-production.sh`. Сцен
 `scripts/backup.sh` сохраняет `pg_dump` (формат custom) и архив тома с
 изображениями в `~/get-sosed-production/backups/` (`db-<время>.dump`,
 `images-<время>.tar.gz`) и удаляет файлы старше `BACKUP_RETENTION_DAYS`
-(по умолчанию 14). Установите скрипт на сервер рядом с `compose.production.yaml`
+(по умолчанию 14). Маска `db-*.dump` также подходит к копиям
+`db-pre-deploy-*` (их создаёт деплой перед миграциями), поэтому они тоже
+удаляются по истечении `BACKUP_RETENTION_DAYS`. Установите скрипт на сервер рядом с `compose.production.yaml`
 и добавьте в cron пользователя, который запускает docker:
 
 ```

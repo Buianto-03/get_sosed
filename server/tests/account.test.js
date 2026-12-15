@@ -9,6 +9,7 @@ const AppError = require('../build/src/utils/appError');
 function load(file, dependencies, logs = []) {
   const filename = path.resolve(__dirname, file);
   const sandbox = {
+    Buffer,
     module: { exports: {} },
     require(name) {
       if (name === '../utils/errorDetails') {
@@ -163,7 +164,7 @@ test('password change verifies the current password, stores the new hash and bum
 
 test('password change rejects invalid new passwords with 400 and wrong current passwords with 403', async () => {
   const env = createEnv();
-  for (const newPassword of [undefined, 'short1', 'nodigitshere', `${'a'.repeat(72)}1`, 123456789]) {
+  for (const newPassword of [undefined, 'short1', 'nodigitshere', `${'a'.repeat(72)}1`, 'я'.repeat(40) + '1', 123456789]) {
     await rejectsWith(env.service.changePassword(7, 'oldpassword1', newPassword), 400, 'INVALID_PASSWORD');
   }
   for (const currentPassword of [undefined, '', 42, 'wrongpassword1']) {

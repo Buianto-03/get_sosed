@@ -7,8 +7,8 @@ import sessionServiceInstance = require('./sessionService');
 const { User } = db;
 
 const minPasswordLength = 9;
-// bcrypt ignores input beyond 72 bytes.
-const maxPasswordLength = 72;
+// bcrypt ignores input beyond 72 bytes (not characters).
+const maxPasswordBytes = 72;
 
 class PasswordService {
   constructor(
@@ -20,11 +20,24 @@ class PasswordService {
     >,
   ) {}
 
+  isTooLong(password: unknown) {
+    return (
+      typeof password === 'string' &&
+      Buffer.byteLength(password, 'utf8') > maxPasswordBytes
+    );
+  }
+
+  invalidPasswordMessage(password: unknown) {
+    return this.isTooLong(password)
+      ? 'Password is too long (at most 72 bytes)'
+      : 'Invalid password';
+  }
+
   isValidPassword(password: unknown): password is string {
     return (
       typeof password === 'string' &&
       password.length >= minPasswordLength &&
-      password.length <= maxPasswordLength &&
+      Buffer.byteLength(password, 'utf8') <= maxPasswordBytes &&
       /\d/.test(password)
     );
   }

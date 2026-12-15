@@ -32,6 +32,7 @@ class ListingManagementService {
       typeof ownUserServiceInstance,
       'isEmailVerified'
     >,
+    private readonly fileSystem: Pick<typeof fs, 'rm'>,
   ) {}
 
   // The role is always read from the database, never from the token.
@@ -82,7 +83,7 @@ class ListingManagementService {
   async removeFiles(paths: string[]) {
     for (const filePath of paths) {
       try {
-        await fs.rm(filePath, { force: true });
+        await this.fileSystem.rm(filePath, { force: true });
       } catch (error) {
         console.error('Cannot remove listing photo file:', error);
       }
@@ -256,7 +257,7 @@ class ListingManagementService {
       await row.destroy({ transaction });
     });
     try {
-      await fs.rm(this.publishListingService.getPhotoDirectory(listingId), {
+      await this.fileSystem.rm(this.publishListingService.getPhotoDirectory(listingId), {
         recursive: true,
         force: true,
       });
@@ -277,4 +278,5 @@ export = new ListingManagementService(
   Role,
   publishListingServiceInstance,
   ownUserServiceInstance,
+  fs,
 );
