@@ -67,6 +67,7 @@ export function SignInCard({
             </Heading>
             <p>Войдите, чтобы писать авторам и сохранять объявления.</p>
           </div>
+          {feedback && <Alert variant={feedback.variant}>{feedback.message}</Alert>}
           <Input
             id={`${id}-email`}
             label="Email"
@@ -91,7 +92,6 @@ export function SignInCard({
             disabled={fieldsDisabled}
             onChange={(event) => onPasswordChange(event.target.value)}
           />
-          {feedback && <Alert variant={feedback.variant}>{feedback.message}</Alert>}
           <Button
             className={styles.signInCard__submit}
             type={ButtonType.Submit}

@@ -192,6 +192,7 @@ function ListingManageActionsView({
               Удалить объявление
             </Button>
             <Button
+              data-autofocus
               variant={ButtonVariant.Secondary}
               disabled={pending === ListingManageAction.Delete}
               onClick={closeDialog}

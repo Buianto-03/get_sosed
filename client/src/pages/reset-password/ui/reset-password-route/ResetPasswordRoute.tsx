@@ -6,6 +6,7 @@ import { getAuthErrorInfo, isTooManyRequests } from '@entities/session/api/authE
 import { PASSWORD_RESET_NOTICE } from '@entities/session/model/authModel';
 import { clearAuth } from '@entities/session/model/authSlice';
 import { routes } from '@shared/config/routes';
+import { useFocusWhen } from '@shared/lib/focus/use-focus-when';
 import { useFormFeedback } from '@shared/lib/forms/use-form-feedback';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Button, ButtonType } from '@shared/ui/button/Button';
@@ -31,6 +32,7 @@ export default function ResetPasswordRoute(): JSX.Element {
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
   const { formRef, requestFeedbackFocus } = useFormFeedback(loading);
+  const invalidRef = useFocusWhen<HTMLDivElement>(invalidToken);
 
   useEffect(() => {
     if (params.has('token')) {
@@ -80,9 +82,14 @@ export default function ResetPasswordRoute(): JSX.Element {
             <Heading level={HeadingLevel.H1} size={HeadingSize.Xl}>
               Смена пароля
             </Heading>
-            <Alert variant={AlertVariant.Error}>{resetMessages.invalidToken}</Alert>
+            <div ref={invalidRef} tabIndex={-1} className={styles.reset_password__result}>
+              <Alert variant={AlertVariant.Error}>{resetMessages.invalidToken}</Alert>
+            </div>
             <Link className={styles.reset_password__link} to={routes.forgotPassword}>
               Запросить новую ссылку
+            </Link>
+            <Link className={styles.reset_password__link} to={routes.signIn}>
+              Вернуться ко входу
             </Link>
           </div>
         </Surface>
@@ -136,6 +143,9 @@ export default function ResetPasswordRoute(): JSX.Element {
           <Button type={ButtonType.Submit} loading={loading}>
             Сменить пароль
           </Button>
+          <Link className={styles.reset_password__link} to={routes.signIn}>
+            Вернуться ко входу
+          </Link>
         </form>
       </Surface>
     </main>

@@ -100,6 +100,23 @@ it('links to forgot-password on INVALID_TOKEN and without a token', async () => 
   expect(screen.getByRole('link', { name: 'Запросить новую ссылку' })).toBeInTheDocument();
 });
 
+it('moves focus to the result and links back to sign-in when the token is rejected', async () => {
+  vi.spyOn(axiosInstance, 'post').mockRejectedValue({
+    isAxiosError: true,
+    response: { status: 400, data: { code: 'INVALID_TOKEN' } },
+  });
+  open();
+  expect(screen.getByRole('link', { name: 'Вернуться ко входу' })).toHaveAttribute(
+    'href',
+    '/sign-in',
+  );
+  fill('password1');
+  const alert = await screen.findByRole('alert');
+  await waitFor(() => expect(alert.parentElement).toHaveFocus());
+  expect(document.body).not.toHaveFocus();
+  expect(screen.getByRole('link', { name: 'Вернуться ко входу' })).toBeInTheDocument();
+});
+
 it('maps INVALID_PASSWORD and 429', async () => {
   const post = vi
     .spyOn(axiosInstance, 'post')

@@ -8,6 +8,7 @@ import { selectIsLoggedIn, selectUserStatus } from '@entities/session/model/auth
 import { refreshSessionThunk } from '@entities/session/model/authThunk';
 import { useResendVerification } from '@entities/session/model/use-resend-verification';
 import { routes } from '@shared/config/routes';
+import { useFocusWhen } from '@shared/lib/focus/use-focus-when';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Button } from '@shared/ui/button/Button';
 import { Heading, HeadingLevel, HeadingSize } from '@shared/ui/heading/Heading';
@@ -68,6 +69,7 @@ export default function VerifyEmailRoute(): JSX.Element {
       });
   }, [token]);
 
+  const resultRef = useFocusWhen<HTMLDivElement>(status !== VerifyStatus.Pending);
   const failed = status !== VerifyStatus.Pending && status !== VerifyStatus.Success;
   const resendDisabled =
     resendStatus === ResendStatus.Pending || resendStatus === ResendStatus.Sent;
@@ -78,7 +80,7 @@ export default function VerifyEmailRoute(): JSX.Element {
         <Heading level={HeadingLevel.H1} size={HeadingSize.Xl}>
           Подтверждение email
         </Heading>
-        <div className={styles.verify_email__status} aria-live="polite">
+        <div ref={resultRef} tabIndex={-1} className={styles.verify_email__status} aria-live="polite">
           {status === VerifyStatus.Pending && <p>Подтверждаем адрес…</p>}
           {status === VerifyStatus.Success && (
             <Alert variant={AlertVariant.Success}>Email подтверждён. Спасибо!</Alert>

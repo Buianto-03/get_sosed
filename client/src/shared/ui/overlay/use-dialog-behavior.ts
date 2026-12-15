@@ -30,8 +30,10 @@ export function useDialogBehavior({ open, onClose }: UseDialogBehaviorOptions): 
 
     const previouslyFocused = previouslyFocusedRef.current;
     const panel = panelRef.current;
+    // A safe action marked with data-autofocus wins over the close button.
+    const preferred = panel?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
     const firstFocusable = panel ? getDialogFocusable(panel)[0] : undefined;
-    (firstFocusable ?? panel)?.focus();
+    (preferred ?? firstFocusable ?? panel)?.focus();
 
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {

@@ -19,6 +19,7 @@ import { getListingManager, ListingManager } from '@features/listing-create/list
 import { Button } from '@shared/ui/button/Button';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Link } from '@shared/ui/link/Link';
+import { EmptyState } from '@shared/ui/feedback/EmptyState';
 import { Spinner } from '@shared/ui/feedback/Spinner';
 import { YMap } from '@shared/ui/y-map/YMap';
 import { SUPPORT_EMAIL } from '@shared/config/env';
@@ -70,8 +71,12 @@ export default function ListingRoute(): JSX.Element {
   if (!valid || detailStatus === ListingDetailStatus.NotFound) {
     return (
       <main className={styles.listing__page}>
-        <h1>Объявление не найдено</h1>
-        <Button onClick={() => navigate(routes.listings)}>К объявлениям</Button>
+        <EmptyState
+          titleAs="h1"
+          title="Объявление не найдено"
+          description="Возможно, его удалили или ссылка введена неверно."
+          action={<Button onClick={() => navigate(routes.listings)}>К объявлениям</Button>}
+        />
       </main>
     );
   }
@@ -138,6 +143,7 @@ export default function ListingRoute(): JSX.Element {
         saveDisabled={saved.disabled}
         contactDisabled={!authorId || (user.status === UserStatus.Logged && user.id === authorId)}
         contactHidden={archived}
+        saveHidden={archived || (user.status === UserStatus.Logged && user.id === authorId)}
         onContact={() => {
           if (authorId) {
             message(authorId, true);

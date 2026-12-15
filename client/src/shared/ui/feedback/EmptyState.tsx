@@ -7,6 +7,8 @@ export interface EmptyStateProps {
   icon?: ReactNode;
   action?: ReactNode;
   className?: string;
+  // Use h1 when the state is the whole page, for example a missing listing.
+  titleAs?: 'h1' | 'h2' | 'h3';
 }
 
 export function EmptyState({
@@ -15,6 +17,7 @@ export function EmptyState({
   icon,
   action,
   className,
+  titleAs: Title = 'h3',
 }: EmptyStateProps): JSX.Element {
   return (
     <section
@@ -26,7 +29,7 @@ export function EmptyState({
           {icon}
         </span>
       )}
-      <h3 className={styles.title}>{title}</h3>
+      <Title className={styles.title}>{title}</Title>
       {description && <p className={styles.description}>{description}</p>}
       {action && <div className={styles.action}>{action}</div>}
     </section>

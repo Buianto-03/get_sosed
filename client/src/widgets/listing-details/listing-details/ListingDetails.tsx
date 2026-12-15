@@ -11,6 +11,7 @@ interface ListingDetailsProps {
   // Hides the author and the contact action, for example for an archived listing.
   contactHidden?: boolean;
   saveDisabled?: boolean;
+  saveHidden?: boolean;
   map?: ReactNode;
   interested?: ReactNode;
   onContact: () => void;
@@ -24,6 +25,7 @@ export function ListingDetails({
   contactDisabled = false,
   contactHidden = false,
   saveDisabled,
+  saveHidden = false,
   map,
   interested,
   onContact,
@@ -37,6 +39,7 @@ export function ListingDetails({
           contact={contact}
           saved={saved}
           saveDisabled={saveDisabled}
+          saveHidden={saveHidden}
           contactDisabled={contactDisabled}
           contactHidden={contactHidden}
           onContact={onContact}

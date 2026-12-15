@@ -34,7 +34,7 @@
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: tokens.$space-5;
+  gap: 0 tokens.$space-5;
 
   a {
     min-height: 44px;

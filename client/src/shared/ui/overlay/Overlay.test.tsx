@@ -172,3 +172,15 @@ describe('overlay components', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });
+
+it('focuses the element marked data-autofocus instead of the close button', () => {
+  render(
+    <Modal open onClose={() => {}} title="Удалить?">
+      <button type="button">Удалить</button>
+      <button type="button" data-autofocus>
+        Отмена
+      </button>
+    </Modal>,
+  );
+  expect(screen.getByRole('button', { name: 'Отмена' })).toHaveFocus();
+});

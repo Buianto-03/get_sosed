@@ -26,13 +26,11 @@
 
 .email_banner__status {
   flex: 1 0 100%;
-  min-height: 0;
+  // Reserved line: the resend result must not shift the layout below.
+  min-height: calc(tokens.$font-size-xs * tokens.$line-height-normal);
   margin: 0;
   font-size: tokens.$font-size-xs;
-
-  &:empty {
-    display: none;
-  }
+  line-height: tokens.$line-height-normal;
 }
 
 .email_banner__status_error {
@@ -42,6 +40,11 @@
 @media (max-width: 820px) {
   .email_banner {
     padding: tokens.$space-2 tokens.$space-3;
+  }
+
+  // Narrow screens wrap the result message onto a second line.
+  .email_banner__status {
+    min-height: calc(tokens.$font-size-xs * tokens.$line-height-normal * 2);
   }
 
   .email_banner__actions {

@@ -17,6 +17,8 @@ interface ListingContactCardProps {
   contactDisabled: boolean;
   contactHidden?: boolean;
   saveDisabled?: boolean;
+  // Hides the favourite button, for example on own or archived listings.
+  saveHidden?: boolean;
   onContact: () => void;
   onSavedChange: (saved: boolean) => void;
 }
@@ -27,6 +29,7 @@ export function ListingContactCard({
   contactDisabled,
   contactHidden = false,
   saveDisabled = false,
+  saveHidden = false,
   onContact,
   onSavedChange,
 }: ListingContactCardProps): JSX.Element {
@@ -54,16 +57,18 @@ export function ListingContactCard({
               Написать автору
             </Button>
           )}
-          <Button
-            className={styles.listingContactCard__button}
-            variant={ButtonVariant.Secondary}
-            aria-pressed={saved}
-            disabled={saveDisabled}
-            onClick={() => onSavedChange(!saved)}
-          >
-            <LuHeart aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
-            {saved ? 'В избранном' : 'В избранное'}
-          </Button>
+          {!saveHidden && (
+            <Button
+              className={styles.listingContactCard__button}
+              variant={ButtonVariant.Secondary}
+              aria-pressed={saved}
+              disabled={saveDisabled}
+              onClick={() => onSavedChange(!saved)}
+            >
+              <LuHeart aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
+              {saved ? 'В избранном' : 'В избранное'}
+            </Button>
+          )}
         </div>
       </Surface>
     </aside>

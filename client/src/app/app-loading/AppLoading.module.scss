@@ -1,0 +1,9 @@
+@use '../../shared/styles/tokens' as tokens;
+
+.app_loading {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  background: tokens.$color-page;
+}

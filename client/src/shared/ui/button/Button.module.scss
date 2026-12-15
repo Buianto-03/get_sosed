@@ -111,3 +111,10 @@
     transform: none;
   }
 }
+
+@media (max-width: 820px), (pointer: coarse) {
+  .sm,
+  .md {
+    min-height: 44px;
+  }
+}

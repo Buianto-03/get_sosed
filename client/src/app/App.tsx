@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect } from 'react';
 import { RouterProvider } from 'react-router-dom';
 import { checkAuthThunk } from '@entities/session/model/authThunk';
+import { AppLoading } from './app-loading/AppLoading';
 import { useAppDispatch } from './store/hooks';
 import { useChatConnection } from './hooks/useChatConnection';
 import router from './router/router';
@@ -14,7 +15,7 @@ function App(): JSX.Element {
   }, [dispatch]);
 
   return (
-    <Suspense fallback={<div>Загрузка...</div>}>
+    <Suspense fallback={<AppLoading />}>
       <RouterProvider router={router} />
     </Suspense>
   );

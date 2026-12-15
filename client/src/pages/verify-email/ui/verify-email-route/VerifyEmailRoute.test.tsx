@@ -142,3 +142,17 @@ it('refreshes again after a cold-load auth check that raced the verification', a
     );
   });
 });
+
+it('moves focus to the result message when the state changes', async () => {
+  let resolve!: (value: unknown) => void;
+  vi.spyOn(axiosInstance, 'post').mockReturnValue(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  open();
+  expect(document.body).toHaveFocus();
+  resolve({ data: { verified: true } });
+  const message = await screen.findByText('Email подтверждён. Спасибо!');
+  await waitFor(() => expect(message.closest('[tabindex="-1"]')).toHaveFocus());
+});

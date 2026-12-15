@@ -11,6 +11,7 @@ import { selectAuthUser } from '@entities/session/model/authSelectors';
 import { routes } from '@shared/config/routes';
 import { Button, ButtonVariant } from '@shared/ui/button/Button';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
+import { EmptyState } from '@shared/ui/feedback/EmptyState';
 import { Spinner } from '@shared/ui/feedback/Spinner';
 import { Heading, HeadingLevel, HeadingSize } from '@shared/ui/heading/Heading';
 import {
@@ -55,10 +56,12 @@ export default function ListingEditRoute(): JSX.Element {
   if (!listing || status === EditableListingStatus.NotFound) {
     return (
       <main className={styles.listing_edit}>
-        <Heading level={HeadingLevel.H1} size={HeadingSize.Xl}>
-          Объявление не найдено
-        </Heading>
-        <Button onClick={() => navigate(routes.listings)}>К объявлениям</Button>
+        <EmptyState
+          titleAs="h1"
+          title="Объявление не найдено"
+          description="Возможно, его удалили или ссылка введена неверно."
+          action={<Button onClick={() => navigate(routes.listings)}>К объявлениям</Button>}
+        />
       </main>
     );
   }
