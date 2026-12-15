@@ -44,14 +44,15 @@ function request(app, method, url) {
   });
 }
 
-test('listing DELETE reaches API fallback while listing GET and like DELETE remain available', async () => {
+test('listing DELETE reaches the controller while listing GET and like DELETE remain available', async () => {
   const noop = (req, res, next) => next();
   const listingController = {
-    getListings: noop, createListing: noop, getFilteredListings: noop,
+    createListing: noop,
     getFilteredListingsPage: (req, res) => res.json({ page: Number(req.query.page || 1) }),
     getFreshListings: (req, res) => res.json({ limit: Number(req.query.limit || 3) }),
     likedListingsHandler: noop, getTopListingsByLikes: noop, getTagsBySearch: noop,
-    getMine: noop,
+    getMine: noop, updateListing: noop, updateListingStatus: noop,
+    deleteListing: (req, res) => res.json({ deleted: Number(req.params.listingId) }),
     getListingById: (req, res) => res.json({ listingId: req.params.listingId }),
   };
   const likeController = {
@@ -62,6 +63,7 @@ test('listing DELETE reaches API fallback while listing GET and like DELETE rema
     express,
     '../middlewares/verifyAccessToken': noop,
     '../middlewares/handleUpload': () => noop,
+    '../middlewares/requireVerifiedEmail': noop,
     '../controllers/listingController': listingController,
   });
   const likeRouter = load('../build/src/router/likeRouter.js', {
@@ -77,21 +79,28 @@ test('listing DELETE reaches API fallback while listing GET and like DELETE rema
     path,
     http: { createServer: (createdApp) => { app = createdApp; return server; } },
     'cookie-parser': () => noop,
-    cors: () => noop,
+    helmet: { default: () => noop },
+    './router/healthRouter': noop,
     './router/tokensRouter': noop,
     './router/authRouter': noop,
     './router/listingRouter': listingRouter,
     './router/userRouter': noop,
     './router/likeRouter': likeRouter,
+    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './utils/accessLog': {},
     './ws/upgrade': noop,
     './ws/wsServer': { on() {} },
     './ws/connection': noop,
   });
 
   assert.deepEqual(await request(app, 'DELETE', '/api/listings/42'), {
+    status: 200, body: { deleted: 42 },
+  });
+  const notFound = {
     status: 404,
     body: { code: 'API_ROUTE_NOT_FOUND', message: 'API route not found' },
-  });
+  };
+  assert.deepEqual(await request(app, 'GET', '/api/listings'), notFound);
+  assert.deepEqual(await request(app, 'POST', '/api/listings/filters'), notFound);
   assert.deepEqual(await request(app, 'GET', '/api/listings/42'), {
     status: 200, body: { listingId: '42' },
   });

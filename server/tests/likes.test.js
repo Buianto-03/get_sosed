@@ -10,6 +10,9 @@ function load(file, dependency, replacement) {
     if (name === '../utils/errorDetails') {
       return require('../build/src/utils/errorDetails');
     }
+    if (name === '../utils/appError') {
+      return require('../build/src/utils/appError');
+    }
     assert.equal(name, dependency);
     return replacement;
   } };
@@ -34,8 +37,6 @@ test('like reads exclude password hashes in the query and preserve the returned 
     User: {
       id: 2,
       name: 'Анна',
-      email: 'anna@example.com',
-      roleId: 2,
       UserProfile: { photo: '/images/users/user-2/photo.webp' },
     },
   };
@@ -44,8 +45,9 @@ test('like reads exclude password hashes in the query and preserve the returned 
     findAll: async (query) => {
       assert.equal(query.where.listingId, '7');
       assert.equal(query.include.model, user);
-      assert.deepEqual(Array.from(query.include.attributes.exclude), ['hashpass']);
+      assert.deepEqual(Array.from(query.include.attributes), ['id', 'name']);
       assert.equal(query.include.include[0].model, userProfile);
+      assert.deepEqual(Array.from(query.include.include[0].attributes), ['photo', 'about', 'age']);
       return rows;
     },
   };
@@ -58,8 +60,6 @@ test('like reads exclude password hashes in the query and preserve the returned 
     User: {
       id: 2,
       name: 'Анна',
-      email: 'anna@example.com',
-      roleId: 2,
       UserProfile: { photo: '/images/users/user-2/photo.webp' },
     },
   }]);
@@ -68,7 +68,7 @@ test('like reads exclude password hashes in the query and preserve the returned 
   assert.equal((await service.getLikesByListingId('7')).length, 0);
 });
 
-test('Sequelize like reads generate SQL without selecting password hashes', async (t) => {
+test('Sequelize like reads generate SQL without private user columns', async (t) => {
   const db = require('../build/db/models');
   const service = require('../build/src/service/likeService');
   const queries = [];
@@ -78,8 +78,8 @@ test('Sequelize like reads generate SQL without selecting password hashes', asyn
   });
   assert.deepEqual(await service.getLikesByListingId(7), []);
   assert.equal(queries.length, 1);
-  assert.doesNotMatch(queries[0], /hashpass/);
-  assert.match(queries[0], /"User"\."email"/);
+  assert.doesNotMatch(queries[0], /hashpass|email|phoneNumber|roleId/);
+  assert.match(queries[0], /"User"\."name"/);
   assert.match(queries[0], /User->UserProfile/);
 });
 
@@ -97,10 +97,12 @@ test('POST returns the same like with 201 then 200, without exposing credentials
     async findByPk(id, options) {
       assert.equal(id, 9);
       assert.deepEqual(Array.from(options.include.attributes), ['id', 'name']);
+      assert.deepEqual(Array.from(options.include.include[0].attributes), ['photo', 'about', 'age']);
       return row;
     },
   };
-  const service = load('../build/src/service/likeService.js', '../../db/models', { Like, User: {}, UserProfile: {} });
+  const Listing = { async findByPk(id) { return { id: Number(id) }; } };
+  const service = load('../build/src/service/likeService.js', '../../db/models', { Like, User: {}, UserProfile: {}, Listing });
   const controller = load('../build/src/controllers/likeController.js', '../service/likeService', service);
   for (const code of [201, 200]) {
     const res = response();
@@ -139,4 +141,15 @@ test('failed mutations return 500, never a successful deletion', async () => {
     await controller[method]({ params: { listingId: '7' } }, res);
     assert.equal(res.code, 500);
   }
+});
+
+test('POST like for a missing listing returns 404 LISTING_NOT_FOUND without creating a like', async () => {
+  const Like = { async findOrCreate() { assert.fail('Unexpected like creation'); } };
+  const Listing = { async findByPk() { return null; } };
+  const service = load('../build/src/service/likeService.js', '../../db/models', { Like, User: {}, UserProfile: {}, Listing });
+  const controller = load('../build/src/controllers/likeController.js', '../service/likeService', service);
+  const res = response();
+  await controller.setLike({ params: { listingId: '99' } }, res);
+  assert.equal(res.code, 404);
+  assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' }));
 });

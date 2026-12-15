@@ -8,6 +8,7 @@ import {
   type SaveFailure,
 } from './likedListingsModel';
 import { getLikedListingsThunk } from './likedListingsThunk';
+import { deleteListingThunk, updateListingStatusThunk, updateListingThunk } from './listingThunk';
 
 const initialState: SavedState = {
   items: [],
@@ -90,6 +91,25 @@ const likedListingsSlice = createSlice({
           state.error = 'Не удалось загрузить избранное.';
         }
         state.requestId = null;
+      })
+      .addCase(updateListingThunk.fulfilled, (state, action) => {
+        state.items.forEach((item) => {
+          if (item.listingId === action.payload.id) {
+            item.listing = action.payload;
+          }
+        });
+      })
+      .addCase(updateListingStatusThunk.fulfilled, (state, action) => {
+        state.items.forEach((item) => {
+          if (item.listingId === action.payload.id) {
+            item.listing.status = action.payload.status;
+          }
+        });
+      })
+      .addCase(deleteListingThunk.fulfilled, (state, action) => {
+        state.items = state.items.filter((item) => item.listingId !== action.payload);
+        state.savedIds = state.savedIds.filter((id) => id !== action.payload);
+        delete state.errors[action.payload];
       });
   },
 });

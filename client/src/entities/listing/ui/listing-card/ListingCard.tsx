@@ -1,5 +1,6 @@
 import React from 'react';
 import { LuHeart } from 'react-icons/lu';
+import { Badge, BadgeSize, BadgeVariant } from '@shared/ui/badge/Badge';
 import { Button, ButtonVariant } from '@shared/ui/button/Button';
 import { IconButton } from '@shared/ui/button/IconButton';
 import { Chip, ChipSize, ChipVariant } from '@shared/ui/chip/Chip';
@@ -60,6 +61,11 @@ export function ListingCard({
           />
         </div>
         {saveError && <p role="alert">{saveError}</p>}
+        {listing.statusLabel && (
+          <Badge className={styles.card__status} variant={BadgeVariant.Warning} size={BadgeSize.Sm}>
+            {listing.statusLabel}
+          </Badge>
+        )}
         <h3>{listing.title}</h3>
         {location && <p className={styles.location}>{location}</p>}
         {Boolean(listing.tags?.length) && (

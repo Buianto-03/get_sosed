@@ -31,6 +31,7 @@ export const incomingMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('CHAT_ERROR'),
     requestId: z.string().optional(),
+    code: z.string().optional(),
     receiverId: z.number(),
     payload: z.string(),
   }),

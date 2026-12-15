@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { UserRole } from '@entities/session/model/authModel';
 import HomeRoute from '@pages/welcome/ui/home-route/HomeRoute';
 import AboutPage from '@pages/about/ui/about-page/AboutPage';
 import { listingService } from '@entities/listing/api/listingService';
-import { type Listing, SavedStatus } from '@entities/listing/model';
+import { type Listing, SavedStatus, ListingStatus } from '@entities/listing/model';
 import { clearAuth, setSession } from '@entities/session/model/authSlice';
 import axiosInstance from '@shared/api/client';
 import likeService from '@entities/like/api/likeService';
@@ -14,6 +15,7 @@ import { store } from '../store/store';
 
 const listing = (id: number): Listing => ({
   id,
+  status: ListingStatus.Active,
   title: `Квартира ${id}`,
   body: null,
   price: null,
@@ -113,7 +115,14 @@ it('uses the shared saved state, blocks repeated save and preserves the heart on
   vi.spyOn(axiosInstance, 'get').mockResolvedValue({ data: [] });
   store.dispatch(
     setSession({
-      user: { id: 2, roleId: 2, name: 'Анна', email: 'anna@example.com' },
+      user: {
+        id: 2,
+        roleId: 2,
+        role: UserRole.User,
+        emailVerifiedAt: '2026-01-01T00:00:00.000Z',
+        name: 'Анна',
+        email: 'anna@example.com',
+      },
       accessToken: 'token',
     }),
   );

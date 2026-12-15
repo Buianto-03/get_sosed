@@ -2,38 +2,45 @@ import type { AxiosInstance } from 'axios';
 import axiosInstance from '@shared/api/client';
 import type { ReadOptions } from '@shared/api/cancellation';
 import {
-  listingPageSchema,
   listingSchema,
   collectionListingSchema,
   filteredListingPageSchema,
+  listingStatusResultSchema,
+  ownListingPageSchema,
   tagSchema,
 } from '../model/listingModel';
-import type { ListingPage, Listing, ListingFilters, TagType } from '../model/listingModel';
+import type {
+  ListingPage,
+  Listing,
+  ListingFilters,
+  ListingStatus,
+  ListingStatusResult,
+  OwnListingPage,
+  TagType,
+} from '../model/listingModel';
 import { likedListingSchema, type LikedListing } from '../model/likedListingsModel';
 
 class ListingService {
   constructor(private client: AxiosInstance) {}
 
   async getMine(
-    page: number = 1,
-    limit: number = 12,
+    { limit, cursor }: { limit?: number; cursor?: string } = {},
     options?: ReadOptions,
-  ): Promise<ListingPage> {
-    const response = await this.client.get('/listings/mine', {
-      ...options,
-      params: { page, limit },
-    });
-    return listingPageSchema.parse(response.data);
+  ): Promise<OwnListingPage> {
+    const params: { limit?: number; cursor?: string } = {};
+    if (limit !== undefined) {
+      params.limit = limit;
+    }
+    if (cursor !== undefined) {
+      params.cursor = cursor;
+    }
+    const response = await this.client.get('/listings/mine', { ...options, params });
+    return ownListingPageSchema.parse(response.data);
   }
 
   async getLikedListings(options?: ReadOptions): Promise<LikedListing[]> {
     const response = await this.client.get('/listings/liked', options);
     return likedListingSchema.array().parse(response.data);
-  }
-
-  async getListings(options?: ReadOptions): Promise<Listing[]> {
-    const response = await this.client.get('/listings', options);
-    return listingSchema.array().parse(response.data);
   }
 
   async createListing(listing: FormData): Promise<Listing> {
@@ -45,17 +52,29 @@ class ListingService {
       });
       return listingSchema.parse(response.data);
     } catch (error) {
-      console.log(error);
       return Promise.reject(error);
     }
   }
 
-  async getFilteredListings(
-    filters: ListingFilters & { tags: TagType[] },
-    options?: ReadOptions,
-  ): Promise<Listing[]> {
-    const response = await this.client.post('/listings/filters', filters, options);
-    return listingSchema.array().parse(response.data);
+  async updateListing(id: Listing['id'], listing: FormData): Promise<Listing> {
+    const response = await this.client.patch(`/listings/${id}`, listing, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return listingSchema.parse(response.data);
+  }
+
+  async updateListingStatus(
+    id: Listing['id'],
+    status: ListingStatus,
+  ): Promise<ListingStatusResult> {
+    const response = await this.client.patch(`/listings/${id}/status`, { status });
+    return listingStatusResultSchema.parse(response.data);
+  }
+
+  async deleteListing(id: Listing['id']): Promise<void> {
+    await this.client.delete(`/listings/${id}`);
   }
 
   async getFilteredListingsPage(

@@ -24,6 +24,20 @@ describe('ListingHeader', () => {
     expect(onBack).toHaveBeenCalledOnce();
   });
 
+  it('shows a status badge and an actions slot when provided', () => {
+    render(
+      <ListingHeader
+        title="Квартира"
+        photos={[]}
+        onBack={() => {}}
+        statusLabel="Снято с публикации"
+        actions={<button type="button">Удалить</button>}
+      />,
+    );
+    expect(screen.getByText('Снято с публикации')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument();
+  });
+
   it('shows the existing gallery fallback when no photos are available', () => {
     render(<ListingHeader title="Квартира без фото" photos={[]} onBack={() => {}} />);
     expect(screen.getByText('Фотографии не добавлены')).toBeInTheDocument();

@@ -40,6 +40,10 @@ export default function ProfileRoute(): JSX.Element | null {
           loading: mine.loading,
           error: mine.error ?? null,
           onRetry: mine.retry,
+          management: {
+            onStatusChanged: mine.applyStatus,
+            onDeleted: mine.remove,
+          },
           pagination: {
             hasMore: mine.hasMore,
             loading: mine.loadingMore,

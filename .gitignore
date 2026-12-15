@@ -139,5 +139,11 @@ docs/*
 !docs/client-optimization-progress.md
 !docs/optimization-measurements/
 !docs/server-service-refactoring-plan.md
+!docs/archive/
 !docs/devops/
 !docs/production-deploy.md
+!docs/mvp-plan.md
+!docs/mvp-contract.md
+!docs/mvp-progress.md
+!docs/my-listings-cursor-contract.md
+!docs/smtp-bz-setup.md

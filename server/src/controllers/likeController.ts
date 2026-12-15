@@ -26,6 +26,12 @@ class LikeController {
       const { like, created } = await this.service.postLike(listingId, userId);
       return res.status(created ? 201 : 200).json(like);
     } catch (error) {
+      const details = errorDetails(error);
+      if (details.status === 404 && details.code === 'LISTING_NOT_FOUND') {
+        return res
+          .status(404)
+          .json({ code: details.code, message: details.message });
+      }
       res.status(500).json({ error: errorDetails(error).message });
     }
   };

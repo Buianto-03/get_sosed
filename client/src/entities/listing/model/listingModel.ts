@@ -6,6 +6,11 @@ export const tagSchema = z.object({
   name: z.string().min(1),
 });
 
+export enum ListingStatus {
+  Active = 'active',
+  Archived = 'archived',
+}
+
 export const listingSchema = z.object({
   id: z.number(),
   title: z.string().nullable(),
@@ -17,11 +22,11 @@ export const listingSchema = z.object({
   square: z.number().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  status: z.nativeEnum(ListingStatus),
   user: z
     .object({
       id: z.number(),
       name: z.string().nullable(),
-      email: z.string().nullable(),
     })
     .nullable(),
   location: z
@@ -39,6 +44,32 @@ export const listingSchema = z.object({
   photos: z.array(photoSchema).nullable().optional(),
 });
 
+export const listingStatusResultSchema = z.object({
+  id: z.number().int().positive(),
+  status: z.nativeEnum(ListingStatus),
+});
+
+export type ListingStatusResult = z.infer<typeof listingStatusResultSchema>;
+
+export enum ListingMutationErrorCode {
+  EmailNotVerified = 'EMAIL_NOT_VERIFIED',
+  Forbidden = 'FORBIDDEN',
+  NotFound = 'LISTING_NOT_FOUND',
+  InvalidData = 'INVALID_LISTING_DATA',
+  TooManyRequests = 'TOO_MANY_REQUESTS',
+  Unknown = 'UNKNOWN',
+}
+
+export interface UpdateListingRequest {
+  id: number;
+  data: FormData;
+}
+
+export interface UpdateListingStatusRequest {
+  id: number;
+  status: ListingStatus;
+}
+
 export const collectionListingSchema = listingSchema.extend({
   tags: tagSchema.array(),
   photos: photoSchema.array(),
@@ -52,6 +83,15 @@ export const listingPageSchema = z.object({
   page: z.number().int().positive(),
   limit: z.number().int().positive().max(50),
 });
+
+export const ownListingPageSchema = z.object({
+  items: listingSchema.array(),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive().max(50),
+  nextCursor: z.string().min(1).nullable(),
+});
+
+export type OwnListingPage = z.infer<typeof ownListingPageSchema>;
 
 export const filteredListingPageSchema = listingPageSchema
   .extend({

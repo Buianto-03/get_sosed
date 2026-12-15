@@ -1,21 +1,22 @@
 import { useEffect } from 'react';
-import { chatSocket } from '@entities/chat/model/socket';
+import { SessionRecovery, chatSocket } from '@entities/chat/model/socket';
 import {
   addMessage,
   clearChat,
   historyReceived,
-  setOnline,
   setChatConnection,
   historyFailed,
   chatSendFailed,
 } from '@entities/chat/model/chatListSlice';
-import { UserStatus } from '@entities/session/model/authModel';
+import authService from '@entities/session/api/authService';
+import { getAuthErrorInfo } from '@entities/session/api/authErrors';
+import { clearAuth, setSession } from '@entities/session/model/authSlice';
+import { selectUserId } from '@entities/session/model/authSelectors';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 
 export function useChatConnection(): void {
   const dispatch = useAppDispatch();
-  const user = useAppSelector((state) => state.auth.user);
-  const userId = user.status === UserStatus.Logged ? user.id : null;
+  const userId = useAppSelector(selectUserId);
 
   useEffect(() => {
     if (userId === null) {
@@ -23,6 +24,18 @@ export function useChatConnection(): void {
       dispatch(clearChat());
       return undefined;
     }
+    chatSocket.setSessionRecovery(async () => {
+      try {
+        dispatch(setSession(await authService.checkAuth()));
+        return SessionRecovery.Ok;
+      } catch (error) {
+        if (getAuthErrorInfo(error).status === 401) {
+          dispatch(clearAuth());
+          return SessionRecovery.Unauthorized;
+        }
+        return SessionRecovery.Unavailable;
+      }
+    });
     chatSocket.connect(
       (action) => {
         switch (action.type) {
@@ -32,11 +45,12 @@ export function useChatConnection(): void {
                 historyFailed({ receiverId: action.receiverId, requestId: action.requestId }),
               );
             } else {
-              dispatch(chatSendFailed({ ownerId: userId, receiverId: action.receiverId }));
+              dispatch(chatSendFailed({
+                ownerId: userId,
+                receiverId: action.receiverId,
+                code: action.code,
+              }));
             }
-            break;
-          case 'SET_USERS':
-            dispatch(setOnline(action.payload));
             break;
           case 'HISTORY_PAGE':
             dispatch(historyReceived(action));
@@ -50,12 +64,16 @@ export function useChatConnection(): void {
               }),
             );
             break;
+          // SET_USERS (presence) is not shown anywhere, so it is not stored.
           default:
             break;
         }
       },
       (connected) => dispatch(setChatConnection(connected)),
     );
-    return () => chatSocket.disconnect();
+    return () => {
+      chatSocket.setSessionRecovery(null);
+      chatSocket.disconnect();
+    };
   }, [dispatch, userId]);
 }

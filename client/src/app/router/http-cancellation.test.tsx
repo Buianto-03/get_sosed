@@ -6,13 +6,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import SearchRoute from '@pages/search/ui/search-route/SearchRoute';
 import ListingRoute from '@pages/listing-details/ui/listing-route/ListingRoute';
 import { listingService } from '@entities/listing/api/listingService';
-import type { ListingPage, Listing } from '@entities/listing/model';
+import { ListingStatus, type ListingPage, type Listing } from '@entities/listing/model';
 import likeService from '@entities/like/api/likeService';
 import { clearAuth } from '@entities/session/model/authSlice';
 import { store } from '../store/store';
 
 const listing: Listing = {
   id: 7,
+  status: ListingStatus.Active,
   title: 'Актуальная комната',
   body: 'Описание',
   price: 100,

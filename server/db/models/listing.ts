@@ -23,6 +23,7 @@ const createListing = (
     declare floor: number | null;
     declare square: number | null;
     declare rooms: number | null;
+    declare status: CreationOptional<'active' | 'archived'>;
     declare createdAt: CreationOptional<Date>;
     declare updatedAt: CreationOptional<Date>;
 
@@ -60,6 +61,11 @@ const createListing = (
       floor: DataTypes.INTEGER,
       square: DataTypes.INTEGER,
       rooms: DataTypes.INTEGER,
+      status: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: 'active',
+      },
     },
     {
       sequelize,

@@ -3,7 +3,6 @@ import { z } from 'zod';
 export const participantSchema = z.object({
   id: z.number(),
   name: z.string(),
-  email: z.string().optional(),
   UserProfile: z.object({ photo: z.string().nullable() }).nullable().optional(),
 });
 export const chatSchema = z.object({

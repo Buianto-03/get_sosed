@@ -3,18 +3,13 @@ import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Button, ButtonVariant } from '@shared/ui/button/Button';
 import { Heading, HeadingLevel, HeadingSize } from '@shared/ui/heading/Heading';
 import { Stepper } from '@shared/ui/stepper/Stepper';
-import { ListingCreateStep } from '../../model';
+import { ListingCreateStep, ListingEditorMode, listingEditorText } from '../../model';
+import { getSteps } from './helper';
 import { useListingCreateFormFocus } from './use-listing-create-form-focus';
 import styles from './ListingCreateForm.module.scss';
 
-const steps = [
-  { step: ListingCreateStep.Room, id: 'room', label: 'Комната' },
-  { step: ListingCreateStep.PriceRules, id: 'price', label: 'Цена и правила' },
-  { step: ListingCreateStep.Photos, id: 'photos', label: 'Фотографии' },
-  { step: ListingCreateStep.Review, id: 'publish', label: 'Публикация' },
-];
-
 export interface ListingCreateFormProps {
+  mode?: ListingEditorMode;
   initialStep?: ListingCreateStep;
   isPublishing?: boolean;
   isPublished?: boolean;
@@ -25,6 +20,7 @@ export interface ListingCreateFormProps {
 }
 
 export function ListingCreateForm({
+  mode = ListingEditorMode.Create,
   initialStep = ListingCreateStep.Room,
   isPublishing = false,
   isPublished = false,
@@ -33,6 +29,8 @@ export function ListingCreateForm({
   validationError,
   children,
 }: ListingCreateFormProps): JSX.Element {
+  const text = listingEditorText[mode];
+  const steps = getSteps(text.finalStep);
   const [currentStep, setCurrentStep] = useState(initialStep);
   const { formRef, requestFeedbackFocus, requestStepErrorFocus } = useListingCreateFormFocus(currentStep, isPublishing);
   const validateStep = (step: ListingCreateStep): boolean => {
@@ -44,7 +42,7 @@ export function ListingCreateForm({
   };
   let actionLabel = 'Продолжить';
   if (currentStep === ListingCreateStep.Review) {
-    actionLabel = isPublished ? 'Опубликовано' : 'Опубликовать';
+    actionLabel = isPublished ? text.submitted : text.submit;
   }
 
   const navigateToStep = (position: number): void => {
@@ -68,7 +66,7 @@ export function ListingCreateForm({
     <div className={styles.listing_create_form}>
       <header className={styles.listing_create_form__heading}>
         <Heading level={HeadingLevel.H1} size={HeadingSize.Xl}>
-          Найдём тебе соседа
+          {text.heading}
         </Heading>
         <p>
           Шаг {currentStep} из {steps.length}
@@ -79,7 +77,7 @@ export function ListingCreateForm({
         steps={steps}
         currentStep={currentStep}
         onStepChange={navigateToStep}
-        label="Шаги публикации"
+        label={text.stepperLabel}
       />
       <form
         ref={formRef}
@@ -90,7 +88,7 @@ export function ListingCreateForm({
         aria-label={`Шаг ${currentStep}: ${steps[currentStep - 1].label}`}
       >
         {validationError && <Alert variant={AlertVariant.Error}>{validationError}</Alert>}
-        {isPublishing && <p role="status">Публикуем объявление…</p>}
+        {isPublishing && <p role="status">{text.pending}</p>}
         <div className={styles.listing_create_form__step}>{children(currentStep)}</div>
         <div className={styles.listing_create_form__actions}>
           <Button

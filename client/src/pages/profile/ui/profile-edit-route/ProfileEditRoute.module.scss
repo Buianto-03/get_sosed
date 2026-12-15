@@ -1,3 +1,20 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
 .profile__edit {
+  display: grid;
+  width: min(100%, 900px);
   min-width: 0;
+  gap: tokens.$space-5;
+  margin-inline: auto;
+}
+
+.profile__edit_section {
+  display: grid;
+  min-width: 0;
+  gap: tokens.$space-4;
+  padding: tokens.$space-8;
+}
+
+.profile__edit_section_danger {
+  border-color: tokens.$color-danger;
 }

@@ -1,0 +1,23 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.legal_page {
+  display: grid;
+  width: min(100%, 760px);
+  gap: tokens.$space-4;
+  margin-inline: auto;
+  padding: tokens.$space-7 tokens.$space-4;
+  overflow-wrap: anywhere;
+}
+
+.legal_page__placeholder {
+  margin: 0;
+  padding: tokens.$space-4;
+  border: 1px dashed tokens.$color-border;
+  border-radius: tokens.$radius-md;
+  background: tokens.$color-soft;
+  color: tokens.$color-muted;
+}
+
+.legal_page__contact {
+  margin: 0;
+}

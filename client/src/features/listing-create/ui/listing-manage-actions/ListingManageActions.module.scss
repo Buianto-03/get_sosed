@@ -1,0 +1,28 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.listing_manage_actions {
+  display: grid;
+  min-width: 0;
+  gap: tokens.$space-3;
+}
+
+.listing_manage_actions__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: tokens.$space-2;
+}
+
+.listing_manage_actions__delete {
+  color: tokens.$color-danger;
+}
+
+.listing_manage_actions__dialog {
+  display: grid;
+  gap: tokens.$space-4;
+
+  p {
+    margin: 0;
+    line-height: tokens.$line-height-normal;
+  }
+}

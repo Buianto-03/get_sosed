@@ -5,6 +5,7 @@ import sharp = require('sharp');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
+import ownUserServiceInstance = require('./ownUserService');
 
 const { sequelize, User, UserProfile } = db;
 
@@ -16,6 +17,7 @@ class ProfileService {
     private readonly sequelize: typeof db.sequelize,
     private readonly user: typeof db.User,
     private readonly userProfile: typeof db.UserProfile,
+    private readonly ownUserService: typeof ownUserServiceInstance,
   ) {}
 
   parseProfile(body: Record<string, unknown>) {
@@ -131,26 +133,13 @@ class ProfileService {
     return profile;
   }
 
-  getProfileUser(id: number, transaction: Transaction) {
-    return this.user.findByPk(id, {
-      attributes: ['id', 'name', 'email', 'roleId'],
-      include: [
-        {
-          model: this.userProfile,
-          attributes: [
-            'about',
-            'city',
-            'intent',
-            'habits',
-            'age',
-            'gender',
-            'photo',
-            'phoneNumber',
-          ],
-        },
-      ],
-      transaction,
-    });
+  // The owner receives the own DTO (role, emailVerifiedAt, contacts).
+  async getProfileUser(id: number, transaction: Transaction) {
+    const user = await this.ownUserService.findOwnUser(id, transaction);
+    if (!user) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+    }
+    return user;
   }
 
   createPhotoPaths(id: number) {
@@ -239,4 +228,9 @@ class ProfileService {
   }
 }
 
-export = new ProfileService(sequelize, User, UserProfile);
+export = new ProfileService(
+  sequelize,
+  User,
+  UserProfile,
+  ownUserServiceInstance,
+);

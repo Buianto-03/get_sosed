@@ -1,5 +1,6 @@
 import React from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
+import { ErrorPage } from '@pages/error/ui/error-page/ErrorPage';
 import { NotFoundPage } from '@pages/not-found/ui/not-found-page/NotFoundPage';
 import { RoutePattern, routes } from '@shared/config/routes';
 import AppLayout from '../layouts/app-layout/AppLayout';
@@ -20,12 +21,27 @@ const MessagesRoute = React.lazy(() => import('@pages/chat/ui/messages-route/Mes
 const ListingCreateRoute = React.lazy(
   () => import('@pages/listing-create/ui/listing-create-route/ListingCreateRoute'),
 );
+const ListingEditRoute = React.lazy(
+  () => import('@pages/listing-edit/ui/listing-edit-route/ListingEditRoute'),
+);
+const PrivacyPage = React.lazy(() => import('@pages/legal/ui/privacy-page/PrivacyPage'));
+const TermsPage = React.lazy(() => import('@pages/legal/ui/terms-page/TermsPage'));
+const VerifyEmailPage = React.lazy(
+  () => import('@pages/verify-email/ui/verify-email-route/VerifyEmailRoute'),
+);
+const ForgotPasswordPage = React.lazy(
+  () => import('@pages/forgot-password/ui/forgot-password-route/ForgotPasswordRoute'),
+);
+const ResetPasswordPage = React.lazy(
+  () => import('@pages/reset-password/ui/reset-password-route/ResetPasswordRoute'),
+);
 const WelcomePage = React.lazy(() => import('@pages/welcome/ui/home-route/HomeRoute'));
 
 export const appRouteObjects: RouteObject[] = [
   {
     path: '/',
     element: <AppLayout />,
+    errorElement: <ErrorPage />,
     children: [
       {
         index: true,
@@ -98,6 +114,34 @@ export const appRouteObjects: RouteObject[] = [
       {
         path: '/listings/:listingId',
         element: <ListingRoute />,
+      },
+      {
+        path: '/listings/:listingId/edit',
+        element: (
+          <ProtectedRoute access="logged" redirect={routes.signIn}>
+            <ListingEditRoute />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: RoutePattern.Privacy,
+        element: <PrivacyPage />,
+      },
+      {
+        path: RoutePattern.Terms,
+        element: <TermsPage />,
+      },
+      {
+        path: RoutePattern.VerifyEmail,
+        element: <VerifyEmailPage />,
+      },
+      {
+        path: RoutePattern.ForgotPassword,
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: RoutePattern.ResetPassword,
+        element: <ResetPasswordPage />,
       },
       {
         path: '*',

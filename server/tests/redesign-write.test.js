@@ -116,6 +116,7 @@ function publication(options = {}) {
   };
   const exported = load('../build/src/service/publishListingService.js', {
     sequelize: Sequelize,
+    crypto: require('node:crypto'),
     '../../db/models': {},
     './listingService': {},
     sharp: () => ({
@@ -242,14 +243,16 @@ test('publication awaits ordered photo writes, deduplicates tags and scopes auth
     7,
   );
   assert.equal(rows[0].userId, 7);
-  assert.deepEqual(result.photos, [
-    '/images/listings/listing-42/photo-0.webp',
-    '/images/listings/listing-42/photo-1.webp',
-  ]);
-  assert.deepEqual([...files], [
-    './public/images/listings/listing-42/photo-0.webp',
-    './public/images/listings/listing-42/photo-1.webp',
-  ]);
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  assert.equal(result.photos.length, 2);
+  for (const url of result.photos) {
+    assert.match(url, new RegExp(`^/images/listings/listing-42/${uuid}\\.webp$`));
+  }
+  assert.equal(new Set(result.photos).size, 2);
+  assert.equal(files.size, 2);
+  for (const filePath of files) {
+    assert.match(filePath, new RegExp(`^./public/images/listings/listing-42/${uuid}\\.webp$`));
+  }
   assert.deepEqual(sideEffects, [
     'transaction', 'mkdir', 'writeFile', 'photoRecord',
     'writeFile', 'photoRecord', 'read', 'commit',
@@ -333,13 +336,15 @@ test('publication logs cleanup failures without replacing the original photo-rec
   assert.deepEqual(env.rows, []);
   assert.deepEqual(env.images, []);
   assert.deepEqual(env.sideEffects.slice(-2), ['rollback', 'rm']);
-  assert.deepEqual([...env.files], ['./public/images/listings/listing-42/photo-0.webp']);
+  assert.equal(env.files.size, 1);
+  assert.match([...env.files][0], /^\.\/public\/images\/listings\/listing-42\/[0-9a-f-]{36}\.webp$/);
   assert.deepEqual(env.logs, [
     ['Cannot remove listing photos after rollback:', cleanupError],
   ]);
 });
 test('profile allowlist preserves omitted fields and rejects malformed habits and incompatible photo modes', async () => {
   const service = load('../build/src/service/profileService.js', {
+    './ownUserService': {},
     crypto: { randomUUID: () => 'photo' },
     'fs/promises': {},
     sharp: {},
@@ -381,6 +386,7 @@ test('profile allowlist preserves omitted fields and rejects malformed habits an
 });
 test('profile updates use injected models and keep all database operations in the same transaction', async () => {
   const exported = load('../build/src/service/profileService.js', {
+    './ownUserService': {},
     crypto: {},
     'fs/promises': {},
     sharp: {},
@@ -395,25 +401,18 @@ test('profile updates use injected models and keep all database operations in th
       assert.equal(id, 7);
       assert.equal(options.transaction, transaction);
       reads += 1;
-      if (reads === 1) {
-        assert.equal(options.lock, transaction.LOCK.UPDATE);
-        return { update: async (values, options) => {
-          assert.equal(options.transaction, transaction);
-          writes.push({ ...values });
-        } };
-      }
-      assert.ok(Array.isArray(options.attributes));
-      assert.ok(Array.isArray(options.include[0].attributes));
-      assert.equal(options.include[0].model, userProfile);
-      const userFields = { ...result, hashpass: 'private-hash', internalFlag: true };
-      const profileFields = { ...result.UserProfile, internalFlag: true };
-      const selected = {
-        ...Object.fromEntries(options.attributes.map((field) => [field, userFields[field]])),
-        UserProfile: Object.fromEntries(options.include[0].attributes.map((field) => [field, profileFields[field]])),
-      };
-      assert.equal(selected.hashpass, undefined);
-      assert.equal(selected.internalFlag, undefined);
-      assert.equal(selected.UserProfile.internalFlag, undefined);
+      assert.equal(options.lock, transaction.LOCK.UPDATE);
+      return { update: async (values, options) => {
+        assert.equal(options.transaction, transaction);
+        writes.push({ ...values });
+      } };
+    },
+  };
+  // The response is the own DTO read inside the same transaction.
+  const ownUserService = {
+    findOwnUser: async (id, ownTransaction) => {
+      assert.equal(id, 7);
+      assert.equal(ownTransaction, transaction);
       return result;
     },
   };
@@ -431,10 +430,11 @@ test('profile updates use injected models and keep all database operations in th
     { transaction: async (callback) => callback(transaction) },
     user,
     userProfile,
+    ownUserService,
   );
   assert.equal(await service.editProfile(7, { name: ' Anna ', city: ' Казань ' }), result);
   assert.deepEqual(writes, [{ name: 'Anna' }, { city: 'Казань' }]);
-  assert.equal(reads, 2);
+  assert.equal(reads, 1);
 });
 
 test('conversation list queries latest messages first and returns one latest row per other participant', async () => {
@@ -469,7 +469,7 @@ test('conversation list queries latest messages first and returns one latest row
         assert.deepEqual(Array.from(options.include, ({ as }) => as), ['receiver', 'sender']);
         for (const participant of options.include) {
           assert.equal(participant.model, user);
-          assert.deepEqual(Array.from(participant.attributes), ['id', 'name', 'email']);
+          assert.deepEqual(Array.from(participant.attributes), ['id', 'name']);
           assert.equal(participant.include[0].model, userProfile);
           assert.deepEqual(Array.from(participant.include[0].attributes), ['photo']);
         }
@@ -486,6 +486,7 @@ test('conversation list queries latest messages first and returns one latest row
 test('profile photo preparation skips absent photos and rejects conflicting or oversized uploads before decoding', async () => {
   let decodes = 0;
   const service = load('../build/src/service/profileService.js', {
+    './ownUserService': {},
     crypto: {},
     'fs/promises': {},
     sharp: () => { decodes += 1; throw new Error('unexpected decode'); },
@@ -508,6 +509,7 @@ test('profile photo preparation converts uploads at the size limit to WebP and r
   const image = Buffer.from('webp');
   let invalidImage = false;
   const service = load('../build/src/service/profileService.js', {
+    './ownUserService': {},
     crypto: {},
     'fs/promises': {},
     sharp: (buffer) => {

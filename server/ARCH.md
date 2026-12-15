@@ -7,7 +7,7 @@ The server uses Express for HTTP, Sequelize with PostgreSQL for persistence, and
 - `server/src/middlewares/`: reusable request checks and preparation, such as access/refresh token verification and upload parsing/error handling. Call `next()` to continue or send an error response to stop processing. Authentication exposes the verified user through `res.locals.user`; uploaded files are available through `req.file` or `req.files`.
 - `server/src/controllers/`: adapt HTTP requests to service calls. Read request parameters and authenticated-user context, validate request identifiers and access to the requested resource, call services, and translate results/errors into HTTP statuses and response bodies. Pass services through constructors as described in the Dependencies and Structure section. Keep database queries, image processing, and multi-step business operations in services.
 - `server/src/service/`: implement application operations and business validation, query models, coordinate transactions, and manage related file operations. Examples include publication, registration, profile updates, filtering, and favorites. Accept ordinary arguments and return data or throw errors; do not depend on Express `req`/`res` or send HTTP responses. Enforce operation-specific invariants here so callers cannot bypass them.
-- `server/src/utils/`: focused helper functions, such as signing access and refresh tokens. Keep HTTP handling and complete business workflows out of utilities; workflows belong in services.
+- `server/src/utils/`: focused helper functions, such as low-level JWT signing used by `SessionService`. Keep HTTP handling and complete business workflows out of utilities; workflows belong in services.
 - `server/src/types/auth.ts`: shared authentication types for the token user and authenticated Express responses. Validate JWT user data with `utils/getTokenUser.ts` before assigning it to typed response locals or passing it to a WebSocket connection. Keep unknown extra token fields intact for existing sessions.
 - `server/db/models/`: Sequelize models defining persisted entities and their associations; services use them to read and write PostgreSQL data. `server/db/migrations/` contains versioned schema changes and required data migrations. `server/db/seeders/` supplies initial or demonstration data.
 - `server/src/ws/`: WebSocket server creation, authenticated HTTP upgrade for `/ws`, connection lifecycle, and chat events. Persist messages so history survives reconnects. Keep transport concerns here and place reusable business operations in services.
@@ -26,7 +26,19 @@ Controllers derive their service dependency types from imported instances with `
 
 For example, `PATCH /api/users/:userId` passes through access-token verification and photo-upload parsing, then `UserController.patchUser` verifies ownership and calls `profileService.editProfile`. The service validates fields, processes the photo, and updates the database; the controller returns the updated user or an HTTP error.
 
-Authentication routes delegate to `AuthController`. Login credential checks and database reads belong to `LoginService`; registration belongs to `SignupService`. The controller generates tokens, sets or clears the refresh cookie, and sends HTTP responses. Logout currently only clears the cookie and does not need a service.
+Authentication routes delegate to `AuthController`. Login credential checks and database reads belong to `LoginService`; registration belongs to `SignupService`; email verification and password reset belong to `EmailAuthService` with `EmailTokenService` and `MailService`. The own-user response (`role`, `emailVerifiedAt`) is built only by `OwnUserService`. Logout currently only clears the cookie and does not need a service.
+
+Sessions:
+
+- `SessionService` is the only place that signs access and refresh tokens. The payload is `{user:{id,name}, ver}`, where `ver` is `Users.tokenVersion`. Token lifetimes come from `configs/tokenTtl.ts`.
+- `SessionController` handles `GET /api/tokens/refresh`: it rejects tokens without `ver`, with a stale `ver`, or for a deleted user with `401 SESSION_REVOKED` and clears the cookie.
+- `PasswordService.updatePassword` is the only place a password changes. It increments `tokenVersion` under a row lock and, after commit, signals `SessionService.notifySessionsRevoked`; `ws/connection.ts` subscribes and closes that user's older sockets with code `4001`. Password change (`notifyAfterCommit: false`) signals from `AccountController` once the response with the new refresh cookie has been sent (`res.once('close')`), so the current tab's socket recovery refreshes with the new cookie instead of being revoked. Services never import WebSocket code.
+- The WebSocket upgrade checks `Origin` against `PUBLIC_URL`, then the refresh cookie and `ver` against the database.
+- Access tokens are not checked against the database; a revoked session keeps a valid access token until it expires.
+- Account settings (`PATCH /api/users/me/password`, `DELETE /api/users/me`) belong to `AccountController` and `AccountService`; account deletion removes files only after commit.
+- Role checks (Admin) read `Roles.name` from the database for the acting user, never from token or `res.locals.user`.
+
+Rate limits live in `middlewares/rateLimit.ts` (in-memory, per process). Keyed by IP for anonymous endpoints and by the authenticated user ID after `verifyAccessToken`. Correct client IPs depend on `TRUST_PROXY_HOPS` matching the proxy chain.
 
 ## Code Style
 
@@ -81,9 +93,9 @@ Authentication routes delegate to `AuthController`. Login credential checks and 
 
 ## Own Listing Pagination
 
-`GET /api/listings/mine` authenticates the request and selects the owner from `res.locals.user.id`. The optional `page` and `limit` query parameters are positive integers, defaulting to `1` and `12`; `limit` must not exceed `50`. Reject invalid scalar values, arrays, and unsafe offsets with `400 { code: 'INVALID_PAGINATION', message: 'Invalid pagination parameters' }` before querying the database.
+`GET /api/listings/mine` authenticates the request and selects the owner from `res.locals.user.id`. It uses keyset (cursor) pagination so deletions and new listings never shift pages. The optional `limit` query parameter is a positive integer, defaulting to `12` and at most `50`; the optional `cursor` is the opaque `nextCursor` of the previous response; `page` is ignored. Reject invalid scalar values, arrays, and malformed cursors with `400 { code: 'INVALID_PAGINATION', message: 'Invalid pagination parameters' }` before querying the database.
 
-Return `{ items, total, page, limit }`. Apply the owner filter to both the rows and the total count. Use `findAndCountAll` with `distinct: true` so tag joins do not inflate the count; bound the row query with `limit`/`offset` and sort by `createdAt DESC, id DESC`. A page past the end returns empty `items` and the actual total. The client and manual integration checks consume this paginated object rather than the former array response.
+Return `{ items, total, limit, nextCursor }`. Sort by `createdAt` truncated to milliseconds `DESC, id DESC`; the next page holds rows strictly after the cursor pair `(createdAt, id)` in that order. Truncation keeps the cursor (a JS `Date` with millisecond precision) equal to the stored value. The cursor is base64url JSON `{ c, i }` built from the last returned row; it marks a position, so deleting that row does not break the next page. Read `limit + 1` rows to decide `nextCursor` (`null` on the last page). Apply the owner filter to the rows and to the separate `count` that gives `total`. Keep the row `LIMIT` inside the listings subquery Sequelize builds for the tag join, so joins do not cut rows.
 
 ## Public Listing Collections
 

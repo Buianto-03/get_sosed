@@ -1,8 +1,8 @@
 import type { AxiosInstance } from 'axios';
-import { ZodError } from 'zod';
 import axiosInstance from '@shared/api/client';
-import type { AuthSchemaT, LoginForm } from '../model/authModel';
+import type { AuthSchemaT, LoginForm, ResetPasswordPayload } from '../model/authModel';
 import { authSchema } from '../model/authModel';
+import { getAuthErrorInfo } from './authErrors';
 
 class AuthService {
   constructor(private client: AxiosInstance) {}
@@ -13,8 +13,8 @@ class AuthService {
 
       return authSchema.parse(res.data);
     } catch (error) {
-      if (error instanceof ZodError) {
-        console.log('ZOD ERROR WHILE LOGIN', error.issues);
+      if (getAuthErrorInfo(error).status === 429) {
+        return Promise.reject(error);
       }
       return Promise.reject(new Error('Login error'));
     }
@@ -31,8 +31,28 @@ class AuthService {
 
       return authSchema.parse(res.data);
     } catch (error) {
+      const { status } = getAuthErrorInfo(error);
+      if (status === 429 || status === 401) {
+        return Promise.reject(error);
+      }
       return Promise.reject(new Error('Check auth error'));
     }
+  }
+
+  async verifyEmail(token: string): Promise<void> {
+    await this.client.post('/auth/email/verify', { token });
+  }
+
+  async resendVerification(): Promise<void> {
+    await this.client.post('/auth/email/resend');
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    await this.client.post('/auth/password/forgot', { email });
+  }
+
+  async resetPassword(payload: ResetPasswordPayload): Promise<void> {
+    await this.client.post('/auth/password/reset', payload);
   }
 
   async logout(): Promise<void> {

@@ -54,3 +54,8 @@ export function toListingDetails(listing: Listing): ListingDetailsView {
     },
   };
 }
+
+export function complaintHref(supportEmail: string, listingId: number): string {
+  const subject = encodeURIComponent(`Жалоба на объявление #${listingId}`);
+  return `mailto:${supportEmail}?subject=${subject}`;
+}

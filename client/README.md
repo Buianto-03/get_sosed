@@ -65,5 +65,5 @@ For custom build output: `node scripts/bundle-report.mjs /absolute/dist`.
 The baseline in `scripts/bundle-budget.json` allows 5% growth; changed lazy
 entries also require review. After investigating a change, explicitly update
 with `node scripts/bundle-report.mjs ../server/dist --record` and document why.
-See [O16](../docs/client-optimization-progress.md#o16-бюджеты-и-документация)
+See [O16](../docs/archive/client-optimization-progress.md#o16-бюджеты-и-документация)
 for results, media/collection/interaction budgets and reproduction commands.

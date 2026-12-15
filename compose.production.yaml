@@ -12,6 +12,8 @@ services:
   server:
     image: ${SERVER_IMAGE:?Set SERVER_IMAGE}
     restart: unless-stopped
+    # Longer than SHUTDOWN_TIMEOUT_MS in server/src/server.ts.
+    stop_grace_period: 15s
     environment:
       DB_USER_PROD: ${DB_USER:?Set DB_USER}
       DB_PASS_PROD: ${DB_PASSWORD:?Set DB_PASSWORD}
@@ -20,6 +22,15 @@ services:
       ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?Set ACCESS_TOKEN_SECRET}
       REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?Set REFRESH_TOKEN_SECRET}
       COOKIE_SECURE: 'true'
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+      TRUST_PROXY_HOPS: '2'
     volumes:
       - production_uploads:/app/public/images
 
@@ -37,6 +48,9 @@ services:
   client:
     image: ${CLIENT_IMAGE:?Set CLIENT_IMAGE}
     restart: unless-stopped
+    # nginx resolves the "server" upstream at startup.
+    depends_on:
+      - server
     ports:
       - '127.0.0.1:8082:80'
 

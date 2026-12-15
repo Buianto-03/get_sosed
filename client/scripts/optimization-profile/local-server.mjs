@@ -116,12 +116,7 @@ export async function serve(root, { photos = false, legacyWire = false } = {}) {
         const json = JSON.stringify(answer.data);
         body = gzipSync(json);
         if (
-          [
-            '/api/listings',
-            '/api/listings/filters',
-            '/api/listings/filters/page',
-            '/api/listings/fresh',
-          ].includes(fixturePath)
+          ['/api/listings/filters/page', '/api/listings/fresh'].includes(fixturePath)
         ) {
           collections.push({
             path: url.pathname + url.search,

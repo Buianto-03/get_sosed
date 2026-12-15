@@ -7,11 +7,11 @@ import SignInRoute from '@pages/sign-in/ui/sign-in-route/SignInRoute';
 import SignUpRoute from '@pages/sign-up/ui/sign-up-route/SignUpRoute';
 import axiosInstance from '@shared/api/client';
 import { clearAuth } from '@entities/session/model/authSlice';
-import { UserStatus } from '@entities/session/model/authModel';
+import { UserRole, UserStatus } from '@entities/session/model/authModel';
 import { store } from '../store/store';
 
 const session = {
-  user: { id: 1, name: 'Анна', email: 'anna@example.com', roleId: 2 },
+  user: { id: 1, name: 'Анна', email: 'anna@example.com', roleId: 2, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z' },
   accessToken: 'token',
 };
 function Location(): JSX.Element {
@@ -42,6 +42,7 @@ function fillSignUp(): void {
   fillSignIn();
   fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), { target: { value: 'Анна' } });
   fireEvent.change(screen.getByLabelText(/^Повторите пароль/), { target: { value: 'password1' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /Я принимаю условия/ }));
 }
 beforeEach(() => {
   store.dispatch(clearAuth());
@@ -148,6 +149,7 @@ it('registers without gender/photo/confirmation, reports occupied email and inst
     ['name', 'Анна'],
     ['email', 'anna@example.com'],
     ['password', 'password1'],
+    ['consent', 'true'],
   ]);
   fireEvent.click(submit);
   expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось зарегистрироваться');

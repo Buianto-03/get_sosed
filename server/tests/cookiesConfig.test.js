@@ -42,3 +42,28 @@ test('другие значения не отключают Secure', () => {
 
   assert.equal(config.secure, true);
 });
+
+test('maxAge cookie равен сроку жизни refresh-токена', () => {
+  const tokenTtl = require('../build/src/configs/tokenTtl');
+
+  assert.equal(tokenTtl.refreshSeconds, 30 * 24 * 60 * 60);
+  assert.equal(
+    readCookieConfig(undefined).maxAge,
+    tokenTtl.refreshSeconds * 1000,
+  );
+});
+
+test('подписанные токены живут ровно access 15 минут и refresh 30 дней', () => {
+  const jwt = require('jsonwebtoken');
+  const jwtConfig = require('../build/src/configs/jwtConfig');
+  const tokenTtl = require('../build/src/configs/tokenTtl');
+
+  assert.equal(tokenTtl.accessSeconds, 15 * 60);
+  for (const [options, seconds] of [
+    [jwtConfig.access, tokenTtl.accessSeconds],
+    [jwtConfig.refresh, tokenTtl.refreshSeconds],
+  ]) {
+    const { iat, exp } = jwt.decode(jwt.sign({ user: { id: 1 } }, 'test', options));
+    assert.equal(exp - iat, seconds);
+  }
+});

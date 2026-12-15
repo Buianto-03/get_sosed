@@ -1,6 +1,10 @@
-import type { ListingSearchState, ListingState } from './listingModel';
+import type { Listing, ListingDetailStatus, ListingSearchState, ListingState } from './listingModel';
 
-export const selectListingState = (state: { listing: ListingState }): ListingState => state.listing;
+export const selectChosenListing = (state: { listing: ListingState }): Listing | null =>
+  state.listing.chosenListing;
+
+export const selectListingDetailStatus = (state: { listing: ListingState }): ListingDetailStatus =>
+  state.listing.detailStatus;
 
 export const selectListingSearch = (state: { listing: ListingState }): ListingSearchState =>
   state.listing.search;

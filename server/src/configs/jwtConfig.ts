@@ -1,11 +1,12 @@
 import type { SignOptions } from 'jsonwebtoken';
+import tokenTtl = require('./tokenTtl');
 
 const jwtConfig: Record<'access' | 'refresh', SignOptions> = {
   access: {
-    expiresIn: `${5 * 1000}`,
+    expiresIn: tokenTtl.accessSeconds,
   },
   refresh: {
-    expiresIn: `${12 * 60 * 60 * 1000}`,
+    expiresIn: tokenTtl.refreshSeconds,
   },
 };
 

@@ -1,27 +1,40 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@app/store/hooks';
 import { ListingHeader } from '@widgets/listing-header/ListingHeader';
 import { ListingDetails } from '@widgets/listing-details/listing-details/ListingDetails';
 import { PersonSummary } from '@entities/person/ui/PersonSummary';
 import {
+  ARCHIVED_LISTING_LABEL,
   getListingByIdThunk,
+  isListingArchived,
   ListingDetailStatus,
-  selectListingState,
+  selectChosenListing,
+  selectListingDetailStatus,
 } from '@entities/listing/model';
 import { UserStatus } from '@entities/session/model/authModel';
 import { useSavedListing } from '@features/liked-listings/model/use-saved-listing';
 import { useSavedCollectionStatus } from '@features/liked-listings/model/use-saved-collection-status';
+import { getListingManager, ListingManager } from '@features/listing-create/listing-manager';
 import { Button } from '@shared/ui/button/Button';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
+import { Link } from '@shared/ui/link/Link';
 import { Spinner } from '@shared/ui/feedback/Spinner';
 import { YMap } from '@shared/ui/y-map/YMap';
+import { SUPPORT_EMAIL } from '@shared/config/env';
 import { getMediaUrl } from '@shared/config/media';
 import { routes } from '@shared/config/routes';
 import { getAuthenticationPath } from '@shared/lib/navigation/safe-return-to';
-import { searchDestination, toListingDetails } from './helper';
+import { complaintHref, searchDestination, toListingDetails } from './helper';
 import { useInterestedPeople } from './use-interested-people';
 import styles from './ListingRoute.module.scss';
+
+// Only owners and admins see these actions: guests do not download them.
+const ListingManageActions = lazy(() =>
+  import('@features/listing-create/ui/listing-manage-actions/ListingManageActions').then(
+    (module) => ({ default: module.ListingManageActions }),
+  ),
+);
 
 export default function ListingRoute(): JSX.Element {
   const { listingId } = useParams();
@@ -30,7 +43,8 @@ export default function ListingRoute(): JSX.Element {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
-  const data = useAppSelector(selectListingState);
+  const chosenListing = useAppSelector(selectChosenListing);
+  const detailStatus = useAppSelector(selectListingDetailStatus);
   const user = useAppSelector((state) => state.auth.user);
   const saved = useSavedListing(id);
   const savedCollection = useSavedCollectionStatus();
@@ -44,11 +58,16 @@ export default function ListingRoute(): JSX.Element {
     const request = dispatch(getListingByIdThunk(id));
     return () => request.abort();
   }, [dispatch, id, valid, attempt]);
+  // Keeps the photo array stable for the gallery while the page re-renders for saved state.
+  const details = useMemo(
+    () => (chosenListing ? toListingDetails(chosenListing) : null),
+    [chosenListing],
+  );
   const message = (receiverId: number, withListing = false): void => {
     const to = routes.messageThread(receiverId) + (withListing ? `?listingId=${id}` : '');
     navigate(user.status === UserStatus.Logged ? to : getAuthenticationPath(routes.signIn, to));
   };
-  if (!valid || data.detailStatus === ListingDetailStatus.NotFound) {
+  if (!valid || detailStatus === ListingDetailStatus.NotFound) {
     return (
       <main className={styles.listing__page}>
         <h1>Объявление не найдено</h1>
@@ -56,7 +75,7 @@ export default function ListingRoute(): JSX.Element {
       </main>
     );
   }
-  if (data.detailStatus === ListingDetailStatus.Error) {
+  if (detailStatus === ListingDetailStatus.Error) {
     return (
       <main className={styles.listing__page}>
         <Alert variant={AlertVariant.Error}>Не удалось загрузить объявление.</Alert>
@@ -64,18 +83,47 @@ export default function ListingRoute(): JSX.Element {
       </main>
     );
   }
-  const listing = data.chosenListing;
-  if (!listing || listing.id !== id || data.detailStatus !== ListingDetailStatus.Ready) {
+  const listing = chosenListing;
+  if (
+    !listing ||
+    !details ||
+    listing.id !== id ||
+    detailStatus !== ListingDetailStatus.Ready
+  ) {
     return <Spinner label="Загрузка объявления" />;
   }
   const authorId = listing.userId;
-  const details = toListingDetails(listing);
+  const manager = getListingManager(user, listing);
+  const archived = isListingArchived(listing);
+  let headerActions: React.ReactNode = null;
+  // While the session is being restored the viewer is unknown: show neither actions nor complaint.
+  if (user.status === UserStatus.Pending) {
+    headerActions = null;
+  } else if (manager) {
+    headerActions = (
+      <Suspense fallback={null}>
+        <ListingManageActions
+          listing={listing}
+          manager={manager}
+          onDeleted={() =>
+            navigate(manager === ListingManager.Owner ? routes.profile : routes.listings, {
+              replace: true,
+            })
+          }
+        />
+      </Suspense>
+    );
+  } else if (SUPPORT_EMAIL) {
+    headerActions = <Link href={complaintHref(SUPPORT_EMAIL, listing.id)}>Пожаловаться</Link>;
+  }
 
   return (
     <main className={styles.listing__page}>
       <ListingHeader
         title={details.title}
         photos={details.photos}
+        statusLabel={archived ? ARCHIVED_LISTING_LABEL : undefined}
+        actions={headerActions}
         onBack={() => navigate(searchDestination(location.state))}
       />
       {savedCollection.error && (
@@ -89,6 +137,7 @@ export default function ListingRoute(): JSX.Element {
         saved={saved.saved}
         saveDisabled={saved.disabled}
         contactDisabled={!authorId || (user.status === UserStatus.Logged && user.id === authorId)}
+        contactHidden={archived}
         onContact={() => {
           if (authorId) {
             message(authorId, true);

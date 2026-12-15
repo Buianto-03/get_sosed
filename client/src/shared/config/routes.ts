@@ -16,6 +16,11 @@ export enum RoutePattern {
   Profile = '/profile',
   ProfileEdit = '/profile/edit',
   Messages = '/messages',
+  Privacy = '/privacy',
+  Terms = '/terms',
+  VerifyEmail = '/verify-email',
+  ForgotPassword = '/forgot-password',
+  ResetPassword = '/reset-password',
 }
 
 export const routes = {
@@ -23,6 +28,8 @@ export const routes = {
   listings: RoutePattern.Listings,
   listingDetails: (listingId: string | number): string =>
     `/listings/${positiveId(listingId, 'listingId')}`,
+  listingEdit: (listingId: string | number): string =>
+    `/listings/${positiveId(listingId, 'listingId')}/edit`,
   listingCreate: RoutePattern.ListingCreate,
   about: RoutePattern.About,
   signIn: RoutePattern.SignIn,
@@ -30,6 +37,11 @@ export const routes = {
   profile: RoutePattern.Profile,
   profileEdit: RoutePattern.ProfileEdit,
   messages: RoutePattern.Messages,
+  privacy: RoutePattern.Privacy,
+  terms: RoutePattern.Terms,
+  verifyEmail: RoutePattern.VerifyEmail,
+  forgotPassword: RoutePattern.ForgotPassword,
+  resetPassword: RoutePattern.ResetPassword,
   messageThread: (receiverId: string | number): string =>
     `/messages/${positiveId(receiverId, 'receiverId')}`,
 } as const;

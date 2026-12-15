@@ -1,0 +1,25 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.delete_account {
+  display: grid;
+  min-width: 0;
+  gap: tokens.$space-4;
+}
+
+.delete_account__text {
+  margin: 0;
+  color: tokens.$color-muted;
+  line-height: tokens.$line-height-normal;
+}
+
+.delete_account__form {
+  display: grid;
+  gap: tokens.$space-4;
+}
+
+.delete_account__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: tokens.$space-3;
+}

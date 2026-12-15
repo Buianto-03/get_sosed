@@ -1,5 +1,6 @@
 import type { Transaction } from 'sequelize';
 import { Op } from 'sequelize';
+import crypto = require('crypto');
 import fs = require('fs/promises');
 import sharp = require('sharp');
 
@@ -135,6 +136,10 @@ class PublishListingService {
     if (!Array.isArray(files) || files.length < 1 || files.length > 10) {
       throw invalid('Add 1–10 photos');
     }
+    return this.convertPhotos(files);
+  }
+
+  async convertPhotos(files: Express.Multer.File[]) {
     const images = [];
     for (const file of files) {
       if (
@@ -193,9 +198,13 @@ class PublishListingService {
     });
   }
 
-  createPhotoPaths(listingId: number, index: number) {
-    const directory = `./public/images/listings/listing-${listingId}`;
-    const fileName = `photo-${index}.webp`;
+  getPhotoDirectory(listingId: number) {
+    return `./public/images/listings/listing-${listingId}`;
+  }
+
+  createPhotoPaths(listingId: number) {
+    const directory = this.getPhotoDirectory(listingId);
+    const fileName = `${crypto.randomUUID()}.webp`;
     return {
       directory,
       filePath: `${directory}/${fileName}`,
@@ -203,16 +212,20 @@ class PublishListingService {
     };
   }
 
+  // createdFiles receives every path before it is written, so a caller can
+  // remove partial files when the transaction fails.
   async saveListingPhotos(
     listingId: number,
     images: Buffer[],
     directory: string,
     transaction: Transaction,
+    createdFiles: string[] = [],
   ) {
     await fs.mkdir(directory, { recursive: true });
-    for (let index = 0; index < images.length; index += 1) {
-      const photo = this.createPhotoPaths(listingId, index);
-      await fs.writeFile(photo.filePath, images[index]);
+    for (const image of images) {
+      const photo = this.createPhotoPaths(listingId);
+      createdFiles.push(photo.filePath);
+      await fs.writeFile(photo.filePath, image);
       await this.listingPhoto.create(
         { listingId, photo: photo.url },
         { transaction },
@@ -247,7 +260,7 @@ class PublishListingService {
           userId,
           transaction,
         );
-        directory = this.createPhotoPaths(listing.id, 0).directory;
+        directory = this.getPhotoDirectory(listing.id);
         await this.saveListingPhotos(listing.id, images, directory, transaction);
         return this.getPublishedListing(listing.id, transaction);
       });

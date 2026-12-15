@@ -14,11 +14,10 @@ afterEach(() => {
 });
 
 it.each([
-  ['listings', (options: ReadOptions) => listingService.getListings(options)],
   [
     'search',
     (options: ReadOptions) =>
-      listingService.getFilteredListings(
+      listingService.getFilteredListingsPage(
         {
           city: '',
           district: '',
@@ -29,12 +28,14 @@ it.each([
           roomsTo: 0,
           tags: [],
         },
+        1,
+        8,
         options,
       ),
   ],
   ['detail', (options: ReadOptions) => listingService.getListingById(7, options)],
   ['tags', (options: ReadOptions) => listingService.getTagsBySearch('', options)],
-  ['own listings', (options: ReadOptions) => listingService.getMine(1, 12, options)],
+  ['own listings', (options: ReadOptions) => listingService.getMine({ limit: 12 }, options)],
   ['saved listings', (options: ReadOptions) => listingService.getLikedListings(options)],
   ['top listings', (options: ReadOptions) => listingService.getTopListings(options)],
   ['dialog list', (options: ReadOptions) => chatService.getChatList(1, options)],

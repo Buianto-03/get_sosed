@@ -1,0 +1,22 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.resend_verification {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: tokens.$space-2 tokens.$space-4;
+  margin-top: tokens.$space-2;
+}
+
+.resend_verification__status {
+  margin: 0;
+  font-size: tokens.$font-size-xs;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.resend_verification__status_error {
+  color: tokens.$color-danger;
+}

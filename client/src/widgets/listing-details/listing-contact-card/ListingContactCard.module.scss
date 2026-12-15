@@ -26,6 +26,10 @@
   overflow-wrap: anywhere;
 }
 
+.listingContactCard__note_hidden {
+  margin-bottom: tokens.$space-5;
+}
+
 .listingContactCard__author {
   margin: tokens.$space-5 0;
 }

@@ -45,6 +45,48 @@ function parsePageValue(value: unknown) {
   return Number(value);
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+function encodeCursor(listing: { id: number; createdAt: Date }) {
+  return Buffer.from(
+    JSON.stringify({ c: listing.createdAt.toISOString(), i: listing.id }),
+  ).toString('base64url');
+}
+
+function decodeCursor(cursor: unknown) {
+  if (typeof cursor !== 'string' || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw invalidPagination();
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+  } catch {
+    throw invalidPagination();
+  }
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    Array.isArray(payload) ||
+    Object.keys(payload).sort().join() !== 'c,i'
+  ) {
+    throw invalidPagination();
+  }
+  const { c, i } = payload as { c: unknown; i: unknown };
+  if (
+    typeof c !== 'string' ||
+    !ISO_DATE.test(c) ||
+    Number.isNaN(Date.parse(c)) ||
+    Date.parse(c) < 0 ||
+    new Date(c).toISOString() !== c ||
+    typeof i !== 'number' ||
+    !Number.isSafeInteger(i) ||
+    i < 1
+  ) {
+    throw invalidPagination();
+  }
+  return { c, i };
+}
+
 class ListingService {
   constructor(
     private readonly listing: typeof db.Listing,
@@ -56,9 +98,11 @@ class ListingService {
     private readonly listingTag: typeof db.ListingTags,
   ) {}
 
-  getReadIncludes(locationWhere?: WhereOptions<LocationAttributes>): IncludeOptions[] {
+  getReadIncludes(
+    locationWhere?: WhereOptions<LocationAttributes>,
+  ): IncludeOptions[] {
     return [
-      { model: this.user, as: 'user', attributes: ['id', 'name', 'email'] },
+      { model: this.user, as: 'user', attributes: ['id', 'name'] },
       {
         model: this.location,
         as: 'location',
@@ -82,33 +126,58 @@ class ListingService {
 
   async getMine(
     userId: number,
-    { page = 1, limit = 12 }: { page?: unknown; limit?: unknown } = {},
+    { limit = 12, cursor }: { limit?: unknown; cursor?: unknown } = {},
   ) {
-    const currentPage = parsePageValue(page);
     const pageSize = parsePageValue(limit);
-    const offset = (currentPage - 1) * pageSize;
-    if (pageSize > 50 || !Number.isSafeInteger(offset)) {
+    if (pageSize > 50) {
       throw invalidPagination();
     }
-    const { rows, count } = await this.listing.findAndCountAll({
-      where: { userId },
-      limit: pageSize,
-      offset,
-      distinct: true,
+    const position = cursor === undefined ? null : decodeCursor(cursor);
+    const createdAt = Sequelize.fn(
+      'date_trunc',
+      'milliseconds',
+      Sequelize.col('Listing.createdAt'),
+    );
+    const where: WhereOptions<ListingAttributes> = position
+      ? {
+          [Op.and]: [
+            { userId },
+            {
+              [Op.or]: [
+                Sequelize.where(createdAt, Op.lt, position.c),
+                {
+                  [Op.and]: [
+                    Sequelize.where(createdAt, Op.eq, position.c),
+                    { id: { [Op.lt]: position.i } },
+                  ],
+                },
+              ],
+            },
+          ],
+        }
+      : { userId };
+    const total = await this.listing.count({ where: { userId } });
+    const rows = await this.listing.findAll({
+      where,
+      limit: pageSize + 1,
       order: [
-        ['createdAt', 'DESC'],
+        [
+          Sequelize.fn(
+            'date_trunc',
+            'milliseconds',
+            Sequelize.col('Listing.createdAt'),
+          ),
+          'DESC',
+        ],
         ['id', 'DESC'],
       ],
       include: this.getReadIncludes(),
     });
-    return { items: rows, total: count, page: currentPage, limit: pageSize };
-  }
-
-  async getListings() {
-    return this.listing.findAll({
-      order: [['id', 'ASC']],
-      include: this.getReadIncludes(),
-    });
+    const items = rows.slice(0, pageSize);
+    const last = items[items.length - 1];
+    const nextCursor =
+      rows.length > pageSize && last ? encodeCursor(last) : null;
+    return { items, total, limit: pageSize, nextCursor };
   }
 
   async getListingById(id: number) {
@@ -151,7 +220,9 @@ class ListingService {
   }
 
   getListingWhere(filters: Filters) {
-    const whereClause: WhereAttributeHash<ListingAttributes> = {};
+    const whereClause: WhereAttributeHash<ListingAttributes> = {
+      status: 'active',
+    };
     if (filters.priceFrom || filters.priceTo) {
       const priceRange: WhereOperators<number> = {};
       if (filters.priceFrom !== undefined) {
@@ -174,44 +245,6 @@ class ListingService {
       whereClause.rooms = roomsRange;
     }
     return whereClause;
-  }
-
-  async getListingIdsByTags(tagIds: number[]) {
-    const matches = await this.listingTag.findAll({
-      attributes: ['listingId'],
-      where: { tagId: { [Op.in]: tagIds } },
-      group: ['listingId'],
-      having: Sequelize.where(
-        Sequelize.fn('COUNT', Sequelize.fn('DISTINCT', Sequelize.col('tagId'))),
-        tagIds.length,
-      ),
-    });
-    return matches
-      .map(({ listingId }) => listingId)
-      .filter((id): id is number => id !== null);
-  }
-
-  async getFilteredListings(filters: Filters) {
-    const selectedTagIds = this.getSelectedTagIds(filters.tags);
-    const locationClause = this.getLocationWhere(filters);
-    const whereClause = this.getListingWhere(filters);
-    try {
-      if (selectedTagIds.length > 0) {
-        const listingIds = await this.getListingIdsByTags(selectedTagIds);
-        whereClause.id = { [Op.in]: listingIds };
-      }
-
-      const listings = await this.listing.findAll({
-        where: whereClause,
-        include: this.getReadIncludes(
-          Object.keys(locationClause).length ? locationClause : undefined,
-        ),
-      });
-      return listings;
-    } catch (error) {
-      console.error('Ошибка при фильтрации объявлений:', error);
-      throw error;
-    }
   }
 
   async getFilteredListingsPage(
@@ -272,6 +305,7 @@ class ListingService {
       throw invalidPagination();
     }
     return this.listing.findAll({
+      where: { status: 'active' },
       limit: pageSize,
       order: [
         ['createdAt', 'DESC'],
@@ -298,6 +332,7 @@ class ListingService {
   async getTopListingsByLikes() {
     try {
       const topListings = await this.listing.findAll({
+        where: { status: 'active' },
         attributes: [
           'id',
           'title',
@@ -307,6 +342,7 @@ class ListingService {
           'square',
           'rooms',
           'userId',
+          'status',
           'createdAt',
           'updatedAt',
           [
@@ -318,7 +354,10 @@ class ListingService {
             'likeCount',
           ],
         ],
-        order: [[Sequelize.literal('"likeCount"'), 'DESC']],
+        order: [
+          [Sequelize.literal('"likeCount"'), 'DESC'],
+          ['id', 'DESC'],
+        ],
         limit: 4,
         include: this.getReadIncludes(),
       });

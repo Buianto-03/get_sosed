@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { BackendUserT } from '@entities/session/model/authModel';
+import { UserRole, type BackendUserT } from '@entities/session/model/authModel';
 import authReducer, { clearAuth, setSession } from '@entities/session/model/authSlice';
 import { SiteHeader, type SiteHeaderProps } from './SiteHeader';
 
@@ -17,7 +17,7 @@ const memberUser: BackendUserT = {
   id: 3,
   name: 'Александр Петров',
   email: 'user@example.com',
-  roleId: 2,
+  roleId: 2, role: UserRole.User, emailVerifiedAt: '2026-01-01T00:00:00.000Z',
 };
 
 function renderHeader(

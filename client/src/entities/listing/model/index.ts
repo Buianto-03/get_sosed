@@ -1,6 +1,17 @@
 export { toListingCardData } from './listing-card';
+export {
+  ARCHIVED_LISTING_LABEL,
+  getListingMutationErrorMessage,
+  isListingArchived,
+} from './listing-management';
 export type { ListingCardData } from './listing-card';
-export { listingSchema, ListingDetailStatus } from './listingModel';
+export {
+  listingSchema,
+  ListingDetailStatus,
+  ListingMutationErrorCode,
+  ListingStatus,
+  ownListingPageSchema,
+} from './listingModel';
 export type {
   Listing,
   ListingFilters,
@@ -8,10 +19,23 @@ export type {
   ListingSearchRequest,
   ListingSearchState,
   ListingState,
+  ListingStatusResult,
+  OwnListingPage,
 } from './listingModel';
-export { selectListingSearch, selectListingState, selectSearchHasMore } from './listingSelectors';
+export {
+  selectChosenListing,
+  selectListingDetailStatus,
+  selectListingSearch,
+  selectSearchHasMore,
+} from './listingSelectors';
 export { default as listingReducer } from './listingSlice';
-export { getFilteredListingsThunk, getListingByIdThunk } from './listingThunk';
+export {
+  deleteListingThunk,
+  getFilteredListingsThunk,
+  getListingByIdThunk,
+  updateListingStatusThunk,
+  updateListingThunk,
+} from './listingThunk';
 export { SavedStatus } from './likedListingsModel';
 export type { LikedListing, SavedRoot, SavedState } from './likedListingsModel';
 export {

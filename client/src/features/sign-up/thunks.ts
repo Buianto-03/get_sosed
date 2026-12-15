@@ -1,7 +1,9 @@
-import { isAxiosError } from 'axios';
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import authService from '@entities/session/api/authService';
+import { getAuthErrorInfo, isTooManyRequests } from '@entities/session/api/authErrors';
 import { setSession } from '@entities/session/model/authSlice';
+
+const SIGN_UP_CODES = ['EMAIL_ALREADY_EXISTS', 'CONSENT_REQUIRED', 'INVALID_SIGNUP_DATA'];
 
 export const signupThunk = createAsyncThunk('auth/signup', async (formData: FormData, { dispatch, rejectWithValue }) => {
   try {
@@ -9,9 +11,12 @@ export const signupThunk = createAsyncThunk('auth/signup', async (formData: Form
     dispatch(setSession(session));
     return session;
   } catch (error) {
-    if (isAxiosError<{ code?: string }>(error) && error.response?.status === 409
-      && error.response.data?.code === 'EMAIL_ALREADY_EXISTS') {
-      return rejectWithValue('EMAIL_ALREADY_EXISTS');
+    const info = getAuthErrorInfo(error);
+    if (isTooManyRequests(info)) {
+      return rejectWithValue('TOO_MANY_REQUESTS');
+    }
+    if (info.code && SIGN_UP_CODES.includes(info.code)) {
+      return rejectWithValue(info.code);
     }
     throw error;
   }

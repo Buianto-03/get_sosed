@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom';
 import { routes } from '@shared/config/routes';
 import { getAuthenticationPath } from '@shared/lib/navigation/safe-return-to';
@@ -12,7 +12,7 @@ interface HeaderNavLinkProps {
   onSelect: () => void;
 }
 
-export function HeaderNavLink({
+function HeaderNavLinkView({
   page,
   label,
   mobile = false,
@@ -40,3 +40,5 @@ export function HeaderNavLink({
     </NavLink>
   );
 }
+
+export const HeaderNavLink = memo(HeaderNavLinkView);

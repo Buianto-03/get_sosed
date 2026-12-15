@@ -10,8 +10,33 @@ interface AuthBridge {
   onUnauthorized: () => void;
 }
 
+export const MAX_REFRESH_RETRY_MS = 30_000;
+
+// Thrown by the refresh request on 429: the session stays, the request is not a logout.
+export class RefreshRateLimitedError extends Error {
+  constructor(public readonly retryAfterMs: number) {
+    super('Refresh rate limited');
+    this.name = 'RefreshRateLimitedError';
+  }
+}
+
 let authBridge: AuthBridge | undefined;
 let refreshPromise: Promise<string> | undefined;
+
+async function refreshWithRateLimitRetry(bridge: AuthBridge): Promise<string> {
+  try {
+    return await bridge.refreshAccessToken();
+  } catch (error) {
+    if (!(error instanceof RefreshRateLimitedError)) {
+      throw error;
+    }
+    const delay = Math.min(Math.max(error.retryAfterMs, 0), MAX_REFRESH_RETRY_MS);
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, delay);
+    });
+    return bridge.refreshAccessToken();
+  }
+}
 
 export function configureApiAuth(bridge: AuthBridge): void {
   authBridge = bridge;
@@ -34,7 +59,15 @@ axiosInstance.interceptors.response.use(
     if (isRequestCanceled(error) || previousRequest?.signal?.aborted) {
       return Promise.reject(new CanceledError('Request canceled'));
     }
-    if (error.response?.status !== 403 || !previousRequest || previousRequest.sent || !authBridge) {
+    const responseCode = (error.response?.data as { code?: unknown } | undefined)?.code;
+    // Refresh only on the token 403, which carries no application error code.
+    if (
+      error.response?.status !== 403 ||
+      responseCode !== undefined ||
+      !previousRequest ||
+      previousRequest.sent ||
+      !authBridge
+    ) {
       return Promise.reject(error);
     }
 
@@ -42,10 +75,11 @@ axiosInstance.interceptors.response.use(
     let accessToken: string;
     try {
       const bridge = authBridge;
-      refreshPromise ??= bridge
-        .refreshAccessToken()
+      refreshPromise ??= refreshWithRateLimitRetry(bridge)
         .catch((refreshError: unknown) => {
-          bridge.onUnauthorized();
+          if (!(refreshError instanceof RefreshRateLimitedError)) {
+            bridge.onUnauthorized();
+          }
           throw refreshError;
         })
         .finally(() => {

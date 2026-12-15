@@ -25,6 +25,8 @@ services:
   server:
     build:
       context: ./server
+    # Longer than SHUTDOWN_TIMEOUT_MS in server/src/server.ts.
+    stop_grace_period: 15s
     environment:
       DB_USER_PROD: learner
       DB_PASS_PROD: training-only
@@ -33,11 +35,28 @@ services:
       ACCESS_TOKEN_SECRET: local-training-access
       REFRESH_TOKEN_SECRET: local-training-refresh
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8082}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@localhost}
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'
+      SMTP_FROM: ${SMTP_FROM:-Get Sosed <noreply@localhost>}
+      TRUST_PROXY_HOPS: '1'
+    depends_on:
+      - mailpit
     volumes:
       - uploads_data:/app/public/images
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+
   client:
     build:
       context: ./client
+    # nginx resolves the "server" upstream at startup.
+    depends_on:
+      - server
     ports:
       - "127.0.0.1:8082:80"
 
