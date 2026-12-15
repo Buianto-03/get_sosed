@@ -33,7 +33,10 @@ function fillSignUp(): void {
   fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), { target: { value: 'Анна' } });
   fireEvent.change(screen.getByLabelText(/^Повторите пароль/), { target: { value: 'password1' } });
 }
-const consentBox = (): HTMLElement => screen.getByRole('checkbox', { name: /Я принимаю условия/ });
+const termsBox = (): HTMLElement =>
+  screen.getByRole('checkbox', { name: /Принимаю пользовательское соглашение/ });
+const consentBox = (): HTMLElement =>
+  screen.getByRole('checkbox', { name: /Даю согласие на обработку/ });
 
 beforeEach(() => {
   store.dispatch(clearAuth());
@@ -44,32 +47,50 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('requires consent, links to the legal pages and does not send without it', () => {
+it('requires both agreements, links to the legal pages and does not send without them', () => {
   const post = vi.spyOn(axiosInstance, 'post');
   open('/sign-up');
   fillSignUp();
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
-  expect(screen.getByText('Подтвердите согласие, чтобы зарегистрироваться.')).toBeInTheDocument();
-  expect(consentBox()).toHaveFocus();
+  expect(
+    screen.getByText('Примите пользовательское соглашение, чтобы зарегистрироваться.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText('Дайте согласие на обработку персональных данных, чтобы зарегистрироваться.'),
+  ).toBeInTheDocument();
+  expect(termsBox()).toHaveFocus();
   expect(post).not.toHaveBeenCalled();
-  expect(screen.getByRole('link', { name: 'Условия использования' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Пользовательское соглашение' })).toHaveAttribute(
     'href',
     '/terms',
   );
-  expect(screen.getByRole('link', { name: 'Политика конфиденциальности' })).toHaveAttribute(
-    'href',
-    '/privacy',
-  );
+  expect(
+    screen.getByRole('link', { name: 'Согласие на обработку персональных данных' }),
+  ).toHaveAttribute('href', '/consent');
+  expect(
+    screen.getByRole('link', { name: 'Политика обработки персональных данных' }),
+  ).toHaveAttribute('href', '/privacy');
+});
+
+it('does not send when only the terms are accepted', () => {
+  const post = vi.spyOn(axiosInstance, 'post');
+  open('/sign-up');
+  fillSignUp();
+  fireEvent.click(termsBox());
+  fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+  expect(consentBox()).toHaveFocus();
+  expect(post).not.toHaveBeenCalled();
 });
 
 it.each([
-  [{ status: 400, data: { code: 'CONSENT_REQUIRED' } }, 'принять условия'],
+  [{ status: 400, data: { code: 'CONSENT_REQUIRED' } }, 'принять пользовательское соглашение'],
   [{ status: 400, data: { code: 'INVALID_SIGNUP_DATA' } }, 'Проверьте имя, email и пароль'],
   [{ status: 429, data: { code: 'TOO_MANY_REQUESTS' } }, 'Слишком много попыток регистрации'],
 ])('maps sign-up error %j to a Russian message', async (response, text) => {
   vi.spyOn(axiosInstance, 'post').mockRejectedValue({ isAxiosError: true, response });
   open('/sign-up');
   fillSignUp();
+  fireEvent.click(termsBox());
   fireEvent.click(consentBox());
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(text);

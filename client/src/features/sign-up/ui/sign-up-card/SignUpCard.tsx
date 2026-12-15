@@ -27,9 +27,12 @@ interface SignUpCardProps {
   errors?: Partial<Record<keyof SignUpValues, string>>;
   feedback?: SignUpFeedback;
   loading?: boolean;
+  terms: boolean;
+  termsError?: string;
   consent: boolean;
   consentError?: string;
   onChange: (field: keyof SignUpValues, value: string) => void;
+  onTermsChange: (terms: boolean) => void;
   onConsentChange: (consent: boolean) => void;
   onSubmit: () => void;
   onSignIn: () => void;
@@ -41,9 +44,12 @@ export function SignUpCard({
   errors = {},
   feedback,
   loading = false,
+  terms,
+  termsError,
   consent,
   consentError,
   onChange,
+  onTermsChange,
   onConsentChange,
   onSubmit,
   onSignIn,
@@ -121,8 +127,26 @@ export function SignUpCard({
           />
           <div>
             <Checkbox
+              id={`${id}-terms`}
+              label="Принимаю пользовательское соглашение"
+              required
+              checked={terms}
+              error={termsError}
+              disabled={loading}
+              aria-describedby={`${id}-terms-links`}
+              onChange={(event) => onTermsChange(event.target.checked)}
+            />
+            <p id={`${id}-terms-links`} className={styles.signUpCard__consentLinks}>
+              Читать:{' '}
+              <Link to={routes.terms} target="_blank" rel="noopener noreferrer">
+                Пользовательское соглашение
+              </Link>
+            </p>
+          </div>
+          <div>
+            <Checkbox
               id={`${id}-consent`}
-              label="Я принимаю условия использования и политику конфиденциальности"
+              label="Даю согласие на обработку персональных данных"
               required
               checked={consent}
               error={consentError}
@@ -132,12 +156,12 @@ export function SignUpCard({
             />
             <p id={`${id}-consent-links`} className={styles.signUpCard__consentLinks}>
               Читать:{' '}
-              <Link to={routes.terms} target="_blank" rel="noopener noreferrer">
-                Условия использования
+              <Link to={routes.consent} target="_blank" rel="noopener noreferrer">
+                Согласие на обработку персональных данных
               </Link>
               {' · '}
               <Link to={routes.privacy} target="_blank" rel="noopener noreferrer">
-                Политика конфиденциальности
+                Политика обработки персональных данных
               </Link>
             </p>
           </div>

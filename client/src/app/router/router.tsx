@@ -26,6 +26,7 @@ const ListingEditRoute = React.lazy(
 );
 const PrivacyPage = React.lazy(() => import('@pages/legal/ui/privacy-page/PrivacyPage'));
 const TermsPage = React.lazy(() => import('@pages/legal/ui/terms-page/TermsPage'));
+const ConsentPage = React.lazy(() => import('@pages/legal/ui/consent-page/ConsentPage'));
 const VerifyEmailPage = React.lazy(
   () => import('@pages/verify-email/ui/verify-email-route/VerifyEmailRoute'),
 );
@@ -130,6 +131,10 @@ export const appRouteObjects: RouteObject[] = [
       {
         path: RoutePattern.Terms,
         element: <TermsPage />,
+      },
+      {
+        path: RoutePattern.Consent,
+        element: <ConsentPage />,
       },
       {
         path: RoutePattern.VerifyEmail,

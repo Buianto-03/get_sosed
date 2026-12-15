@@ -37,6 +37,7 @@ describe('application routes', () => {
   it('registers the legal pages and the root error element', () => {
     expect(matchedLeaf('/privacy')).toBe(RoutePattern.Privacy);
     expect(matchedLeaf('/terms')).toBe(RoutePattern.Terms);
+    expect(matchedLeaf('/consent')).toBe(RoutePattern.Consent);
     expect(appRouteObjects[0].errorElement).toBeTruthy();
   });
 

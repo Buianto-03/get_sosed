@@ -42,7 +42,8 @@ function fillSignUp(): void {
   fillSignIn();
   fireEvent.change(screen.getByRole('textbox', { name: 'Имя' }), { target: { value: 'Анна' } });
   fireEvent.change(screen.getByLabelText(/^Повторите пароль/), { target: { value: 'password1' } });
-  fireEvent.click(screen.getByRole('checkbox', { name: /Я принимаю условия/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Принимаю пользовательское соглашение/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Даю согласие на обработку/ }));
 }
 beforeEach(() => {
   store.dispatch(clearAuth());

@@ -23,6 +23,7 @@ export function SignUpForm(): JSX.Element {
     password: '',
     confirmPassword: '',
   });
+  const [terms, setTerms] = useState(false);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<SignUpErrors>({});
   const [error, setError] = useState('');
@@ -33,7 +34,7 @@ export function SignUpForm(): JSX.Element {
     if (submitting.current) {
       return;
     }
-    const nextErrors = validateSignUp(values, consent);
+    const nextErrors = validateSignUp(values, { terms, consent });
     setErrors(nextErrors);
     setError('');
     if (Object.keys(nextErrors).length) {
@@ -70,8 +71,11 @@ export function SignUpForm(): JSX.Element {
         errors={errors}
         feedback={error ? { message: error, variant: AlertVariant.Error } : undefined}
         loading={loading}
+        terms={terms}
+        termsError={errors.terms}
         consent={consent}
         consentError={errors.consent}
+        onTermsChange={setTerms}
         onConsentChange={setConsent}
         onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
         onSubmit={() => {

@@ -1,0 +1,29 @@
+@use '../../../../shared/styles/tokens' as tokens;
+
+.legal_section {
+  display: grid;
+  gap: tokens.$space-3;
+  scroll-margin-top: tokens.$space-16;
+}
+
+.legal_section__body {
+  display: grid;
+  gap: tokens.$space-3;
+  color: tokens.$color-ink;
+  line-height: tokens.$line-height-relaxed;
+
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: tokens.$space-2;
+    padding-left: tokens.$space-6;
+  }
+
+  a {
+    color: tokens.$color-accent;
+  }
+}
