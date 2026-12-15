@@ -6,7 +6,7 @@ import { getAuthErrorInfo, isTooManyRequests } from '@entities/session/api/authE
 import { ResendStatus, UserStatus, resendMessages } from '@entities/session/model/authModel';
 import { selectIsLoggedIn, selectUserStatus } from '@entities/session/model/authSelectors';
 import { refreshSessionThunk } from '@entities/session/model/authThunk';
-import { useResendVerification } from '@entities/session/model/useResendVerification';
+import { useResendVerification } from '@entities/session/model/use-resend-verification';
 import { routes } from '@shared/config/routes';
 import { Alert, AlertVariant } from '@shared/ui/feedback/Alert';
 import { Button } from '@shared/ui/button/Button';

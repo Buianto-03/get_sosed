@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import authReducer, { clearAuth, setSession, updateUser } from './authSlice';
-import { UserRole, UserStatus } from './authModel';
+import { REFRESH_RATE_LIMITED, UserRole, UserStatus, type AuthState } from './authModel';
+import { checkAuthThunk, refreshSessionThunk } from './authThunk';
 
 describe('authSlice', () => {
   it('accepts login and clears the user on logout', () => {
@@ -48,5 +49,41 @@ describe('authSlice', () => {
       updateUser({ ...user, name: 'Renamed', UserProfile: { ...user.UserProfile, habits: [] } }),
     );
     expect(habits.user).not.toBe(renamed.user);
+  });
+
+  describe('rateLimited', () => {
+    const user = { id: 1, name: 'T', email: 't@example.com', roleId: 1, role: UserRole.User, emailVerifiedAt: null };
+    const session = { accessToken: 'token', user };
+    const limited: AuthState = {
+      accessToken: '',
+      user: { status: UserStatus.Guest },
+      rateLimited: true,
+    };
+
+    it('is set when the startup refresh stays rate limited', () => {
+      const state = authReducer(
+        undefined,
+        checkAuthThunk.rejected(null, 'id', undefined, REFRESH_RATE_LIMITED),
+      );
+      expect(state.rateLimited).toBe(true);
+    });
+
+    it('is cleared by setSession', () => {
+      expect(authReducer(limited, setSession(session)).rateLimited).toBe(false);
+    });
+
+    it('is cleared by clearAuth', () => {
+      expect(authReducer(limited, clearAuth()).rateLimited).toBe(false);
+    });
+
+    it('is cleared by checkAuthThunk.fulfilled', () => {
+      const state = authReducer(limited, checkAuthThunk.fulfilled(session, 'id', undefined));
+      expect(state.rateLimited).toBe(false);
+    });
+
+    it('is cleared by refreshSessionThunk.fulfilled', () => {
+      const state = authReducer(limited, refreshSessionThunk.fulfilled(session, 'id', undefined));
+      expect(state.rateLimited).toBe(false);
+    });
   });
 });

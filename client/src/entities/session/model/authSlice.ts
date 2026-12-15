@@ -1,13 +1,14 @@
 import { createSlice } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import {
+  REFRESH_RATE_LIMITED,
   UserStatus,
   type AuthState,
   type AuthSchemaT,
   type BackendUserT,
   type UserT,
 } from './authModel';
-import { REFRESH_RATE_LIMITED, checkAuthThunk, refreshSessionThunk } from './authThunk';
+import { checkAuthThunk, refreshSessionThunk } from './authThunk';
 
 function isSameData(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) {
@@ -49,6 +50,7 @@ export const authSlice = createSlice({
   reducers: {
     setSession: (state, action: PayloadAction<AuthSchemaT>) => {
       state.accessToken = action.payload.accessToken;
+      state.rateLimited = false;
       setLoggedUser(state, action.payload.user);
     },
     updateUser: (state, action: PayloadAction<BackendUserT>) => {
@@ -61,16 +63,19 @@ export const authSlice = createSlice({
     },
     clearAuth: (state) => {
       state.accessToken = '';
+      state.rateLimited = false;
       state.user = { status: UserStatus.Guest };
     },
   },
   extraReducers: (builder) => {
     builder.addCase(checkAuthThunk.fulfilled, (state, action) => {
       state.accessToken = action.payload.accessToken;
+      state.rateLimited = false;
       setLoggedUser(state, action.payload.user);
     });
     builder.addCase(refreshSessionThunk.fulfilled, (state, action) => {
       state.accessToken = action.payload.accessToken;
+      state.rateLimited = false;
       setLoggedUser(state, action.payload.user);
     });
     builder.addCase(checkAuthThunk.rejected, (state, action) => {

@@ -21,36 +21,39 @@ export function useEditableListing(
   const known = cached !== null && cached.id === listingId ? cached : null;
   const knownRef = useRef(known);
   knownRef.current = known;
-  const [state, setState] = useState<{ status: EditableListingStatus; listing: Listing | null }>(
-    () => {
-      if (listingId === null) {
-        return { status: EditableListingStatus.NotFound, listing: null };
-      }
-      return known
-        ? { status: EditableListingStatus.Ready, listing: known }
-        : { status: EditableListingStatus.Loading, listing: null };
-    },
-  );
-  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{
+    forId: number | null;
+    status: EditableListingStatus;
+    listing: Listing | null;
+  }>(() => {
+    if (listingId === null) {
+      return { forId: null, status: EditableListingStatus.NotFound, listing: null };
+    }
+    return known
+      ? { forId: listingId, status: EditableListingStatus.Ready, listing: known }
+      : { forId: listingId, status: EditableListingStatus.Loading, listing: null };
+  });
+  const [attemptState, setAttemptState] = useState({ forId: listingId, attempt: 0 });
+  const attempt = attemptState.forId === listingId ? attemptState.attempt : 0;
 
   useEffect(() => {
     if (listingId === null) {
-      setState({ status: EditableListingStatus.NotFound, listing: null });
+      setState({ forId: null, status: EditableListingStatus.NotFound, listing: null });
       return undefined;
     }
     const stored = knownRef.current;
     if (stored && attempt === 0) {
-      setState({ status: EditableListingStatus.Ready, listing: stored });
+      setState({ forId: listingId, status: EditableListingStatus.Ready, listing: stored });
       return undefined;
     }
     let active = true;
     const controller = new AbortController();
-    setState({ status: EditableListingStatus.Loading, listing: null });
+    setState({ forId: listingId, status: EditableListingStatus.Loading, listing: null });
     listingService
       .getListingById(listingId, { signal: controller.signal })
       .then((listing) => {
         if (active) {
-          setState({ status: EditableListingStatus.Ready, listing });
+          setState({ forId: listingId, status: EditableListingStatus.Ready, listing });
         }
       })
       .catch((error: unknown) => {
@@ -59,6 +62,7 @@ export function useEditableListing(
         }
         const notFound = isAxiosError(error) && error.response?.status === 404;
         setState({
+          forId: listingId,
           status: notFound ? EditableListingStatus.NotFound : EditableListingStatus.Error,
           listing: null,
         });
@@ -69,5 +73,15 @@ export function useEditableListing(
     };
   }, [listingId, attempt]);
 
-  return { ...state, retry: () => setAttempt((value) => value + 1) };
+  const retry = (): void => setAttemptState({ forId: listingId, attempt: attempt + 1 });
+  if (state.forId !== listingId) {
+    // The state still belongs to the previous id; never expose it for the new one.
+    if (listingId === null) {
+      return { status: EditableListingStatus.NotFound, listing: null, retry };
+    }
+    return known
+      ? { status: EditableListingStatus.Ready, listing: known, retry }
+      : { status: EditableListingStatus.Loading, listing: null, retry };
+  }
+  return { status: state.status, listing: state.listing, retry };
 }

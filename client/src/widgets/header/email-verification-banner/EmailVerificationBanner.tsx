@@ -5,7 +5,7 @@ import {
   selectUserStatus,
 } from '@entities/session/model/authSelectors';
 import { ResendStatus, resendMessages, UserStatus } from '@entities/session/model/authModel';
-import { useResendVerification } from '@entities/session/model/useResendVerification';
+import { useResendVerification } from '@entities/session/model/use-resend-verification';
 import { Button, ButtonSize, ButtonVariant } from '@shared/ui/button/Button';
 import { readUnverifiedHint, writeUnverifiedHint } from './helper';
 import styles from './EmailVerificationBanner.module.scss';

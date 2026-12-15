@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorPage } from './ErrorPage';
+import { CHUNK_RELOAD_COOLDOWN_MS } from './helper';
 
 function renderThrowing(error: Error): void {
   const Thrower = (): JSX.Element => {
@@ -45,6 +46,27 @@ describe('ErrorPage', () => {
     renderThrowing(chunkError);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.getAllByRole('button', { name: 'Обновить страницу' }).length).toBeGreaterThan(0);
+  });
+
+  it('allows another reload once the cooldown has passed', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const chunkError = new Error('Failed to fetch dynamically imported module: /assets/a.js');
+    renderThrowing(chunkError);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(1_000_000 + CHUNK_RELOAD_COOLDOWN_MS - 1);
+    renderThrowing(chunkError);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(1_000_000 + CHUNK_RELOAD_COOLDOWN_MS);
+    renderThrowing(chunkError);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats an unparsable stored attempt as no attempt', () => {
+    window.sessionStorage.setItem('chunk-reload-attempted', 'garbage');
+    renderThrowing(new Error('ChunkLoadError: Loading chunk 3 failed'));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('does not loop when sessionStorage is unavailable', () => {

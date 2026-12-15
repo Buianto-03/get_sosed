@@ -2,9 +2,11 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import authService from '../api/authService';
 import { getAuthErrorInfo } from '../api/authErrors';
 
-export const STARTUP_RETRY_CAP_MS = 30_000;
-export const STARTUP_RETRY_DEFAULT_MS = 1_000;
-export const REFRESH_RATE_LIMITED = 'TOO_MANY_REQUESTS';
+import {
+  REFRESH_RATE_LIMITED,
+  STARTUP_RETRY_CAP_MS,
+  STARTUP_RETRY_DEFAULT_MS,
+} from './authModel';
 
 // Keeps the current session when refreshing fails; only a success updates the user.
 export const refreshSessionThunk = createAsyncThunk('auth/refreshSession', () =>

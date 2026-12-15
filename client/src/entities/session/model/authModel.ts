@@ -105,3 +105,7 @@ export const signUpSchema = z.object({
 });
 
 export type SignUpSchemaT = z.infer<typeof signUpSchema>;
+
+export const STARTUP_RETRY_CAP_MS = 30_000;
+export const STARTUP_RETRY_DEFAULT_MS = 1_000;
+export const REFRESH_RATE_LIMITED = 'TOO_MANY_REQUESTS';

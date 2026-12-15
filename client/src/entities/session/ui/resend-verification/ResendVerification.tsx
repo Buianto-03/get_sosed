@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button, ButtonSize, ButtonVariant } from '@shared/ui/button/Button';
 import { ResendStatus, resendMessages } from '../../model/authModel';
-import { useResendVerification } from '../../model/useResendVerification';
+import { useResendVerification } from '../../model/use-resend-verification';
 import styles from './ResendVerification.module.scss';
 
 // Inline "send the verification letter again" action for places that report
