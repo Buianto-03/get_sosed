@@ -5,20 +5,31 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { Op } = require('sequelize');
 
-function load(file, dependencies, logs = [], timers = {}) {
+// Relative requires (sibling ws modules) load in their own context with the
+// same fake timers, Date and console, so they reach every module under test.
+function load(file, dependencies, logs = [], timers = {}, cache = new Map()) {
   const filename = path.resolve(__dirname, file);
+  if (cache.has(filename)) {
+    return cache.get(filename);
+  }
   const sandbox = {
     setInterval: timers.setInterval ?? (() => ({ unref() {} })),
     clearInterval: timers.clearInterval ?? (() => {}),
     setTimeout: timers.setTimeout ?? (() => ({ unref() {} })),
+    ...(timers.Date ? { Date: timers.Date } : {}),
     module: { exports: {} },
     require(name) {
+      if (name.startsWith('./')) {
+        const sibling = path.join(path.dirname(filename), `${name}.js`);
+        return load(sibling, dependencies, logs, timers, cache);
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },
     console: { error: (...args) => logs.push(args) },
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
+  cache.set(filename, sandbox.module.exports);
   return sandbox.module.exports;
 }
 
@@ -565,4 +576,76 @@ test('a socket whose upgrade check straddled a revocation is closed on connect',
   // Deletion wins over any version.
   revoke(1, null);
   assert.deepEqual(open(1, 99).closed, [4001, 'Session revoked']);
+});
+
+test('closeAll ends every chat socket with 1001 and terminates it after 2000 ms', () => {
+  const timers = [];
+  const { connect, closeAll } = loadConnections({}, [], {
+    setTimeout: (callback, ms) => { timers.push([callback, ms]); return { unref() {} }; },
+  });
+  const sockets = [1, 1, 2].map((id) => {
+    const socket = new FakeSocket();
+    socket.close = (code, reason) => { socket.closed = [code, reason]; };
+    socket.terminate = () => { socket.terminated = true; };
+    connect(socket, {}, { id, name: `User ${id}` });
+    return socket;
+  });
+  closeAll();
+  for (const socket of sockets) {
+    assert.deepEqual(socket.closed, [1001, 'Server shutting down']);
+  }
+  assert.deepEqual(timers.map(([, ms]) => ms), [2000, 2000, 2000]);
+  timers.forEach(([callback]) => callback());
+  assert.ok(sockets.every((socket) => socket.terminated));
+});
+
+test('SET_USERS lists every open connection on connect and disconnect', () => {
+  const { connect } = loadConnections();
+  const first = new FakeSocket();
+  const second = new FakeSocket();
+  connect(first, {}, { id: 1, name: 'Anna' });
+  assert.deepEqual(first.events, [{ type: 'SET_USERS', payload: [{ id: 1, name: 'Anna' }] }]);
+  connect(second, {}, { id: 2, name: 'Boris' });
+  const both = { type: 'SET_USERS', payload: [{ id: 1, name: 'Anna' }, { id: 2, name: 'Boris' }] };
+  assert.deepEqual(first.events.at(-1), both);
+  assert.deepEqual(second.events, [both]);
+  second.close();
+  assert.deepEqual(first.events.at(-1), { type: 'SET_USERS', payload: [{ id: 1, name: 'Anna' }] });
+  assert.equal(second.events.length, 1);
+});
+
+test('unknown action types get no response and invalid JSON gets a generic CHAT_ERROR', async () => {
+  const calls = [];
+  const record = (name) => async (...args) => { calls.push([name, ...args]); return []; };
+  const { connect } = loadConnections({
+    chatService: { getMessages: record('getMessages'), sendMessage: record('sendMessage'), getHistoryPage: record('page') },
+    ownUserService: { isEmailVerified: record('isEmailVerified') },
+  });
+  const socket = new FakeSocket();
+  connect(socket, {}, { id: 1, name: 'Anna' });
+  socket.events.length = 0;
+  for (const type of ['UNKNOWN', 'toString', 'constructor', '__proto__', 'hasOwnProperty', ['ADD_MESSAGE'], ['INITIALIZE'], 5, null, undefined]) {
+    await socket.receive({ type, payload: { receiverId: 2, requestId: 'r-1', text: 'Hi' } });
+  }
+  assert.deepEqual(socket.events, []);
+  assert.deepEqual(calls, []);
+  await socket.handlers.get('message')(Buffer.from('not json'));
+  assert.deepEqual(socket.events, [{ type: 'CHAT_ERROR', receiverId: 0, payload: 'Не удалось выполнить запрос чата.' }]);
+});
+
+test('connect remembers revocations for 60 seconds using the current time', () => {
+  let now = 1_000_000;
+  const { connect, closeUserConnections } = loadConnections({}, [], { Date: { now: () => now } });
+  const open = () => {
+    const socket = new FakeSocket();
+    socket.close = (code, reason) => { socket.closed = [code, reason]; };
+    socket.terminate = () => {};
+    connect(socket, {}, { id: 1, name: 'Anna' }, 1);
+    return socket;
+  };
+  closeUserConnections(1, 2);
+  now += 59_999;
+  assert.deepEqual(open().closed, [4001, 'Session revoked']);
+  now += 1;
+  assert.equal(open().closed, undefined);
 });
