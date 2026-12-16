@@ -1,3 +1,5 @@
+import type { AppConfig } from '../types/config';
+
 const TOKEN_SECRETS = ['ACCESS_TOKEN_SECRET', 'REFRESH_TOKEN_SECRET'];
 
 // config/database.js reads the *_PROD variables when NODE_ENV=production.
@@ -27,4 +29,17 @@ const assertEnv = (env: NodeJS.ProcessEnv = process.env) => {
   }
 };
 
-export = { getMissingEnv, assertEnv };
+// Reads the environment once; call after `assertEnv` so the secrets exist.
+const loadConfig = (env: NodeJS.ProcessEnv = process.env): AppConfig => {
+  const trustProxyHops = Number(env.TRUST_PROXY_HOPS ?? 0);
+  return {
+    accessTokenSecret: env.ACCESS_TOKEN_SECRET as string,
+    refreshTokenSecret: env.REFRESH_TOKEN_SECRET as string,
+    publicUrl: env.PUBLIC_URL?.trim() || undefined,
+    trustProxyHops: Number.isInteger(trustProxyHops) ? trustProxyHops : 0,
+    isProduction: env.NODE_ENV === 'production',
+    port: env.PORT || 3000,
+  };
+};
+
+export = { getMissingEnv, assertEnv, loadConfig };
