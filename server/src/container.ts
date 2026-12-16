@@ -120,7 +120,7 @@ function createContainer(config: AppConfig) {
     imageProcessor,
     photoStorage,
   );
-  const loginService = new LoginService(User, ownUserService);
+  const loginService = new LoginService(User, ownUserService, passwordService);
   const accountService = new AccountService(
     sequelize,
     User,

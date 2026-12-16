@@ -47,11 +47,12 @@ function setup({ found = true, matches = true, failure, roleName = 'User' } = {}
       }),
     };
   } };
-  const exported = loadModule('../build/src/service/loginService.js', {
-    bcrypt: { compare: async (...args) => { calls.push(['compare', ...args]); return matches; } },
-  });
+  const exported = loadModule('../build/src/service/loginService.js', {});
+  const PasswordService = loadModule('../build/src/service/passwordService.js', {});
+  const bcrypt = { compare: async (...args) => { calls.push(['compare', ...args]); return matches; } };
+  const passwordService = new PasswordService(user, bcrypt, {});
   const ownUserService = createOwnUserService(user, userProfile, role);
-  return { service: new exported(user, ownUserService), calls, userProfile };
+  return { service: new exported(user, ownUserService, passwordService), calls, userProfile };
 }
 const body = { email: 'anna@example.invalid', password: 'password1' };
 

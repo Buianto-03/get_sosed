@@ -1,8 +1,7 @@
-import bcrypt = require('bcrypt');
-
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 import OwnUserService = require('./ownUserService');
+import PasswordService = require('./passwordService');
 
 interface LoginInput {
   email?: unknown;
@@ -17,6 +16,7 @@ class LoginService {
   constructor(
     private readonly user: typeof db.User,
     private readonly ownUserService: OwnUserService,
+    private readonly passwordService: Pick<PasswordService, 'verifyPassword'>,
   ) {}
 
   async login(body: LoginInput | null | undefined) {
@@ -41,7 +41,12 @@ class LoginService {
     if (targetUser.hashpass === null) {
       throw new Error('User password hash is missing');
     }
-    if (!(await bcrypt.compare(password, targetUser.hashpass))) {
+    if (
+      !(await this.passwordService.verifyPassword(
+        password,
+        targetUser.hashpass,
+      ))
+    ) {
       throw invalidCredentials();
     }
     // The version loaded together with the hash is the one the session must

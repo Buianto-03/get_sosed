@@ -25,7 +25,8 @@ Branch: `refactor/server-docs` — стек поверх `refactor/server-websoc
 
 ### Remaining
 - [ ] Влить PR #5–#10 и PR этапа 7 по порядку стека.
-- [ ] Не исправлялось (вне объёма рефакторинга): прямые вызовы `bcrypt` в `LoginService`/`SignupService` (описано в ARCH.md как исключение); nit'ы этапов 1, 3, 6 ниже.
+- [x] Прямые вызовы `bcrypt` в `LoginService`/`SignupService` заменены на `PasswordService` (ветка `refactor/server-password-hashing`).
+- [ ] Не исправлялось: nit'ы этапов 1, 3, 6 ниже.
 
 ## 2026-12-16 — этап 6 (разборка WebSocket)
 

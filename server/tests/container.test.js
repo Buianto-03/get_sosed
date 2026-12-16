@@ -141,7 +141,7 @@ test('container creates every service once in dependency order with the original
     instance('passwordService'), instance('emailAuthService'), instance('imageProcessor'),
     instance('photoStorage'),
   ]);
-  assert.deepEqual(args('loginService'), [db.User, instance('ownUserService')]);
+  assert.deepEqual(args('loginService'), [db.User, instance('ownUserService'), instance('passwordService')]);
   assert.deepEqual(args('accountService'), [
     db.sequelize, db.User, db.UserProfile, db.UserPhoto, db.Listing, db.ListingPhoto,
     db.ListingTags, db.Location, db.Like, db.Chat, db.EmailToken,
