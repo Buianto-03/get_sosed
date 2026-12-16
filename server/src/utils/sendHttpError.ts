@@ -1,11 +1,6 @@
 import type { Response } from 'express';
+import type { ErrorFallback } from '../types/errors';
 import AppError = require('./appError');
-
-interface ErrorFallback {
-  code: string;
-  message: string;
-  log: string;
-}
 
 // AppError 4xx is public and sent as is. Anything else is logged and answered
 // with the route fallback, so internal messages never reach the client.

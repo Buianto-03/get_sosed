@@ -1,11 +1,6 @@
 import type { Request, Response } from 'express';
+import type { ErrorFallback } from '../types/errors';
 import sendHttpError = require('./sendHttpError');
-
-interface ErrorFallback {
-  code: string;
-  message: string;
-  log: string;
-}
 
 function asyncHandler<Res extends Response>(
   handler: (req: Request, res: Res) => unknown,
