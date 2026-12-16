@@ -2,6 +2,32 @@
 
 План: `docs/server-refactor-plan.md` (согласован 2026-12-16).
 
+## 2026-12-16 — этап 5 (репозиторий объявлений и политика доступа)
+
+Branch: `refactor/server-listings` — стек поверх `refactor/server-files` (PR #5–#8 ещё открыты).
+Последний код-коммит `af9f768`; не запушено, PR не открыт.
+Исполнитель — `backend` (Sonnet), ревью — `reviewer` (Opus).
+
+### Done
+- 5.1 `a75695a` — `RoleService`, `ListingAccessPolicy`, `tests/listingAccessPolicy.test.js`.
+- 5.2 `e725eb7` — `repositories/listingRepository.ts`, `service/listingFilters.ts`.
+- 5.3 `6ebc58d` — `ListingManagementService` без зависимости от `PublishListingService`; `ARCH.md`.
+- `af9f768` — по ревью: тест на `Unknown tag ID` при редактировании.
+- Отклонения от плана: `PublishListingService` получает и `PhotoStorage`; в репозитории есть ещё `create` и `findOwnerById`; проверка тегов (`countExistingTags`) записана в обоих сервисах; из `ListingService` убран неиспользуемый `listingTag`; политика подключена уже в 5.1.
+
+### Checks
+- `npm run typecheck` — OK; `npm test` — 247 pass / 0 fail; кейсов `test(` — 247 (было 241).
+- Оба grep из «Готово, когда» — пусто.
+- Ручная: 55 HTTP-запросов (каталог с фильтрами, топ, избранное, свои объявления с курсором, создание, правка, статус, удаление, отказы 400/403/404) против сборок этапа 4 и 5 на копиях одной временной БД — ответы совпали (даты, UUID, JWT и курсор нормализованы); базы удалены.
+- Ревью: блокеров, high и medium нет.
+
+### Not run
+- Те же сценарии через UI клиента.
+- `scripts/check-listing-collections.js` на scratch-БД.
+
+### Remaining
+- [ ] Push и PR этапа 5 (база — `refactor/server-files`).
+
 ## 2026-12-16 — этап 4 (изображения и файлы)
 
 Branch: `refactor/server-files` — стек поверх `refactor/server-validation` (PR #5–#7 ещё открыты).
@@ -134,6 +160,6 @@ Branch: `dev` at `a89d640`; uncommitted: только этот журнал. К�
 - [x] Этап 2. Единая обработка ошибок HTTP — см. запись выше.
 - [x] Этап 3. Слой валидации входа — см. запись выше.
 - [x] Этап 4. Изображения и файлы — см. запись выше.
-- [ ] Этап 5. Объявления: репозиторий, фильтры, политика доступа.
+- [x] Этап 5. Объявления: репозиторий, фильтры, политика доступа — см. запись выше.
 - [ ] Этап 6. WebSocket: разборка `connection.ts`.
 - [ ] Этап 7. Документация и финальная проверка.
