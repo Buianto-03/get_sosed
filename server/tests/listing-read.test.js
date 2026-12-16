@@ -151,8 +151,17 @@ test('details return 200, 404 for absent/invalid IDs, and 500 on rejected reads'
   }
   service.getListingById = async () => { throw new Error('database unavailable'); };
   const res = response();
-  await controller.getListingById({ params: { listingId: '1' } }, res);
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args);
+  try {
+    await controller.getListingById({ params: { listingId: '1' } }, res);
+  } finally {
+    console.error = originalError;
+  }
   assert.equal(res.code, 500);
+  assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'LISTING_LOAD_FAILED', message: 'Cannot load listing' }));
+  assert.equal(logged.length, 1);
 });
 
 test('tag catalog returns stable IDs and only id/name; searching preserves all catalog entries', async () => {
@@ -191,10 +200,49 @@ test('tag endpoint accepts absent query, rejects structured query and handles se
       status(code) { this.code = code; return this; },
       json(body) { this.body = body; return this; },
     };
-    await controller.getTagsBySearch({ query }, res);
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      await controller.getTagsBySearch({ query }, res);
+    } finally {
+      console.error = originalError;
+    }
     assert.equal(res.code, expectedStatus);
+    if (expectedStatus === 400) {
+      assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'INVALID_TAG_QUERY', message: 'Query must be a string' }));
+    }
+    if (expectedStatus === 500) {
+      assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'TAGS_SEARCH_FAILED', message: 'Cannot search tags' }));
+    }
     if (!query.query) assert.equal(receivedQuery, '');
     if (query.query === '  курящ  ') assert.equal(receivedQuery, 'курящ');
+  }
+});
+
+test('liked and top listing failures return stable codes without internal details', async () => {
+  const ListingController = loadModule('../build/src/controllers/listingController.js');
+  const controller = new ListingController({
+    likedListings: async () => { throw new Error('secret sql'); },
+    getTopListingsByLikes: async () => { throw new Error('secret sql'); },
+  }, {}, {});
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    for (const [method, code, message] of [
+      ['likedListingsHandler', 'LIKED_LISTINGS_LOAD_FAILED', 'Cannot load liked listings'],
+      ['getTopListingsByLikes', 'TOP_LISTINGS_LOAD_FAILED', 'Cannot load top listings'],
+    ]) {
+      const res = {
+        locals: { user: { id: 1 } },
+        status(status) { this.code = status; return this; },
+        json(body) { this.body = body; return this; },
+      };
+      await controller[method]({}, res);
+      assert.equal(res.code, 500);
+      assert.equal(JSON.stringify(res.body), JSON.stringify({ code, message }));
+    }
+  } finally {
+    console.error = originalError;
   }
 });
 

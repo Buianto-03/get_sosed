@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 
 // Values built inside vm contexts have foreign prototypes, so compare as JSON.
@@ -14,6 +15,9 @@ function load(file, dependencies, logs = []) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
+      if (name === '../utils/asyncHandler') {
+        return loadErrorUtil('asyncHandler', sandbox.console);
+      }
       if (name === '../utils/appError') {
         return AppError;
       }

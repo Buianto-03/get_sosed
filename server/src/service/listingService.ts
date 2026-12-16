@@ -315,56 +315,44 @@ class ListingService {
   }
 
   async getTagsLikeStr(str: string) {
-    try {
-      const tags = await this.tags.findAll({
-        attributes: ['id', 'name'],
-        where: str ? { name: { [Op.iLike]: `%${str}%` } } : {},
-        order: [['id', 'ASC']],
-      });
-      return tags;
-    } catch (error) {
-      console.error('Ошибка при поиске тегов:', error);
-      throw error;
-    }
+    return this.tags.findAll({
+      attributes: ['id', 'name'],
+      where: str ? { name: { [Op.iLike]: `%${str}%` } } : {},
+      order: [['id', 'ASC']],
+    });
   }
 
   async getTopListingsByLikes() {
-    try {
-      const topListings = await this.listing.findAll({
-        where: { status: 'active' },
-        attributes: [
-          'id',
-          'title',
-          'body',
-          'price',
-          'floor',
-          'square',
-          'rooms',
-          'userId',
-          'status',
-          'createdAt',
-          'updatedAt',
-          [
-            Sequelize.literal(`(
+    return this.listing.findAll({
+      where: { status: 'active' },
+      attributes: [
+        'id',
+        'title',
+        'body',
+        'price',
+        'floor',
+        'square',
+        'rooms',
+        'userId',
+        'status',
+        'createdAt',
+        'updatedAt',
+        [
+          Sequelize.literal(`(
             SELECT COUNT(*)
             FROM "Likes"
             WHERE "Likes"."listingId" = "Listing"."id"
           )`),
-            'likeCount',
-          ],
+          'likeCount',
         ],
-        order: [
-          [Sequelize.literal('"likeCount"'), 'DESC'],
-          ['id', 'DESC'],
-        ],
-        limit: 4,
-        include: this.getReadIncludes(),
-      });
-      return topListings;
-    } catch (error) {
-      console.error('Error fetching top listings by likes:', error);
-      throw error;
-    }
+      ],
+      order: [
+        [Sequelize.literal('"likeCount"'), 'DESC'],
+        ['id', 'DESC'],
+      ],
+      limit: 4,
+      include: this.getReadIncludes(),
+    });
   }
 }
 

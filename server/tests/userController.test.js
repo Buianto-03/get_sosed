@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 
 function load(file, dependencies, logs = []) {
@@ -12,6 +13,9 @@ function load(file, dependencies, logs = []) {
     require(name) {
       if (name === '../utils/errorDetails') {
         return require('../build/src/utils/errorDetails');
+      }
+      if (name === '../utils/asyncHandler') {
+        return loadErrorUtil('asyncHandler', sandbox.console);
       }
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
@@ -168,8 +172,18 @@ test('profile server errors retain their status, hide private details and log th
   }
 });
 
+test('profile update sends any AppError 4xx as is', async () => {
+  const failure = new AppError(400, 'UNKNOWN', 'public message');
+  const { controller, logs } = setup({ editProfile: async () => { throw failure; } });
+  const res = response();
+  await controller.patchUser({ params: { userId: '7' }, body: {} }, res);
+  assert.equal(res.statusCode, 400);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code: 'UNKNOWN', message: 'public message' });
+  assert.deepEqual(logs, []);
+});
+
 test('unrecognized error codes cannot expose their messages as expected profile errors', async () => {
-  const failure = new AppError(400, 'UNKNOWN', 'private internal diagnostic');
+  const failure = new Error('private internal diagnostic');
   const { controller, logs } = setup({ editProfile: async () => { throw failure; } });
   const res = response();
   await controller.patchUser({ params: { userId: '7' }, body: {} }, res);

@@ -3,12 +3,16 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 
-function load(file) {
+function load(file, logs = []) {
   const filename = path.resolve(__dirname, file);
-  const sandbox = { module: { exports: {} }, require: (name) => {
+  const sandbox = { module: { exports: {} }, console: { error: (...args) => logs.push(args) }, require: (name) => {
     if (name === '../utils/errorDetails') {
       return require('../build/src/utils/errorDetails');
+    }
+    if (name === '../utils/asyncHandler') {
+      return loadErrorUtil('asyncHandler', sandbox.console);
     }
     if (name === '../utils/appError') {
       return require('../build/src/utils/appError');
@@ -149,6 +153,30 @@ test('failed mutations return 500, never a successful deletion', async () => {
     await controller[method]({ params: { listingId: '7' } }, res);
     assert.equal(res.code, 500);
   }
+});
+
+test('like failures return route codes, log the original error and never leak error.message', async () => {
+  const failure = new Error('secret sql');
+  const logs = [];
+  const LikeController = load('../build/src/controllers/likeController.js', logs);
+  const controller = new LikeController({
+    getLikesByListingId: async () => { throw failure; },
+    postLike: async () => { throw failure; },
+    deleteLike: async () => { throw failure; },
+  });
+  for (const [method, code, message] of [
+    ['getLikes', 'LIKES_LOAD_FAILED', 'Cannot load likes'],
+    ['setLike', 'LIKE_CREATE_FAILED', 'Cannot like listing'],
+    ['deleteLike', 'LIKE_DELETE_FAILED', 'Cannot remove like'],
+  ]) {
+    const res = response();
+    await controller[method]({ params: { listingId: '7' } }, res);
+    assert.equal(res.code, 500);
+    assert.equal(JSON.stringify(res.body), JSON.stringify({ code, message }));
+    assert.ok(!JSON.stringify(res.body).includes('secret'));
+    assert.deepEqual(logs.at(-1), [`${message}:`, failure]);
+  }
+  assert.equal(logs.length, 3);
 });
 
 test('POST like for a missing listing returns 404 LISTING_NOT_FOUND without creating a like', async () => {

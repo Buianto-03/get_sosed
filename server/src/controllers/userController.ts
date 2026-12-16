@@ -1,99 +1,81 @@
 import type { Request } from 'express';
 import type { AuthResponse } from '../types/auth';
-import errorDetails = require('../utils/errorDetails');
+import AppError = require('../utils/appError');
+import asyncHandler = require('../utils/asyncHandler');
 
 import UserService = require('../service/userService');
 import ProfileService = require('../service/profileService');
 
 const isValidId = (value: unknown) =>
   /^[1-9]\d*$/.test(String(value)) && Number.isSafeInteger(Number(value));
+
+const forbidden = () => new AppError(403, 'FORBIDDEN', 'Forbidden');
+const userNotFound = () =>
+  new AppError(404, 'USER_NOT_FOUND', 'User not found');
+
 class UserController {
   constructor(
     private readonly userService: UserService,
     private readonly profileService: ProfileService,
   ) {}
 
-  getReceiverUsers = async (req: Request, res: AuthResponse) => {
-    if (
-      !isValidId(req.params.userId) ||
-      Number(req.params.userId) !== res.locals.user.id
-    ) {
-      return res.status(403).json({ code: 'FORBIDDEN', message: 'Forbidden' });
-    }
+  getReceiverUsers = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      if (
+        !isValidId(req.params.userId) ||
+        Number(req.params.userId) !== res.locals.user.id
+      ) {
+        throw forbidden();
+      }
+      res.json(await this.userService.getReceiverUsers(res.locals.user.id));
+    },
+    {
+      code: 'CONVERSATIONS_LOAD_FAILED',
+      message: 'Cannot load conversations',
+      log: 'Cannot load conversations:',
+    },
+  );
 
-    try {
-      return res.json(
-        await this.userService.getReceiverUsers(res.locals.user.id),
-      );
-    } catch (error) {
-      console.error('Cannot load conversations:', error);
-      return res.status(500).json({
-        code: 'CONVERSATIONS_LOAD_FAILED',
-        message: 'Cannot load conversations',
-      });
-    }
-  };
-
-  getSummary = async (req: Request, res: AuthResponse) => {
-    if (!isValidId(req.params.userId)) {
-      return res
-        .status(404)
-        .json({ code: 'USER_NOT_FOUND', message: 'User not found' });
-    }
-
-    try {
+  getSummary = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      if (!isValidId(req.params.userId)) {
+        throw userNotFound();
+      }
       const user = await this.userService.getSummary(Number(req.params.userId));
       if (!user) {
-        return res
-          .status(404)
-          .json({ code: 'USER_NOT_FOUND', message: 'User not found' });
+        throw userNotFound();
       }
-      return res.json(user);
-    } catch (error) {
-      console.error('Cannot load user:', error);
-      return res
-        .status(500)
-        .json({ code: 'USER_LOAD_FAILED', message: 'Cannot load user' });
-    }
-  };
+      res.json(user);
+    },
+    {
+      code: 'USER_LOAD_FAILED',
+      message: 'Cannot load user',
+      log: 'Cannot load user:',
+    },
+  );
 
-  patchUser = async (req: Request, res: AuthResponse) => {
-    if (
-      !isValidId(req.params.userId) ||
-      Number(req.params.userId) !== res.locals.user.id
-    ) {
-      return res.status(403).json({ code: 'FORBIDDEN', message: 'Forbidden' });
-    }
-
-    try {
-      return res.json(
+  patchUser = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      if (
+        !isValidId(req.params.userId) ||
+        Number(req.params.userId) !== res.locals.user.id
+      ) {
+        throw forbidden();
+      }
+      res.json(
         await this.profileService.editProfile(
           res.locals.user.id,
           req.body,
           req.file,
         ),
       );
-    } catch (error) {
-      const details = errorDetails(error);
-      const isExpectedError =
-        (details.status === 400 && details.code === 'INVALID_PROFILE_DATA') ||
-        (details.status === 404 && details.code === 'USER_NOT_FOUND');
-      const status =
-        isExpectedError ||
-        (details.status !== undefined &&
-          details.status >= 500 &&
-          details.status < 600)
-          ? (details.status ?? 500)
-          : 500;
-      if (!isExpectedError) {
-        console.error('Cannot update profile:', error);
-      }
-      return res.status(status).json({
-        code: isExpectedError ? details.code : 'PROFILE_UPDATE_FAILED',
-        message: isExpectedError ? details.message : 'Cannot update profile',
-      });
-    }
-  };
+    },
+    {
+      code: 'PROFILE_UPDATE_FAILED',
+      message: 'Cannot update profile',
+      log: 'Cannot update profile:',
+    },
+  );
 }
 
 export = UserController;
