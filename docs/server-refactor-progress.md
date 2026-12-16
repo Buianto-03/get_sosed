@@ -2,10 +2,31 @@
 
 План: `docs/server-refactor-plan.md` (согласован 2026-12-16).
 
+## 2026-12-16 — этап 6 (разборка WebSocket)
+
+Branch: `refactor/server-websocket` — стек поверх `refactor/server-listings`; не запушено, PR не открыт.
+Исполнитель — `backend` (Opus), ревью — `reviewer` (Opus).
+
+### Done
+- 6.1–6.6: `ws/socketUtils.ts`, `revocationCache.ts`, `connectionRegistry.ts`, `messageRateLimiter.ts`, `chatActionHandlers.ts`; `connection.ts` — 119 строк; `tests/wsModules.test.js`; `server/ARCH.md` (включая строку о подписке на отзыв сессий).
+- Отклонения от плана: помощник `closeRevokedSocket`; `parseAction`, `getEcho`, `selectHandler` — свойства экспорта `chatActionHandlers`.
+
+### Checks
+- `npm run typecheck` — OK; `npm test` — 262 pass / 0 fail; кейсов `test(` — 262 (было 247).
+- Живой прогон скриптом на временной БД `sosed_stage6_scratch` (удалена): доставка в обе вкладки и получателю, история, неизвестный `type` без ответа, 21-е сообщение — `TOO_MANY_REQUESTS`, смена пароля закрывает старые вкладки с 4001, старый cookie — 401, переподключение с новым cookie, SIGTERM — 1001.
+- Ревью: блокеров и high нет; low (не исправлялись): типовые импорты в `chatActionHandlers` без `import type`, `connection.ts` у границы 120 строк.
+
+### Not run
+- Чат в UI двух браузеров, включая автоматическое переподключение клиента после смены пароля.
+
+### Remaining
+- [ ] Push и PR этапа 6 (база — `refactor/server-listings`).
+- [ ] Этап 7. Документация и финальная проверка.
+
 ## 2026-12-16 — этап 5 (репозиторий объявлений и политика доступа)
 
 Branch: `refactor/server-listings` — стек поверх `refactor/server-files` (PR #5–#8 ещё открыты).
-Последний код-коммит `af9f768`; не запушено, PR не открыт.
+Последний код-коммит `af9f768`; запушено, PR #9 в `dev`.
 Исполнитель — `backend` (Sonnet), ревью — `reviewer` (Opus).
 
 ### Done
@@ -26,7 +47,7 @@ Branch: `refactor/server-listings` — стек поверх `refactor/server-fi
 - `scripts/check-listing-collections.js` на scratch-БД.
 
 ### Remaining
-- [ ] Push и PR этапа 5 (база — `refactor/server-files`).
+- [x] PR этапа 5 — #9.
 
 ## 2026-12-16 — этап 4 (изображения и файлы)
 
@@ -161,5 +182,5 @@ Branch: `dev` at `a89d640`; uncommitted: только этот журнал. К�
 - [x] Этап 3. Слой валидации входа — см. запись выше.
 - [x] Этап 4. Изображения и файлы — см. запись выше.
 - [x] Этап 5. Объявления: репозиторий, фильтры, политика доступа — см. запись выше.
-- [ ] Этап 6. WebSocket: разборка `connection.ts`.
+- [x] Этап 6. WebSocket: разборка `connection.ts` — см. запись выше.
 - [ ] Этап 7. Документация и финальная проверка.
