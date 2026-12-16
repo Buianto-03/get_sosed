@@ -117,8 +117,6 @@ function publication(options = {}) {
   const exported = load('../build/src/service/publishListingService.js', {
     sequelize: Sequelize,
     crypto: require('node:crypto'),
-    '../../db/models': {},
-    './listingService': {},
     sharp: () => ({
       webp: () => ({
         toBuffer: async () => {
@@ -162,7 +160,7 @@ function publication(options = {}) {
       },
     },
   }, { console: { error: (...args) => logs.push(args) } });
-  const service = new exported.constructor(
+  const service = new exported(
     db.sequelize,
     db.Listing,
     db.Location,
@@ -343,13 +341,11 @@ test('publication logs cleanup failures without replacing the original photo-rec
   ]);
 });
 test('profile allowlist preserves omitted fields and rejects malformed habits and incompatible photo modes', async () => {
-  const service = load('../build/src/service/profileService.js', {
-    './ownUserService': {},
+  const service = new (load('../build/src/service/profileService.js', {
     crypto: { randomUUID: () => 'photo' },
     'fs/promises': {},
     sharp: {},
-    '../../db/models': {},
-  });
+  }))();
   assert.deepEqual(
     Object.keys(
       service.parseProfile({
@@ -386,11 +382,9 @@ test('profile allowlist preserves omitted fields and rejects malformed habits an
 });
 test('profile updates use injected models and keep all database operations in the same transaction', async () => {
   const exported = load('../build/src/service/profileService.js', {
-    './ownUserService': {},
     crypto: {},
     'fs/promises': {},
     sharp: {},
-    '../../db/models': {},
   });
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   const result = { id: 7, name: 'Anna', UserProfile: { city: 'Казань' } };
@@ -426,7 +420,7 @@ test('profile updates use injected models and keep all database operations in th
       } }];
     },
   };
-  const service = new exported.constructor(
+  const service = new exported(
     { transaction: async (callback) => callback(transaction) },
     user,
     userProfile,
@@ -440,7 +434,6 @@ test('profile updates use injected models and keep all database operations in th
 test('conversation list queries latest messages first and returns one latest row per other participant', async () => {
   const exported = load('../build/src/service/userService.js', {
     sequelize: Sequelize,
-    '../../db/models': {},
   });
   const user = {};
   const userProfile = {};
@@ -476,7 +469,7 @@ test('conversation list queries latest messages first and returns one latest row
         return rows;
       },
     };
-    const service = new exported.constructor(user, userProfile, chat);
+    const service = new exported(user, userProfile, chat);
     const result = Array.from(await service.getReceiverUsers(1));
     assert.deepEqual(result, expected);
     result.forEach((message, index) => assert.equal(message, expected[index]));
@@ -485,13 +478,11 @@ test('conversation list queries latest messages first and returns one latest row
 
 test('profile photo preparation skips absent photos and rejects conflicting or oversized uploads before decoding', async () => {
   let decodes = 0;
-  const service = load('../build/src/service/profileService.js', {
-    './ownUserService': {},
+  const service = new (load('../build/src/service/profileService.js', {
     crypto: {},
     'fs/promises': {},
     sharp: () => { decodes += 1; throw new Error('unexpected decode'); },
-    '../../db/models': {},
-  });
+  }))();
   assert.equal(await service.preparePhoto(undefined, false), undefined);
   assert.equal(await service.preparePhoto(undefined, true), undefined);
   for (const [file, removePhoto] of [
@@ -508,8 +499,7 @@ test('profile photo preparation converts uploads at the size limit to WebP and r
   const source = Buffer.from('source');
   const image = Buffer.from('webp');
   let invalidImage = false;
-  const service = load('../build/src/service/profileService.js', {
-    './ownUserService': {},
+  const service = new (load('../build/src/service/profileService.js', {
     crypto: {},
     'fs/promises': {},
     sharp: (buffer) => {
@@ -521,8 +511,7 @@ test('profile photo preparation converts uploads at the size limit to WebP and r
         return image;
       } }) };
     },
-    '../../db/models': {},
-  });
+  }))();
   const file = { size: 5 * 1024 * 1024, buffer: source };
   assert.equal(await service.preparePhoto(file, false), image);
   invalidImage = true;

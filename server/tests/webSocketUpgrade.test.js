@@ -2,30 +2,26 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { test } = require('node:test');
 const jwt = require('jsonwebtoken');
-const upgrade = require('../build/src/ws/upgrade');
-const wsServer = require('../build/src/ws/wsServer');
-const sessionService = require('../build/src/service/sessionService');
+const createUpgradeHandler = require('../build/src/ws/upgrade');
+const createWsServer = require('../build/src/ws/wsServer');
 
 const ORIGIN = 'https://sosed.example';
 
-function setEnv(t, values) {
-  const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
-  for (const [key, value] of Object.entries(values)) {
-    if (value === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = value;
-    }
-  }
-  t.after(() => {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
+// Builds an upgrade handler with its own WebSocket server and a fake session
+// service, as the composition root does with the real ones.
+function setup({ refreshTokenSecret = 'websocket-test-secret', publicUrl } = {}) {
+  const wsServer = createWsServer();
+  const sessionService = { isSessionCurrent: async () => true };
+  const createUpgrade = (url) => createUpgradeHandler({
+    wsServer, sessionService, refreshTokenSecret, publicUrl: url,
   });
+  return {
+    upgrade: createUpgrade(publicUrl),
+    createUpgrade,
+    wsServer,
+    sessionService,
+    secret: refreshTokenSecret,
+  };
 }
 
 function createSocket() {
@@ -36,7 +32,7 @@ function createSocket() {
 }
 
 // Session versions stored per user ID; ver 0 is current unless overridden.
-function mockSessions(t, versions = {}) {
+function mockSessions(t, sessionService, versions = {}) {
   const checks = [];
   t.mock.method(sessionService, 'isSessionCurrent', async (userId, tokenVersion) => {
     checks.push([userId, tokenVersion]);
@@ -45,7 +41,7 @@ function mockSessions(t, versions = {}) {
   return checks;
 }
 
-function mockServer(t) {
+function mockServer(t, wsServer) {
   const connections = [];
   t.mock.method(wsServer, 'handleUpgrade', (request, socket, head, callback) => {
     callback({});
@@ -59,7 +55,7 @@ function mockServer(t) {
 
 test('WebSocket upgrades without a token return a valid HTTP 401 response', async (t) => {
   t.mock.method(console, 'log', () => {});
-  setEnv(t, { PUBLIC_URL: undefined });
+  const { upgrade } = setup();
   const socket = createSocket();
   await upgrade({ url: '/ws', headers: {} }, socket, Buffer.alloc(0));
   assert.equal(socket.response, 'HTTP/1.1 401 Unauthorized\r\n\r\n');
@@ -68,12 +64,12 @@ test('WebSocket upgrades without a token return a valid HTTP 401 response', asyn
 
 test('WebSocket authorization validates token users and versions before upgrading', async (t) => {
   t.mock.method(console, 'log', () => {});
-  setEnv(t, { REFRESH_TOKEN_SECRET: 'websocket-payload-secret', PUBLIC_URL: ORIGIN });
-  const checks = mockSessions(t);
-  const connections = mockServer(t);
+  const { upgrade, wsServer, sessionService, secret } = setup({ refreshTokenSecret: 'websocket-payload-secret', publicUrl: ORIGIN });
+  const checks = mockSessions(t, sessionService);
+  const connections = mockServer(t, wsServer);
 
   for (const user of [undefined, null, {}, { id: '7' }, { id: 0 }, { id: 7, name: [] }]) {
-    const token = jwt.sign({ user, ver: 0 }, process.env.REFRESH_TOKEN_SECRET);
+    const token = jwt.sign({ user, ver: 0 }, secret);
     const socket = createSocket();
     await upgrade({ url: '/ws', headers: { origin: ORIGIN, cookie: `refreshToken=${token}` } }, socket, Buffer.alloc(0));
     assert.equal(socket.response, 'HTTP/1.1 401 Unauthorized\r\n\r\n');
@@ -83,7 +79,7 @@ test('WebSocket authorization validates token users and versions before upgradin
   assert.equal(checks.length, 0);
 
   const user = { id: 7, name: 'Anna' };
-  const token = jwt.sign({ user, ver: 0 }, process.env.REFRESH_TOKEN_SECRET);
+  const token = jwt.sign({ user, ver: 0 }, secret);
   const socket = createSocket();
   socket.write = () => { assert.fail('Unexpected error response'); };
   socket.destroy = () => { assert.fail('Unexpected socket close'); };
@@ -96,19 +92,19 @@ test('WebSocket authorization validates token users and versions before upgradin
 
 test('WebSocket upgrades with a stale or missing session version return 401', async (t) => {
   t.mock.method(console, 'log', () => {});
-  setEnv(t, { REFRESH_TOKEN_SECRET: 'websocket-version-secret', PUBLIC_URL: ORIGIN });
-  mockSessions(t, { 7: 2 });
-  const connections = mockServer(t);
+  const { upgrade, wsServer, sessionService, secret } = setup({ refreshTokenSecret: 'websocket-version-secret', publicUrl: ORIGIN });
+  mockSessions(t, sessionService, { 7: 2 });
+  const connections = mockServer(t, wsServer);
   const user = { id: 7, name: 'Anna' };
   for (const payload of [{ user }, { user, ver: 1 }, { user, ver: 3 }, { user, ver: '2' }]) {
-    const token = jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET);
+    const token = jwt.sign(payload, secret);
     const socket = createSocket();
     await upgrade({ url: '/ws', headers: { origin: ORIGIN, cookie: `refreshToken=${token}` } }, socket, Buffer.alloc(0));
     assert.equal(socket.response, 'HTTP/1.1 401 Unauthorized\r\n\r\n');
     assert.equal(socket.destroyed, true);
   }
   assert.equal(connections.length, 0);
-  const token = jwt.sign({ user, ver: 2 }, process.env.REFRESH_TOKEN_SECRET);
+  const token = jwt.sign({ user, ver: 2 }, secret);
   await upgrade({ url: '/ws', headers: { origin: ORIGIN, cookie: `refreshToken=${token}` } }, createSocket(), Buffer.alloc(0));
   assert.equal(connections.length, 1);
   assert.equal(connections[0].tokenVersion, 2);
@@ -116,10 +112,10 @@ test('WebSocket upgrades with a stale or missing session version return 401', as
 
 test('WebSocket upgrades from a foreign or missing Origin return 403 before reading the session', async (t) => {
   t.mock.method(console, 'log', () => {});
-  setEnv(t, { REFRESH_TOKEN_SECRET: 'websocket-origin-secret', PUBLIC_URL: `${ORIGIN}/` });
-  const checks = mockSessions(t);
-  const connections = mockServer(t);
-  const token = jwt.sign({ user: { id: 7, name: 'Anna' }, ver: 0 }, process.env.REFRESH_TOKEN_SECRET);
+  const { upgrade, wsServer, sessionService, secret } = setup({ refreshTokenSecret: 'websocket-origin-secret', publicUrl: `${ORIGIN}/` });
+  const checks = mockSessions(t, sessionService);
+  const connections = mockServer(t, wsServer);
+  const token = jwt.sign({ user: { id: 7, name: 'Anna' }, ver: 0 }, secret);
   for (const origin of [undefined, 'https://evil.example', 'http://sosed.example', `${ORIGIN}:8443`, 'null']) {
     const socket = createSocket();
     const headers = { cookie: `refreshToken=${token}`, ...(origin === undefined ? {} : { origin }) };
@@ -137,17 +133,17 @@ test('WebSocket Origin is not checked when PUBLIC_URL is unset and invalid PUBLI
   const logs = [];
   t.mock.method(console, 'log', (...args) => logs.push(args));
   t.mock.method(console, 'error', (...args) => logs.push(args));
-  setEnv(t, { REFRESH_TOKEN_SECRET: 'websocket-dev-secret', PUBLIC_URL: undefined });
-  mockSessions(t);
-  const connections = mockServer(t);
-  const token = jwt.sign({ user: { id: 7, name: 'Anna' }, ver: 0 }, process.env.REFRESH_TOKEN_SECRET);
+  const { upgrade, createUpgrade, wsServer, sessionService, secret } = setup({ refreshTokenSecret: 'websocket-dev-secret' });
+  mockSessions(t, sessionService);
+  const connections = mockServer(t, wsServer);
+  const token = jwt.sign({ user: { id: 7, name: 'Anna' }, ver: 0 }, secret);
   await upgrade({ url: '/ws', headers: { origin: 'http://localhost:5173', cookie: `refreshToken=${token}` } }, createSocket(), Buffer.alloc(0));
   await upgrade({ url: '/ws', headers: { cookie: `refreshToken=${token}` } }, createSocket(), Buffer.alloc(0));
   assert.equal(connections.length, 2);
 
-  process.env.PUBLIC_URL = 'not a url';
+  const invalidUpgrade = createUpgrade('not a url');
   const socket = createSocket();
-  await upgrade({ url: '/ws', headers: { origin: ORIGIN, cookie: `refreshToken=${token}` } }, socket, Buffer.alloc(0));
+  await invalidUpgrade({ url: '/ws', headers: { origin: ORIGIN, cookie: `refreshToken=${token}` } }, socket, Buffer.alloc(0));
   assert.equal(socket.response, 'HTTP/1.1 403 Forbidden\r\n\r\n');
   assert.equal(connections.length, 2);
   assert.ok(!JSON.stringify(logs).includes(token));
@@ -157,9 +153,9 @@ test('WebSocket session check failures return 500 and a socket closed during the
   const errors = [];
   t.mock.method(console, 'log', () => {});
   t.mock.method(console, 'error', (...args) => errors.push(args));
-  setEnv(t, { REFRESH_TOKEN_SECRET: 'websocket-failure-secret', PUBLIC_URL: ORIGIN });
-  const connections = mockServer(t);
-  const token = jwt.sign({ user: { id: 7, name: 'Anna' }, ver: 0 }, process.env.REFRESH_TOKEN_SECRET);
+  const { upgrade, wsServer, sessionService, secret } = setup({ refreshTokenSecret: 'websocket-failure-secret', publicUrl: ORIGIN });
+  const connections = mockServer(t, wsServer);
+  const token = jwt.sign({ user: { id: 7, name: 'Anna' }, ver: 0 }, secret);
   const failure = new Error('database unavailable');
   t.mock.method(sessionService, 'isSessionCurrent', async () => { throw failure; });
   const failed = createSocket();
@@ -180,11 +176,11 @@ test('WebSocket session check failures return 500 and a socket closed during the
 
 test('WebSocket cookie formats and failures preserve upgrade authorization', async (t) => {
   t.mock.method(console, 'log', () => {});
-  setEnv(t, { REFRESH_TOKEN_SECRET: 'websocket-cookie-test-secret', PUBLIC_URL: ORIGIN });
-  mockSessions(t);
+  const { upgrade, wsServer, sessionService, secret } = setup({ refreshTokenSecret: 'websocket-cookie-test-secret', publicUrl: ORIGIN });
+  mockSessions(t, sessionService);
   const user = { id: 7, name: 'Anna', extra: 'preserved' };
-  const token = jwt.sign({ user, ver: 0 }, process.env.REFRESH_TOKEN_SECRET);
-  const expired = jwt.sign({ user, ver: 0, exp: 1 }, process.env.REFRESH_TOKEN_SECRET);
+  const token = jwt.sign({ user, ver: 0 }, secret);
+  const expired = jwt.sign({ user, ver: 0, exp: 1 }, secret);
   let upgrades = 0;
   const connections = [];
   const ws = {};

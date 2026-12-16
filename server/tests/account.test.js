@@ -104,9 +104,7 @@ function createEnv({ password = 'oldpassword1', failAt, listings = [{ id: 11 }, 
     emailToken: model('EmailToken'),
   };
   const sessionService = { notifySessionsRevoked: (...args) => revocations.push(args) };
-  const passwordService = new (load('../build/src/service/passwordService.js', {
-    bcrypt: {}, '../../db/models': {}, './sessionService': {},
-  }).constructor)(
+  const passwordService = new (load('../build/src/service/passwordService.js', {}))(
     user,
     {
       hash: async (value) => `hash:${value}`,
@@ -129,13 +127,8 @@ function createEnv({ password = 'oldpassword1', failAt, listings = [{ id: 11 }, 
   };
   const exported = load('../build/src/service/accountService.js', {
     sequelize: { Op },
-    'fs/promises': {},
-    '../../db/models': {},
-    './ownUserService': {},
-    './passwordService': {},
-    './sessionService': {},
   }, logs);
-  const service = new exported.constructor(
+  const service = new exported(
     sequelize, models.user, models.userProfile, models.userPhoto, models.listing,
     models.listingPhoto, models.listingTags, models.location, models.like, models.chat,
     models.emailToken, ownUserService, passwordService, sessionService, fileSystem,
@@ -242,11 +235,9 @@ function createController(accountService, sessionService = {}) {
   const logs = [];
   const cookiesConfig = { httpOnly: true, maxAge: 1000 };
   const exported = load('../build/src/controllers/accountController.js', {
-    '../service/accountService': {},
-    '../service/sessionService': {},
     '../configs/cookiesConfig': cookiesConfig,
   }, logs);
-  return { controller: new exported.constructor(accountService, sessionService), logs, cookiesConfig };
+  return { controller: new exported(accountService, sessionService), logs, cookiesConfig };
 }
 
 function response() {
@@ -339,14 +330,19 @@ test('user routes register /me before /:userId and require an access token', () 
   const userController = { getSummary() {}, getReceiverUsers() {}, patchUser() {} };
   const accountController = { changePassword() {}, deleteAccount() {} };
   const accountSettings = () => {};
-  load('../build/src/router/userRouter.js', {
-    '../middlewares/rateLimit': { accountSettings },
+  const createUserRouter = load('../build/src/router/userRouter.js', {
     express: { Router: () => router },
-    '../middlewares/verifyAccessToken': verifyAccessToken,
-    '../controllers/userController': userController,
-    '../controllers/accountController': accountController,
     '../middlewares/handleUpload': () => upload,
   });
+  assert.equal(
+    createUserRouter({
+      userController,
+      accountController,
+      verifyAccessToken,
+      rateLimiters: { accountSettings },
+    }),
+    router,
+  );
   assert.deepEqual(routes, [
     ['PATCH', '/me/password', verifyAccessToken, accountSettings, accountController.changePassword],
     ['DELETE', '/me', verifyAccessToken, accountSettings, accountController.deleteAccount],
@@ -377,17 +373,12 @@ test('PATCH /users/:userId returns the own DTO with role and emailVerifiedAt', a
       return { get: () => stored };
     },
   };
-  const ownUserService = new (load('../build/src/service/ownUserService.js', {
-    '../../db/models': {},
-  }).constructor)(user, userProfile, role);
+  const ownUserService = new (load('../build/src/service/ownUserService.js', {}))(user, userProfile, role);
   const profileService = new (load('../build/src/service/profileService.js', {
-    crypto: {}, 'fs/promises': {}, sharp: {}, '../../db/models': {}, './ownUserService': {},
-  }).constructor)({ transaction: async (callback) => callback(transaction) }, user, userProfile, ownUserService);
-  const exported = load('../build/src/controllers/userController.js', {
-    '../service/userService': {},
-    '../service/profileService': {},
-  });
-  const controller = new exported.constructor({}, profileService);
+    crypto: {}, 'fs/promises': {}, sharp: {},
+  }))({ transaction: async (callback) => callback(transaction) }, user, userProfile, ownUserService);
+  const exported = load('../build/src/controllers/userController.js', {});
+  const controller = new exported({}, profileService);
   const res = response();
   await controller.patchUser({ params: { userId: '7' }, body: { city: 'Казань' } }, res);
   assert.equal(res.statusCode, 200);

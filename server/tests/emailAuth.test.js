@@ -88,11 +88,9 @@ function setup({ mailError } = {}) {
     },
   };
   const emailTokenService = new (load('../build/src/service/emailTokenService.js', {
-    sequelize, crypto, '../../db/models': {},
-  }).constructor)(tokens, crypto, () => new Date(now.value));
-  const passwordService = new (load('../build/src/service/passwordService.js', {
-    bcrypt: {}, '../../db/models': {}, './sessionService': {},
-  }).constructor)(
+    sequelize,
+  }))(tokens, crypto, () => new Date(now.value));
+  const passwordService = new (load('../build/src/service/passwordService.js', {}))(
     user,
     { hash: async (password, rounds) => `hash:${password}:${rounds}` },
     { notifySessionsRevoked: (...args) => revocations.push(args) },
@@ -111,13 +109,8 @@ function setup({ mailError } = {}) {
       }
     },
   };
-  const exported = load('../build/src/service/emailAuthService.js', {
-    '../../db/models': {},
-    './emailTokenService': {},
-    './mailService': {},
-    './passwordService': {},
-  }, logs);
-  const service = new exported.constructor(db, user, emailTokenService, mailService, passwordService);
+  const exported = load('../build/src/service/emailAuthService.js', {}, logs);
+  const service = new exported(db, user, emailTokenService, mailService, passwordService);
   return { service, users, tokens, letters, lookups, logs, now, revocations };
 }
 

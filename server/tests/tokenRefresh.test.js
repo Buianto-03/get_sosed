@@ -26,8 +26,8 @@ function load(file, dependencies, logs = []) {
 }
 
 function createOwnUserService(user, userProfile, role) {
-  const exported = load('../build/src/service/ownUserService.js', { '../../db/models': {} });
-  return new exported.constructor(user, userProfile, role);
+  const exported = load('../build/src/service/ownUserService.js', {});
+  return new exported(user, userProfile, role);
 }
 
 // A tiny in-memory Users table with the columns sessionService reads.
@@ -60,13 +60,9 @@ function createSessionService(rows, generateTokens) {
   const users = createUsers(rows);
   const ownUserService = createOwnUserService(users.user, users.userProfile, users.role);
   const logs = [];
-  const exported = load('../build/src/service/sessionService.js', {
-    '../../db/models': {},
-    '../utils/generateTokens': {},
-    './ownUserService': {},
-  }, logs);
+  const exported = load('../build/src/service/sessionService.js', {}, logs);
   const signed = [];
-  const service = new exported.constructor(users.user, ownUserService, generateTokens ?? ((payload) => {
+  const service = new exported(users.user, ownUserService, generateTokens ?? ((payload) => {
     signed.push(JSON.parse(JSON.stringify(payload)));
     return { accessToken: `access-${signed.length}`, refreshToken: `refresh-${signed.length}` };
   }));
@@ -77,10 +73,9 @@ function createController(sessionService) {
   const logs = [];
   const cookiesConfig = { httpOnly: true, maxAge: 1000 };
   const exported = load('../build/src/controllers/sessionController.js', {
-    '../service/sessionService': {},
     '../configs/cookiesConfig': cookiesConfig,
   }, logs);
-  return { controller: new exported.constructor(sessionService), logs, cookiesConfig };
+  return { controller: new exported(sessionService), logs, cookiesConfig };
 }
 
 function response(locals) {
@@ -124,11 +119,13 @@ test('token refresh route is rate limited before the cookie is verified and hand
   const refreshLimiter = () => {};
   const verifyRefreshToken = () => {};
   const controller = { refresh: () => {} };
-  load('../build/src/router/tokensRouter.js', {
+  const createTokensRouter = load('../build/src/router/tokensRouter.js', {
     express: { Router: () => ({ get(...args) { routeArgs = args; } }) },
-    '../middlewares/verifyRefreshToken': verifyRefreshToken,
-    '../middlewares/rateLimit': { refresh: refreshLimiter },
-    '../controllers/sessionController': controller,
+  });
+  createTokensRouter({
+    sessionController: controller,
+    verifyRefreshToken,
+    rateLimiters: { refresh: refreshLimiter },
   });
   assert.deepEqual(routeArgs, ['/refresh', refreshLimiter, verifyRefreshToken, controller.refresh]);
 });
@@ -226,25 +223,19 @@ test('revocation listeners receive the new version and listener failures are iso
   assert.equal(logs[0][1], failure);
 });
 
-test('real tokens carry {user:{id,name}, ver} and an old refresh token stops working after a version bump', async (t) => {
-  const previous = { ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET, REFRESH_TOKEN_SECRET: process.env.REFRESH_TOKEN_SECRET };
-  process.env.ACCESS_TOKEN_SECRET = 'session-access-secret';
-  process.env.REFRESH_TOKEN_SECRET = 'session-refresh-secret';
-  t.after(() => {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-  });
-  const generateTokens = require('../build/src/utils/generateTokens');
-  const verifyRefreshToken = require('../build/src/middlewares/verifyRefreshToken');
+test('real tokens carry {user:{id,name}, ver} and an old refresh token stops working after a version bump', async () => {
+  const secrets = {
+    accessTokenSecret: 'session-access-secret',
+    refreshTokenSecret: 'session-refresh-secret',
+  };
+  const createTokenGenerator = require('../build/src/utils/generateTokens');
+  const createVerifyRefreshToken = require('../build/src/middlewares/verifyRefreshToken');
+  const generateTokens = createTokenGenerator(secrets);
+  const verifyRefreshToken = createVerifyRefreshToken(secrets.refreshTokenSecret);
   const row = { ...storedUser, tokenVersion: 0 };
   const { service } = createSessionService([row], generateTokens);
   const { refreshToken, accessToken } = await service.startSession({ id: 7, name: 'Anna', email: 'x' });
-  for (const [token, secret] of [[accessToken, process.env.ACCESS_TOKEN_SECRET], [refreshToken, process.env.REFRESH_TOKEN_SECRET]]) {
+  for (const [token, secret] of [[accessToken, secrets.accessTokenSecret], [refreshToken, secrets.refreshTokenSecret]]) {
     const payload = jwt.verify(token, secret);
     assert.deepEqual(payload.user, { id: 7, name: 'Anna' });
     assert.equal(payload.ver, 0);
@@ -265,6 +256,6 @@ test('real tokens carry {user:{id,name}, ver} and an old refresh token stops wor
   const stale = await refreshWith(refreshToken);
   assert.equal(stale.statusCode, 401);
   assert.equal(stale.clearedCookie, 'refreshToken');
-  const legacy = jwt.sign({ user: { id: 7, name: 'Anna' } }, process.env.REFRESH_TOKEN_SECRET);
+  const legacy = jwt.sign({ user: { id: 7, name: 'Anna' } }, secrets.refreshTokenSecret);
   assert.equal((await refreshWith(legacy)).statusCode, 401);
 });

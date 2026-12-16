@@ -5,14 +5,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const Sequelize = require('sequelize');
 
-function load(models) {
+function load() {
   const filename = path.resolve(__dirname, '../build/src/service/listingService.js');
   const sandbox = {
     module: { exports: {} },
     require: (name) => {
-      if (name === '../../db/models') {
-        return models;
-      }
+      assert.ok(!name.includes('db/models'), name);
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
       }
@@ -23,6 +21,14 @@ function load(models) {
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
   return sandbox.module.exports;
+}
+
+function createService(models) {
+  const ListingService = load();
+  return new ListingService(
+    models.Listing, models.Location, models.Tags, models.User, models.Like,
+    models.ListingPhoto, models.ListingTags,
+  );
 }
 
 function buildModels(sequelize) {
@@ -46,7 +52,7 @@ async function withOwnListings(rowsData, run) {
   const sequelize = new Sequelize('test', 'test', 'test', { dialect: 'postgres', logging: false });
   try {
     const models = buildModels(sequelize);
-    const service = load(models);
+    const service = createService(models);
     const queries = [];
     sequelize.query = async (sql, options) => {
       queries.push(sql);
@@ -176,9 +182,9 @@ test('a forged cursor cannot expose another owner and page is ignored', async ()
 });
 
 test('pagination defaults to 12 rows, accepts the maximum 50 and ignores page', async () => {
-  const exported = load({});
+  const exported = load();
   const calls = [];
-  const service = new exported.constructor({
+  const service = new exported({
     count: async () => 0,
     findAll: async (options) => {
       calls.push(options);
@@ -194,7 +200,7 @@ test('pagination defaults to 12 rows, accepts the maximum 50 and ignores page', 
 });
 
 test('invalid limit or cursor rejects before accessing the database', async () => {
-  const service = load({});
+  const service = createService({});
   const good = { c: '2026-01-01T00:00:00.000Z', i: 3 };
   const invalid = [
     { limit: '0' }, { limit: '51' }, { limit: '1.5' }, { limit: ['12'] }, { limit: '' },
@@ -230,7 +236,7 @@ test('public filtered page applies tag and location matches before its stable ro
       models[model.name] = model;
     }
     for (const model of Object.values(models)) model.associate?.(models);
-    const service = load(models);
+    const service = createService(models);
     const queries = [];
     sequelize.query = async (sql, options) => {
       queries.push(sql);
@@ -260,8 +266,8 @@ test('public filtered page applies tag and location matches before its stable ro
 
 test('fresh listings enforce the three row cap and use one bounded query without a count', async () => {
   const calls = [];
-  const exported = load({});
-  const service = new exported.constructor({
+  const exported = load();
+  const service = new exported({
     findAll: async (options) => { calls.push(options); return []; },
   });
   assert.deepEqual(await service.getFreshListings(), []);

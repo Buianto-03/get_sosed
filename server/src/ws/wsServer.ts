@@ -1,8 +1,10 @@
 import { WebSocketServer } from 'ws';
 
-const wsServer = new WebSocketServer({
-  clientTracking: false,
-  noServer: true,
-});
+function createWsServer() {
+  return new WebSocketServer({
+    clientTracking: false,
+    noServer: true,
+  });
+}
 
-export = wsServer;
+export = createWsServer;

@@ -2,9 +2,7 @@ import bcrypt = require('bcrypt');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
-import ownUserServiceInstance = require('./ownUserService');
-
-const { User } = db;
+import OwnUserService = require('./ownUserService');
 
 interface LoginInput {
   email?: unknown;
@@ -18,7 +16,7 @@ function invalidCredentials() {
 class LoginService {
   constructor(
     private readonly user: typeof db.User,
-    private readonly ownUserService: typeof ownUserServiceInstance,
+    private readonly ownUserService: OwnUserService,
   ) {}
 
   async login(body: LoginInput | null | undefined) {
@@ -56,4 +54,4 @@ class LoginService {
   }
 }
 
-export = new LoginService(User, ownUserServiceInstance);
+export = LoginService;

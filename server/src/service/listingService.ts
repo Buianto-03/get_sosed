@@ -10,7 +10,6 @@ import db = require('../../db/models');
 import AppError = require('../utils/appError');
 
 const { Op } = Sequelize;
-const { Listing, Location, Tags, User, Like, ListingPhoto, ListingTags } = db;
 
 type ListingAttributes = Attributes<InstanceType<typeof db.Listing>>;
 type LocationAttributes = Attributes<InstanceType<typeof db.Location>>;
@@ -369,14 +368,4 @@ class ListingService {
   }
 }
 
-const listingService = new ListingService(
-  Listing,
-  Location,
-  Tags,
-  User,
-  Like,
-  ListingPhoto,
-  ListingTags,
-);
-
-export = listingService;
+export = ListingService;

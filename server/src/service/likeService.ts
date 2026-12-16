@@ -1,8 +1,6 @@
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 
-const { Like, User, UserProfile, Listing } = db;
-
 class LikeService {
   constructor(
     private readonly like: typeof db.Like,
@@ -59,6 +57,4 @@ class LikeService {
   }
 }
 
-const likeService = new LikeService(Like, User, UserProfile, Listing);
-
-export = likeService;
+export = LikeService;

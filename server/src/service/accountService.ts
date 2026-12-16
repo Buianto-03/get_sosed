@@ -4,23 +4,9 @@ import fs = require('fs/promises');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
-import ownUserServiceInstance = require('./ownUserService');
-import passwordServiceInstance = require('./passwordService');
-import sessionServiceInstance = require('./sessionService');
-
-const {
-  sequelize,
-  User,
-  UserProfile,
-  UserPhoto,
-  Listing,
-  ListingPhoto,
-  ListingTags,
-  Location,
-  Like,
-  Chat,
-  EmailToken,
-} = db;
+import OwnUserService = require('./ownUserService');
+import PasswordService = require('./passwordService');
+import SessionService = require('./sessionService');
 
 const wrongPassword = () =>
   new AppError(403, 'WRONG_PASSWORD', 'Wrong password');
@@ -42,10 +28,10 @@ class AccountService {
     private readonly like: typeof db.Like,
     private readonly chat: typeof db.Chat,
     private readonly emailToken: typeof db.EmailToken,
-    private readonly ownUserService: typeof ownUserServiceInstance,
-    private readonly passwordService: typeof passwordServiceInstance,
+    private readonly ownUserService: OwnUserService,
+    private readonly passwordService: PasswordService,
     private readonly sessionService: Pick<
-      typeof sessionServiceInstance,
+      SessionService,
       'notifySessionsRevoked'
     >,
     private readonly fileSystem: Pick<typeof fs, 'rm'>,
@@ -169,20 +155,4 @@ class AccountService {
   }
 }
 
-export = new AccountService(
-  sequelize,
-  User,
-  UserProfile,
-  UserPhoto,
-  Listing,
-  ListingPhoto,
-  ListingTags,
-  Location,
-  Like,
-  Chat,
-  EmailToken,
-  ownUserServiceInstance,
-  passwordServiceInstance,
-  sessionServiceInstance,
-  fs,
-);
+export = AccountService;

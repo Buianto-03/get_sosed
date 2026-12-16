@@ -21,3 +21,8 @@ export interface AuthLocals {
 }
 
 export type AuthResponse = Response<unknown, AuthLocals>;
+
+// Signs an access/refresh token pair; created by utils/generateTokens.ts.
+export type GenerateTokens = ReturnType<
+  typeof import('../utils/generateTokens')
+>;

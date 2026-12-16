@@ -3,11 +3,8 @@ import fs = require('fs/promises');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
-import publishListingServiceInstance = require('./publishListingService');
-import ownUserServiceInstance = require('./ownUserService');
-
-const { sequelize, Listing, Location, ListingTags, ListingPhoto, Like } = db;
-const { User, Role } = db;
+import PublishListingService = require('./publishListingService');
+import OwnUserService = require('./ownUserService');
 
 const STATUSES = ['active', 'archived'];
 
@@ -27,11 +24,8 @@ class ListingManagementService {
     private readonly like: typeof db.Like,
     private readonly user: typeof db.User,
     private readonly role: typeof db.Role,
-    private readonly publishListingService: typeof publishListingServiceInstance,
-    private readonly ownUserService: Pick<
-      typeof ownUserServiceInstance,
-      'isEmailVerified'
-    >,
+    private readonly publishListingService: PublishListingService,
+    private readonly ownUserService: Pick<OwnUserService, 'isEmailVerified'>,
     private readonly fileSystem: Pick<typeof fs, 'rm'>,
   ) {}
 
@@ -267,16 +261,4 @@ class ListingManagementService {
   }
 }
 
-export = new ListingManagementService(
-  sequelize,
-  Listing,
-  Location,
-  ListingTags,
-  ListingPhoto,
-  Like,
-  User,
-  Role,
-  publishListingServiceInstance,
-  ownUserServiceInstance,
-  fs,
-);
+export = ListingManagementService;

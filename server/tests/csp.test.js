@@ -99,10 +99,7 @@ function loadApp() {
   const dependencies = {
     express, morgan: () => noop, path, http: { createServer: () => ({ on: noop }) },
     'cookie-parser': () => noop, helmet: { default: () => noop },
-    './router/tokensRouter': noop, './router/authRouter': noop, './router/listingRouter': noop,
-    './router/userRouter': noop, './router/likeRouter': noop, './router/healthRouter': noop,
     './configs/csp': csp, './utils/accessLog': accessLog,
-    './ws/upgrade': noop, './ws/wsServer': { on: noop }, './ws/connection': noop,
   };
   const filename = path.resolve(__dirname, '../build/src/app.js');
   const sandbox = {
@@ -110,6 +107,15 @@ function loadApp() {
     require(name) { assert.ok(name in dependencies, name); return dependencies[name]; },
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
+  sandbox.module.exports({
+    config: { trustProxyHops: 0, isProduction: false },
+    routers: {
+      health: noop, listings: noop, users: noop, tokens: noop, auth: noop, likes: noop,
+    },
+    upgrade: noop,
+    wsServer: { on: noop },
+    chatConnections: { connect: noop },
+  });
   return { handlers, staticCalls };
 }
 

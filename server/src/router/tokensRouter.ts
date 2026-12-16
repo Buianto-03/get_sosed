@@ -1,15 +1,29 @@
 import express = require('express');
-import verifyRefreshToken = require('../middlewares/verifyRefreshToken');
-import rateLimiters = require('../middlewares/rateLimit');
-import sessionController = require('../controllers/sessionController');
+import type createVerifyRefreshToken = require('../middlewares/verifyRefreshToken');
+import type createRateLimiters = require('../middlewares/rateLimit');
+import SessionController = require('../controllers/sessionController');
 
-const tokensRouter = express.Router();
+interface TokensRouterDeps {
+  sessionController: SessionController;
+  verifyRefreshToken: ReturnType<typeof createVerifyRefreshToken>;
+  rateLimiters: ReturnType<typeof createRateLimiters>;
+}
 
-tokensRouter.get(
-  '/refresh',
-  rateLimiters.refresh,
+function createTokensRouter({
+  sessionController,
   verifyRefreshToken,
-  sessionController.refresh,
-);
+  rateLimiters,
+}: TokensRouterDeps) {
+  const tokensRouter = express.Router();
 
-export = tokensRouter;
+  tokensRouter.get(
+    '/refresh',
+    rateLimiters.refresh,
+    verifyRefreshToken,
+    sessionController.refresh,
+  );
+
+  return tokensRouter;
+}
+
+export = createTokensRouter;

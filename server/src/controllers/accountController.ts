@@ -2,16 +2,16 @@ import type { Request, Response } from 'express';
 import type { AuthResponse } from '../types/auth';
 import errorDetails = require('../utils/errorDetails');
 
-import accountServiceInstance = require('../service/accountService');
-import sessionServiceInstance = require('../service/sessionService');
+import AccountService = require('../service/accountService');
+import SessionService = require('../service/sessionService');
 import cookiesConfig = require('../configs/cookiesConfig');
 
 type ExpectedErrors = Array<[number, string]>;
 
 class AccountController {
   constructor(
-    private readonly accountService: typeof accountServiceInstance,
-    private readonly sessionService: typeof sessionServiceInstance,
+    private readonly accountService: AccountService,
+    private readonly sessionService: SessionService,
   ) {}
 
   sendError(
@@ -100,4 +100,4 @@ class AccountController {
   };
 }
 
-export = new AccountController(accountServiceInstance, sessionServiceInstance);
+export = AccountController;

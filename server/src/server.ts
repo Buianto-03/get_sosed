@@ -10,19 +10,20 @@ try {
   process.exit(1);
 }
 
-import app = require('./app');
-import db = require('../db/models');
-import wsServer = require('./ws/wsServer');
-import connection = require('./ws/connection');
+// Imported after assertEnv: db/models reads the environment on import.
+import createContainer = require('./container');
 
-const PORT = process.env.PORT || 3000;
+const config = envConfig.loadConfig();
+const { server, wsServer, chatConnections, sequelize } =
+  createContainer(config);
+
 // Keep below stop_grace_period (15s) in compose so the forced exit is logged
 // before Docker sends SIGKILL.
 const SHUTDOWN_TIMEOUT_MS = 8_000;
 
-// `app` is the http.Server created in app.ts.
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+// `server` is the http.Server created by createApp in app.ts.
+server.listen(config.port, () => {
+  console.log(`Server is running on port ${config.port}`);
 });
 
 let shuttingDown = false;
@@ -39,18 +40,18 @@ const shutdown = (signal: string) => {
   }, SHUTDOWN_TIMEOUT_MS);
   forceExit.unref();
 
-  connection.closeAll();
+  chatConnections.closeAll();
   wsServer.close();
-  app.close(async () => {
+  server.close(async () => {
     try {
-      await db.sequelize.close();
+      await sequelize.close();
       process.exit(0);
     } catch (error) {
       console.error('Cannot close database connection:', error);
       process.exit(1);
     }
   });
-  app.closeIdleConnections();
+  server.closeIdleConnections();
 };
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));

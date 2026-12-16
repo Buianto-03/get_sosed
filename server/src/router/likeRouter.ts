@@ -1,13 +1,25 @@
 import { Router } from 'express';
-import verifyAccessToken = require('../middlewares/verifyAccessToken');
-import likeController = require('../controllers/likeController');
+import type createVerifyAccessToken = require('../middlewares/verifyAccessToken');
+import LikeController = require('../controllers/likeController');
 
-const router = Router();
+interface LikeRouterDeps {
+  likeController: LikeController;
+  verifyAccessToken: ReturnType<typeof createVerifyAccessToken>;
+}
 
-router
-  .route('/:listingId')
-  .get(likeController.getLikes)
-  .post(verifyAccessToken, likeController.setLike)
-  .delete(verifyAccessToken, likeController.deleteLike);
+function createLikeRouter({
+  likeController,
+  verifyAccessToken,
+}: LikeRouterDeps) {
+  const router = Router();
 
-export = router;
+  router
+    .route('/:listingId')
+    .get(likeController.getLikes)
+    .post(verifyAccessToken, likeController.setLike)
+    .delete(verifyAccessToken, likeController.deleteLike);
+
+  return router;
+}
+
+export = createLikeRouter;

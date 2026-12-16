@@ -29,17 +29,13 @@ function setup(signupService, generateTokens = () => ({}), loginService = {}, em
   const logs = [];
   const cookiesConfig = { httpOnly: true, maxAge: 1000 };
   const exported = load('../build/src/controllers/authController.js', {
-    '../service/signupService': {},
-    '../service/loginService': {},
-    '../service/emailAuthService': {},
-    '../service/sessionService': {},
     '../configs/cookiesConfig': cookiesConfig,
   }, logs);
   // Login and signup issue tokens only through sessionService.startSession.
   const sessionService = {
     startSession: async (user, tokenVersion) => ({ ...generateTokens({ user, tokenVersion }), user }),
   };
-  const controller = new exported.constructor(
+  const controller = new exported(
     signupService, loginService, emailAuthService, sessionService,
   );
   return { controller, logs, cookiesConfig };
@@ -170,12 +166,14 @@ test('auth routes apply rate limits, authentication and upload parsing before th
     post: (...args) => routes.push(['POST', ...args]),
     get: (...args) => routes.push(['GET', ...args]),
   };
-  const exported = load('../build/src/router/authRouter.js', {
+  const createAuthRouter = load('../build/src/router/authRouter.js', {
     express: { Router: () => router },
     '../middlewares/handleUpload': (field) => { assert.equal(field, 'file'); return upload; },
-    '../middlewares/verifyAccessToken': verifyAccessToken,
-    '../middlewares/rateLimit': limiters,
-    '../controllers/authController': controller,
+  });
+  const exported = createAuthRouter({
+    authController: controller,
+    verifyAccessToken,
+    rateLimiters: limiters,
   });
   assert.equal(exported, router);
   assert.deepEqual(routes, [

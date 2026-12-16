@@ -1,9 +1,7 @@
 import db = require('../../db/models');
+import type { GenerateTokens } from '../types/auth';
 import AppError = require('../utils/appError');
-import generateTokensFunction = require('../utils/generateTokens');
-import ownUserServiceInstance = require('./ownUserService');
-
-const { User } = db;
+import OwnUserService = require('./ownUserService');
 
 interface SessionUser {
   id: number;
@@ -30,8 +28,8 @@ class SessionService {
 
   constructor(
     private readonly user: typeof db.User,
-    private readonly ownUserService: typeof ownUserServiceInstance,
-    private readonly generateTokens: typeof generateTokensFunction,
+    private readonly ownUserService: OwnUserService,
+    private readonly generateTokens: GenerateTokens,
   ) {}
 
   createSession(user: SessionUser, tokenVersion: number) {
@@ -100,4 +98,4 @@ class SessionService {
   }
 }
 
-export = new SessionService(User, ownUserServiceInstance, generateTokensFunction);
+export = SessionService;

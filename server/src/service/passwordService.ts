@@ -2,9 +2,7 @@ import type { Transaction } from 'sequelize';
 import bcrypt = require('bcrypt');
 
 import db = require('../../db/models');
-import sessionServiceInstance = require('./sessionService');
-
-const { User } = db;
+import SessionService = require('./sessionService');
 
 const minPasswordLength = 9;
 // bcrypt ignores input beyond 72 bytes (not characters).
@@ -15,7 +13,7 @@ class PasswordService {
     private readonly user: typeof db.User,
     private readonly bcryptModule: Pick<typeof bcrypt, 'hash' | 'compare'>,
     private readonly sessionService: Pick<
-      typeof sessionServiceInstance,
+      SessionService,
       'notifySessionsRevoked'
     >,
   ) {}
@@ -95,4 +93,4 @@ class PasswordService {
   }
 }
 
-export = new PasswordService(User, bcrypt, sessionServiceInstance);
+export = PasswordService;

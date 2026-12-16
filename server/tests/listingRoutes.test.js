@@ -59,37 +59,41 @@ test('listing DELETE reaches the controller while listing GET and like DELETE re
     getLikes: noop, setLike: noop,
     deleteLike: (req, res) => res.json({ listingId: Number(req.params.listingId), deleted: true }),
   };
-  const listingRouter = load('../build/src/router/listingRouter.js', {
+  const createListingRouter = load('../build/src/router/listingRouter.js', {
     express,
-    '../middlewares/verifyAccessToken': noop,
     '../middlewares/handleUpload': () => noop,
-    '../middlewares/requireVerifiedEmail': noop,
-    '../controllers/listingController': listingController,
   });
-  const likeRouter = load('../build/src/router/likeRouter.js', {
-    express,
-    '../middlewares/verifyAccessToken': noop,
-    '../controllers/likeController': likeController,
+  const listingRouter = createListingRouter({
+    listingController,
+    verifyAccessToken: noop,
+    requireVerifiedEmail: noop,
   });
+  const createLikeRouter = load('../build/src/router/likeRouter.js', { express });
+  const likeRouter = createLikeRouter({ likeController, verifyAccessToken: noop });
   let app;
   const server = { on() {} };
-  load('../build/src/app.js', {
+  const createApp = load('../build/src/app.js', {
     express,
     morgan: () => noop,
     path,
     http: { createServer: (createdApp) => { app = createdApp; return server; } },
     'cookie-parser': () => noop,
     helmet: { default: () => noop },
-    './router/healthRouter': noop,
-    './router/tokensRouter': noop,
-    './router/authRouter': noop,
-    './router/listingRouter': listingRouter,
-    './router/userRouter': noop,
-    './router/likeRouter': likeRouter,
     './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './utils/accessLog': {},
-    './ws/upgrade': noop,
-    './ws/wsServer': { on() {} },
-    './ws/connection': noop,
+  });
+  createApp({
+    config: { trustProxyHops: 0, isProduction: false },
+    routers: {
+      health: noop,
+      tokens: noop,
+      auth: noop,
+      listings: listingRouter,
+      users: noop,
+      likes: likeRouter,
+    },
+    upgrade: noop,
+    wsServer: { on() {} },
+    chatConnections: { connect: noop },
   });
 
   assert.deepEqual(await request(app, 'DELETE', '/api/listings/42'), {

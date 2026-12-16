@@ -5,10 +5,9 @@ import fs = require('fs/promises');
 import sharp = require('sharp');
 
 import db = require('../../db/models');
-import readListingService = require('./listingService');
+import ListingService = require('./listingService');
 import AppError = require('../utils/appError');
 
-const { sequelize, Listing, Location, Tags, ListingTags, ListingPhoto } = db;
 const MAX_POSTGRES_INTEGER = 2 ** 31 - 1;
 
 interface ListingValues {
@@ -66,7 +65,7 @@ class PublishListingService {
     private readonly tags: typeof db.Tags,
     private readonly listingTags: typeof db.ListingTags,
     private readonly listingPhoto: typeof db.ListingPhoto,
-    private readonly listingService: typeof readListingService,
+    private readonly listingService: ListingService,
   ) {}
 
   parseListing(body: Record<string, unknown>): ListingValues {
@@ -271,12 +270,4 @@ class PublishListingService {
   }
 }
 
-export = new PublishListingService(
-  sequelize,
-  Listing,
-  Location,
-  Tags,
-  ListingTags,
-  ListingPhoto,
-  readListingService,
-);
+export = PublishListingService;

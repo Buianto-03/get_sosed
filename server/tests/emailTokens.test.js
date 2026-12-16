@@ -62,10 +62,8 @@ function createService(now = { value: new Date('2026-12-10T10:00:00.000Z') }) {
   const table = createTable();
   const exported = load('../build/src/service/emailTokenService.js', {
     sequelize,
-    crypto,
-    '../../db/models': {},
   });
-  const service = new exported.constructor(table.model, crypto, () => new Date(now.value));
+  const service = new exported(table.model, crypto, () => new Date(now.value));
   return { service, table, now };
 }
 
@@ -133,8 +131,6 @@ test('consume uses one conditional UPDATE and trusts the affected row count', as
   const calls = [];
   const exported = load('../build/src/service/emailTokenService.js', {
     sequelize,
-    crypto,
-    '../../db/models': {},
   });
   const model = {
     update: async (values, options) => {
@@ -142,7 +138,7 @@ test('consume uses one conditional UPDATE and trusts the affected row count', as
       return [0, []];
     },
   };
-  const service = new exported.constructor(model, crypto);
+  const service = new exported(model, crypto);
   const token = crypto.randomBytes(32).toString('base64url');
   assert.equal(await service.consume(token, 'verify', transaction), null);
   assert.equal(calls.length, 1);

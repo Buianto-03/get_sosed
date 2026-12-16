@@ -2,8 +2,6 @@ import type { Transaction } from 'sequelize';
 
 import db = require('../../db/models');
 
-const { User, UserProfile, Role } = db;
-
 const ownProfileAttributes = [
   'about',
   'city',
@@ -98,4 +96,4 @@ class OwnUserService {
   }
 }
 
-export = new OwnUserService(User, UserProfile, Role);
+export = OwnUserService;

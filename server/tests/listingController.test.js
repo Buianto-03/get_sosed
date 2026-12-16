@@ -25,15 +25,21 @@ function load(file, dependencies, logs = []) {
   return sandbox.module.exports;
 }
 
+// Validation runs before any database access, so no models are injected.
+function createPublishService() {
+  const PublishListingService = load('../build/src/service/publishListingService.js', {
+    'fs/promises': {},
+    crypto: require('node:crypto'),
+    sharp: {},
+    sequelize: {},
+  });
+  return new PublishListingService();
+}
+
 function setup(publishListingService, listingService = {}) {
   const logs = [];
-  const exported = load('../build/src/controllers/listingController.js', {
-    '../service/listingService': {},
-    '../service/publishListingService': {},
-    '../service/listingManagementService': {},
-    'fs/promises': {},
-  }, logs);
-  return { controller: new exported.constructor(listingService, publishListingService), logs };
+  const exported = load('../build/src/controllers/listingController.js', {}, logs);
+  return { controller: new exported(listingService, publishListingService), logs };
 }
 
 function response() {
@@ -124,14 +130,7 @@ test('fresh listing errors use a stable safe code and invalid limits return 400'
 });
 
 test('publication validation errors return 400 with INVALID_LISTING_DATA and a safe message', async () => {
-  const service = load('../build/src/service/publishListingService.js', {
-    'fs/promises': {},
-    crypto: require('node:crypto'),
-    sharp: {},
-    sequelize: {},
-    '../../db/models': {},
-    './listingService': {},
-  });
+  const service = createPublishService();
   const { controller, logs } = setup(service);
   const res = response();
   await controller.createListing({ body: {}, files: [] }, res);
@@ -143,14 +142,7 @@ test('publication validation errors return 400 with INVALID_LISTING_DATA and a s
 });
 
 test('publication rejects absent files and Multer file dictionaries after validating the body', async () => {
-  const service = load('../build/src/service/publishListingService.js', {
-    'fs/promises': {},
-    crypto: require('node:crypto'),
-    sharp: {},
-    sequelize: {},
-    '../../db/models': {},
-    './listingService': {},
-  });
+  const service = createPublishService();
   const body = {
     title: 'Room', body: 'Description', city: 'City', address: 'Street',
     square: '18', rooms: '2', floor: '3', price: '25000', tagIds: '[]',

@@ -2,18 +2,18 @@ import type { Request, Response } from 'express';
 import type { AuthResponse } from '../types/auth';
 import errorDetails = require('../utils/errorDetails');
 
-import signupServiceInstance = require('../service/signupService');
-import loginServiceInstance = require('../service/loginService');
-import emailAuthServiceInstance = require('../service/emailAuthService');
-import sessionServiceInstance = require('../service/sessionService');
+import SignupService = require('../service/signupService');
+import LoginService = require('../service/loginService');
+import EmailAuthService = require('../service/emailAuthService');
+import SessionService = require('../service/sessionService');
 import cookiesConfig = require('../configs/cookiesConfig');
 
 class AuthController {
   constructor(
-    private readonly signupService: typeof signupServiceInstance,
-    private readonly loginService: typeof loginServiceInstance,
-    private readonly emailAuthService: typeof emailAuthServiceInstance,
-    private readonly sessionService: typeof sessionServiceInstance,
+    private readonly signupService: SignupService,
+    private readonly loginService: LoginService,
+    private readonly emailAuthService: EmailAuthService,
+    private readonly sessionService: SessionService,
   ) {}
 
   sendError(
@@ -184,9 +184,4 @@ class AuthController {
   };
 }
 
-export = new AuthController(
-  signupServiceInstance,
-  loginServiceInstance,
-  emailAuthServiceInstance,
-  sessionServiceInstance,
-);
+export = AuthController;

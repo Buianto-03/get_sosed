@@ -5,14 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { Op } = require('sequelize');
 
-const connectionDefaults = {
-  '../service/ownUserService': { isEmailVerified: async () => true },
-  '../service/sessionService': { onSessionsRevoked: () => () => {} },
-};
-
-function load(file, overrides, logs = [], timers = {}) {
+function load(file, dependencies, logs = [], timers = {}) {
   const filename = path.resolve(__dirname, file);
-  const dependencies = { ...connectionDefaults, ...overrides };
   const sandbox = {
     setInterval: timers.setInterval ?? (() => ({ unref() {} })),
     clearInterval: timers.clearInterval ?? (() => {}),
@@ -30,11 +24,20 @@ function load(file, overrides, logs = [], timers = {}) {
 
 const exported = load('../build/src/service/chatService.js', {
   sequelize: { Op },
-  '../../db/models': {},
 });
 
+// Session revocations are subscribed by the composition root; tests call
+// closeUserConnections directly.
+function loadConnections({
+  chatService = {},
+  ownUserService = { isEmailVerified: async () => true },
+} = {}, logs = [], timers = {}) {
+  const createChatConnections = load('../build/src/ws/connection.js', {}, logs, timers);
+  return createChatConnections({ chatService, ownUserService });
+}
+
 function createService(chat = {}, user = { findByPk: async () => ({ id: 2 }) }) {
-  return new exported.constructor(chat, user, {});
+  return new exported(chat, user, {});
 }
 
 function checkParticipants(options, service) {
@@ -219,8 +222,8 @@ class FakeSocket {
 test('WebSocket history passes authenticated user ID and returns SET_MESSAGES only to the requesting tab', async () => {
   const messages = [{ id: 5, senderId: 1, receiverId: 2, message: 'Hello' }];
   const calls = [];
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': { getMessages: async (...args) => {
+  const { connect } = loadConnections({
+    chatService: { getMessages: async (...args) => {
       calls.push(args);
       return messages;
     } },
@@ -240,8 +243,8 @@ test('WebSocket history passes authenticated user ID and returns SET_MESSAGES on
 test('WebSocket pages use the authenticated user and correlate each response to the requesting tab', async () => {
   const messages = [{ id: 5, senderId: 1, receiverId: 2, message: 'Hello' }];
   const calls = [];
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': {
+  const { connect } = loadConnections({
+    chatService: {
       getHistoryPage: async (userId, receiverId, options) => {
         calls.push([userId, receiverId, { ...options }]);
         return { messages, hasMore: true, nextCursor: 5 };
@@ -272,8 +275,8 @@ test('WebSocket pages correlate service errors and reject invalid identifiers wi
   const failure = new Error('private database diagnostic');
   const logs = [];
   const calls = [];
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': {
+  const { connect } = loadConnections({
+    chatService: {
       getHistoryPage: async (...args) => {
         calls.push(args);
         throw failure;
@@ -307,8 +310,8 @@ test('WebSocket pages correlate service errors and reject invalid identifiers wi
 
 test('WebSocket messages reach all participant tabs, support an offline receiver and preserve reconnect history', async () => {
   const messages = [];
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': {
+  const { connect } = loadConnections({
+    chatService: {
       sendMessage: async (senderId, receiverId, text) => {
         const message = { id: messages.length + 1, senderId, receiverId, message: text };
         messages.push(message);
@@ -349,8 +352,8 @@ test('WebSocket service failures retain safe CHAT_ERROR responses and original s
   const failure = new Error('private database diagnostic');
   const logs = [];
   const reject = async () => { throw failure; };
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': { getMessages: reject, sendMessage: reject },
+  const { connect } = loadConnections({
+    chatService: { getMessages: reject, sendMessage: reject },
   }, logs);
   const socket = new FakeSocket();
   connect(socket, {}, { id: 1, name: 'Anna' });
@@ -371,7 +374,7 @@ test('WebSocket service failures retain safe CHAT_ERROR responses and original s
 test('WebSocket heartbeat pings live sockets, terminates dead ones and stops on close', () => {
   const callbacks = [];
   const cleared = [];
-  const connect = load('../build/src/ws/connection.js', { '../service/chatService': {} }, [], {
+  const { connect } = loadConnections({ chatService: {} }, [], {
     setInterval: (callback, ms) => {
       assert.equal(ms, 30000);
       callbacks.push(callback);
@@ -401,8 +404,8 @@ test('WebSocket heartbeat pings live sockets, terminates dead ones and stops on 
 
 test('WebSocket rate limit rejects more than 20 ADD_MESSAGE in 10 seconds and ignores history and initialize', async () => {
   const sent = [];
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': {
+  const { connect } = loadConnections({
+    chatService: {
       getMessages: async () => [],
       getHistoryPage: async () => ({ messages: [], hasMore: false, nextCursor: null }),
       sendMessage: async (...args) => { sent.push(args); return { id: sent.length }; },
@@ -433,9 +436,9 @@ test('WebSocket rate limit rejects more than 20 ADD_MESSAGE in 10 seconds and ig
 test('ADD_MESSAGE from an unverified user returns EMAIL_NOT_VERIFIED with the original identifiers and saves nothing', async () => {
   const sent = [];
   const checked = [];
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': { sendMessage: async (...args) => { sent.push(args); return {}; } },
-    '../service/ownUserService': { isEmailVerified: async (id) => { checked.push(id); return false; } },
+  const { connect } = loadConnections({
+    chatService: { sendMessage: async (...args) => { sent.push(args); return {}; } },
+    ownUserService: { isEmailVerified: async (id) => { checked.push(id); return false; } },
   });
   const socket = new FakeSocket();
   const receiver = new FakeSocket();
@@ -464,9 +467,9 @@ test('unverified users can still read history and verification check failures re
   const failure = new Error('private database diagnostic');
   const logs = [];
   let isVerifiedResult = false;
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': { getMessages: async () => [] },
-    '../service/ownUserService': {
+  const { connect } = loadConnections({
+    chatService: { getMessages: async () => [] },
+    ownUserService: {
       isEmailVerified: async () => {
         if (isVerifiedResult === null) {
           throw failure;
@@ -489,8 +492,8 @@ test('unverified users can still read history and verification check failures re
 });
 
 test('rate-limited CHAT_ERROR echoes the receiverId and requestId of the rejected message', async () => {
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': { sendMessage: async () => ({ id: 1 }) },
+  const { connect } = loadConnections({
+    chatService: { sendMessage: async () => ({ id: 1 }) },
   });
   const socket = new FakeSocket();
   connect(socket, {}, { id: 1, name: 'Anna' });
@@ -508,12 +511,12 @@ test('rate-limited CHAT_ERROR echoes the receiverId and requestId of the rejecte
 });
 
 test('revoked sessions close only the user sockets opened with an older version and closeUserConnections is exposed', () => {
-  let revoke;
   const timers = [];
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': {},
-    '../service/sessionService': { onSessionsRevoked: (listener) => { revoke = listener; return () => {}; } },
-  }, [], { setTimeout: (callback, ms) => { timers.push([callback, ms]); return { unref() {} }; } });
+  const chatConnections = loadConnections({}, [], {
+    setTimeout: (callback, ms) => { timers.push([callback, ms]); return { unref() {} }; },
+  });
+  const { connect } = chatConnections;
+  const revoke = chatConnections.closeUserConnections;
   const open = (userId, tokenVersion) => {
     const socket = new FakeSocket();
     socket.close = (code, reason) => { socket.closed = [code, reason]; };
@@ -536,18 +539,14 @@ test('revoked sessions close only the user sockets opened with an older version 
   assert.equal(stale.terminated, true);
 
   // Account deletion (null version) closes every socket of the user.
-  connect.closeUserConnections(1, null);
+  chatConnections.closeUserConnections(1, null);
   assert.deepEqual(fresh.closed, [4001, 'Session revoked']);
   assert.equal(other.closed, undefined);
-  assert.equal(typeof connect.closeAll, 'function');
+  assert.equal(typeof chatConnections.closeAll, 'function');
 });
 
 test('a socket whose upgrade check straddled a revocation is closed on connect', () => {
-  let revoke;
-  const connect = load('../build/src/ws/connection.js', {
-    '../service/chatService': {},
-    '../service/sessionService': { onSessionsRevoked: (listener) => { revoke = listener; return () => {}; } },
-  });
+  const { connect, closeUserConnections: revoke } = loadConnections();
   const open = (userId, tokenVersion) => {
     const socket = new FakeSocket();
     socket.close = (code, reason) => { socket.closed = [code, reason]; };

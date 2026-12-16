@@ -69,6 +69,5 @@ function createRateLimiters() {
   };
 }
 
-const rateLimiters = createRateLimiters();
-
-export = Object.assign(rateLimiters, { createRateLimiters });
+// Every call creates new in-memory stores: the container calls it once.
+export = createRateLimiters;

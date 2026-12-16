@@ -1,10 +1,8 @@
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
-import emailTokenServiceInstance = require('./emailTokenService');
-import mailServiceInstance = require('./mailService');
-import passwordServiceInstance = require('./passwordService');
-
-const { sequelize, User } = db;
+import EmailTokenService = require('./emailTokenService');
+import MailService = require('./mailService');
+import PasswordService = require('./passwordService');
 
 interface MailRecipient {
   id: number;
@@ -27,9 +25,9 @@ class EmailAuthService {
   constructor(
     private readonly sequelize: typeof db.sequelize,
     private readonly user: typeof db.User,
-    private readonly emailTokenService: typeof emailTokenServiceInstance,
-    private readonly mailService: typeof mailServiceInstance,
-    private readonly passwordService: typeof passwordServiceInstance,
+    private readonly emailTokenService: EmailTokenService,
+    private readonly mailService: MailService,
+    private readonly passwordService: PasswordService,
   ) {}
 
   // Letters are sent in the background so a slow SMTP server never delays
@@ -170,10 +168,4 @@ class EmailAuthService {
   }
 }
 
-export = new EmailAuthService(
-  sequelize,
-  User,
-  emailTokenServiceInstance,
-  mailServiceInstance,
-  passwordServiceInstance,
-);
+export = EmailAuthService;

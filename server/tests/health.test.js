@@ -19,16 +19,15 @@ function load(file, dependencies) {
 }
 
 function loadService(sequelize) {
-  return load('../build/src/service/healthService.js', {
-    '../../db/models': { sequelize },
-  });
+  const HealthService = load('../build/src/service/healthService.js', {});
+  return new HealthService(sequelize);
 }
 
 function loadController(healthService) {
-  return load('../build/src/controllers/healthController.js', {
+  const HealthController = load('../build/src/controllers/healthController.js', {
     '../utils/errorDetails': require('../build/src/utils/errorDetails'),
-    '../service/healthService': healthService,
   });
+  return new HealthController(healthService);
 }
 
 function respond(controller) {

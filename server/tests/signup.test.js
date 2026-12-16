@@ -17,7 +17,7 @@ function loadService(name, dependencies) {
   };
   const filename = path.resolve(__dirname, `../build/src/service/${name}.js`);
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  return sandbox.module.exports.constructor;
+  return sandbox.module.exports;
 }
 
 function setup(options = {}) {
@@ -152,8 +152,9 @@ function setup(options = {}) {
       Role: {},
     },
   };
+  // Models are injected through the constructor, never required.
   const models = dependencies['../../db/models'];
-  dependencies['../../db/models'] = {};
+  delete dependencies['../../db/models'];
   const sandbox = {
     Buffer,
     module: { exports: {} },
@@ -166,17 +167,12 @@ function setup(options = {}) {
     },
     console: { error: (...args) => logs.push(args) },
   };
-  dependencies['./ownUserService'] = {};
-  dependencies['./passwordService'] = {};
-  dependencies['./emailAuthService'] = {};
   const filename = path.resolve(__dirname, '../build/src/service/signupService.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  const ownUserService = new (loadService('ownUserService', { '../../db/models': {} }))(
+  const ownUserService = new (loadService('ownUserService', {}))(
     models.User, models.UserProfile, models.Role,
   );
-  const passwordService = new (loadService('passwordService', {
-    bcrypt: {}, '../../db/models': {}, './sessionService': {},
-  }))(models.User, {}, {});
+  const passwordService = new (loadService('passwordService', {}))(models.User, {}, {});
   const emailAuthService = {
     sendVerification: async (user) => {
       events.push('sendVerification');
@@ -186,7 +182,7 @@ function setup(options = {}) {
       }
     },
   };
-  const service = new sandbox.module.exports.constructor(
+  const service = new sandbox.module.exports(
     models.sequelize, models.User, models.UserProfile, ownUserService, passwordService, emailAuthService,
   );
   return {

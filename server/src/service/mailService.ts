@@ -1,4 +1,3 @@
-import nodemailer = require('nodemailer');
 import type SMTPTransport = require('nodemailer/lib/smtp-transport');
 
 interface MailTransport {
@@ -154,7 +153,4 @@ class MailService {
   }
 }
 
-export = new MailService(
-  (options) => nodemailer.createTransport(options),
-  process.env,
-);
+export = MailService;
