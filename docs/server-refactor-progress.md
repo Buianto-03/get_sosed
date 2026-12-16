@@ -2,6 +2,34 @@
 
 План: `docs/server-refactor-plan.md` (согласован 2026-12-16).
 
+## 2026-12-16 — этап 3 (слой валидации входа)
+
+Branch: `refactor/server-validation` — стек поверх `refactor/server-error-handling` (PR #5 и #6 ещё открыты).
+Последний код-коммит `f6c9101`; не запушено, PR не открыт.
+Контракт: `docs/error-shape-contract.md`, раздел «Этап 3» (согласован 2026-12-16, `f91b9a4`).
+Исполнитель — `backend` (Sonnet), ревью — `reviewer` (Opus).
+
+### Done
+- 3.1 `ef6c5ae` — `validation/ids.ts` (`parseResourceId`) в контроллерах объявлений, пользователей и лайков; `LikeService` принимает `number`; openapi: 404 для likes, `maximum` path id = 2147483647.
+- 3.2 `7dbd0fb` — парсеры пагинации и курсоры в `validation/pagination.ts`.
+- 3.3 `e52eb57` — `validation/listingInput.ts` (`parseListingInput`, `parseRemovePhotoIds`); `ARCH.md`.
+- `f6c9101` — Prettier для `tests/validation.test.js`.
+
+### Checks
+- Сервер: `npm run typecheck` — OK; `npm test` — 235 pass / 0 fail; кейсов `test(` — 235 (было 225).
+- Клиент: `npm test` 440 pass (91 файл), `npm run lint` OK, `npm run build` OK.
+- `grep -rn "parseListingId\|isValidId" server/src` — пусто.
+- Ручная (`npm run dev`): `/likes/abc`, `/likes/01`, `/likes/2147483648`, `/listings/1.0`, `/listings/1e3`, `/listings/2147483648` → 404 `LISTING_NOT_FOUND`; `/likes/1`, `/listings/1` → 200.
+- Ревью: блокеров и should-fix нет.
+
+### Not run
+- `/users/:id/summary` и `POST`/`DELETE /likes` вживую (нужен токен) — покрыты тестами контроллеров.
+
+### Remaining
+- [ ] PR этапа 3 (после или поверх #6).
+- [ ] Этап 4. Изображения и файлы.
+- [ ] Nit ревью (не исправлялись): `publishListingService` импортирует `invalid` из `validation/listingInput`; `requireListingId` повторён в двух контроллерах.
+
 ## 2026-12-16 — этап 2 (единая обработка ошибок HTTP)
 
 Branch: `refactor/server-error-handling` — стек поверх `refactor/server-composition-root` (PR #5 ещё не влит в `dev`;
@@ -27,7 +55,7 @@ Branch: `refactor/server-error-handling` — стек поверх `refactor/ser
 - 500-ответы вживую (нужен сбой БД) — покрыты тестами контроллеров и `asyncHandler.test.js`.
 
 ### Remaining
-- [ ] PR этапа 2 (база — ветка этапа 1 или `dev` после слияния PR #5).
+- [x] PR этапа 2 — #6 (база — ветка этапа 1).
 
 ## 2026-12-16 — этап 1 (composition root)
 
@@ -79,7 +107,7 @@ Branch: `dev` at `a89d640`; uncommitted: только этот журнал. К�
 ### Remaining
 - [x] Этап 1. Composition root и экспорт классов (`refactor/server-composition-root`, `backend` Opus) — см. запись выше.
 - [x] Этап 2. Единая обработка ошибок HTTP — см. запись выше.
-- [ ] Этап 3. Слой валидации входа.
+- [x] Этап 3. Слой валидации входа — см. запись выше.
 - [ ] Этап 4. Изображения и файлы.
 - [ ] Этап 5. Объявления: репозиторий, фильтры, политика доступа.
 - [ ] Этап 6. WebSocket: разборка `connection.ts`.
