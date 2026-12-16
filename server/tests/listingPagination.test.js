@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const Sequelize = require('sequelize');
+const ListingRepository = require('../build/src/repositories/listingRepository');
 
 function load() {
   const filename = path.resolve(__dirname, '../build/src/service/listingService.js');
@@ -17,6 +18,12 @@ function load() {
       if (name === '../validation/pagination') {
         return require('../build/src/validation/pagination');
       }
+      if (name === './listingFilters') {
+        return require('../build/src/service/listingFilters');
+      }
+      if (name === '../repositories/listingRepository') {
+        return ListingRepository;
+      }
       return require(name);
     },
     console,
@@ -28,10 +35,10 @@ function load() {
 
 function createService(models) {
   const ListingService = load();
-  return new ListingService(
+  return new ListingService(new ListingRepository(
     models.Listing, models.Location, models.Tags, models.User, models.Like,
-    models.ListingPhoto, models.ListingTags,
-  );
+    models.ListingPhoto,
+  ));
 }
 
 function buildModels(sequelize) {
@@ -187,13 +194,13 @@ test('a forged cursor cannot expose another owner and page is ignored', async ()
 test('pagination defaults to 12 rows, accepts the maximum 50 and ignores page', async () => {
   const exported = load();
   const calls = [];
-  const service = new exported({
+  const service = new exported(new ListingRepository({
     count: async () => 0,
     findAll: async (options) => {
       calls.push(options);
       return [];
     },
-  });
+  }));
   const defaults = await service.getMine(7, { page: '3' });
   assert.equal(JSON.stringify(defaults), JSON.stringify({ items: [], total: 0, limit: 12, nextCursor: null }));
   assert.equal(calls[0].limit, 13);
@@ -270,9 +277,9 @@ test('public filtered page applies tag and location matches before its stable ro
 test('fresh listings enforce the three row cap and use one bounded query without a count', async () => {
   const calls = [];
   const exported = load();
-  const service = new exported({
+  const service = new exported(new ListingRepository({
     findAll: async (options) => { calls.push(options); return []; },
-  });
+  }));
   assert.deepEqual(await service.getFreshListings(), []);
   assert.equal(calls[0].limit, 3);
   assert.equal(JSON.stringify(calls[0].order), JSON.stringify([['createdAt', 'DESC'], ['id', 'DESC']]));

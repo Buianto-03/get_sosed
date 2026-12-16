@@ -2,7 +2,7 @@ import type { Transaction } from 'sequelize';
 import { Op } from 'sequelize';
 
 import db = require('../../db/models');
-import ListingService = require('./listingService');
+import ListingRepository = require('../repositories/listingRepository');
 import ListingPhotoService = require('./listingPhotoService');
 import PhotoStorage = require('./photoStorage');
 import FileChangeSet = require('./fileChangeSet');
@@ -21,7 +21,7 @@ class PublishListingService {
     private readonly listingTags: typeof db.ListingTags,
     private readonly listingPhotoService: ListingPhotoService,
     private readonly photoStorage: PhotoStorage,
-    private readonly listingService: ListingService,
+    private readonly listingRepository: ListingRepository,
   ) {}
 
   async validateTagIds(tagIds: number[], transaction: Transaction) {
@@ -59,10 +59,7 @@ class PublishListingService {
   }
 
   getPublishedListing(listingId: number, transaction: Transaction) {
-    return this.listing.findByPk(listingId, {
-      include: this.listingService.getReadIncludes(),
-      transaction,
-    });
+    return this.listingRepository.findReadById(listingId, transaction);
   }
 
   async publishListing(

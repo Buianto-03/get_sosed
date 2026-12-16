@@ -7,6 +7,7 @@ import sharp = require('sharp');
 import db = require('../db/models');
 import type { AppConfig } from './types/config';
 import createTokenGenerator = require('./utils/generateTokens');
+import ListingRepository = require('./repositories/listingRepository');
 
 import AccountService = require('./service/accountService');
 import ChatService = require('./service/chatService');
@@ -147,15 +148,15 @@ function createContainer(config: AppConfig) {
   );
   const userService = new UserService(User, UserProfile, Chat);
   const likeService = new LikeService(Like, User, UserProfile, Listing);
-  const listingService = new ListingService(
+  const listingRepository = new ListingRepository(
     Listing,
     Location,
     Tags,
     User,
     Like,
     ListingPhoto,
-    ListingTags,
   );
+  const listingService = new ListingService(listingRepository);
   const publishListingService = new PublishListingService(
     sequelize,
     Listing,
@@ -164,7 +165,7 @@ function createContainer(config: AppConfig) {
     ListingTags,
     listingPhotoService,
     photoStorage,
-    listingService,
+    listingRepository,
   );
   const roleService = new RoleService(User, Role);
   const listingAccessPolicy = new ListingAccessPolicy(

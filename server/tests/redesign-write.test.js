@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const Sequelize = require('sequelize');
 const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils.cjs');
 const ListingPhotoService = require('../build/src/service/listingPhotoService');
+const ListingRepository = require('../build/src/repositories/listingRepository');
 const { parseListingInput } = require('../build/src/validation/listingInput');
 function load(file, dependencies, globals = {}) {
   const filename = path.resolve(__dirname, file);
@@ -123,6 +124,8 @@ function publication(options = {}) {
       },
     },
   };
+  const listingRepository = new ListingRepository(db.Listing);
+  listingRepository.readIncludes = () => readIncludes;
   const imageProcessor = new ImageProcessor(() => ({
       webp: () => ({
         toBuffer: async () => {
@@ -176,7 +179,7 @@ function publication(options = {}) {
     db.ListingTags,
     new ListingPhotoService(db.ListingPhoto, photoStorage, imageProcessor),
     photoStorage,
-    { getReadIncludes: () => readIncludes },
+    listingRepository,
   );
   return { service, rows, images, sideEffects, locations, tagBatches, files, logs };
 }

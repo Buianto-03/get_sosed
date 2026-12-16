@@ -9,7 +9,7 @@ const serviceNames = [
   'mailService', 'emailAuthService', 'imageProcessor', 'photoStorage',
   'listingPhotoService', 'signupService', 'loginService',
   'accountService', 'profileService', 'userService', 'likeService',
-  'listingService', 'publishListingService', 'roleService', 'listingAccessPolicy',
+  'listingRepository', 'listingService', 'publishListingService', 'roleService', 'listingAccessPolicy',
   'listingManagementService',
   'chatService', 'healthService',
 ];
@@ -68,7 +68,8 @@ function loadContainer() {
     './app': record('createApp', { http: 'server' }),
   };
   for (const name of serviceNames) {
-    modules[`./service/${name}`] = fakeClass(name);
+    const directory = name === 'listingRepository' ? 'repositories' : 'service';
+    modules[`./${directory}/${name}`] = fakeClass(name);
   }
   for (const name of controllerNames) {
     modules[`./controllers/${name}`] = fakeClass(name);
@@ -153,12 +154,13 @@ test('container creates every service once in dependency order with the original
   ]);
   assert.deepEqual(args('userService'), [db.User, db.UserProfile, db.Chat]);
   assert.deepEqual(args('likeService'), [db.Like, db.User, db.UserProfile, db.Listing]);
-  assert.deepEqual(args('listingService'), [
-    db.Listing, db.Location, db.Tags, db.User, db.Like, db.ListingPhoto, db.ListingTags,
+  assert.deepEqual(args('listingRepository'), [
+    db.Listing, db.Location, db.Tags, db.User, db.Like, db.ListingPhoto,
   ]);
+  assert.deepEqual(args('listingService'), [instance('listingRepository')]);
   assert.deepEqual(args('publishListingService'), [
     db.sequelize, db.Listing, db.Location, db.Tags, db.ListingTags,
-    instance('listingPhotoService'), instance('photoStorage'), instance('listingService'),
+    instance('listingPhotoService'), instance('photoStorage'), instance('listingRepository'),
   ]);
   assert.deepEqual(args('listingManagementService'), [
     db.sequelize, db.Listing, db.Location, db.ListingTags, db.ListingPhoto, db.Like,

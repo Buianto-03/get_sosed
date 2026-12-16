@@ -9,6 +9,7 @@ const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils
 const ListingPhotoService = require('../build/src/service/listingPhotoService');
 const RoleService = require('../build/src/service/roleService');
 const ListingAccessPolicy = require('../build/src/service/listingAccessPolicy');
+const ListingRepository = require('../build/src/repositories/listingRepository');
 
 // Values built inside vm contexts have foreign prototypes, so compare as JSON.
 const eq = (actual, expected) =>
@@ -36,6 +37,9 @@ function load(file, dependencies, logs = []) {
       }
       if (name === '../validation/listingInput') {
         return require('../build/src/validation/listingInput');
+      }
+      if (name === './listingFilters') {
+        return require('../build/src/service/listingFilters');
       }
       if (name === './fileChangeSet') {
         return loadFileChangeSet(sandbox.console);
@@ -141,7 +145,7 @@ function setup(options = {}) {
   });
   const publishService = new publish(
     sequelize, listing, location, {}, listingTags, listingPhotoService,
-    photoStorage, { getReadIncludes: () => [] },
+    photoStorage, new ListingRepository(listing),
   );
   publishService.validateTagIds = async () => {};
   publishService.getPublishedListing = async (id) => ({ id, photos: [] });
@@ -325,7 +329,7 @@ test('public reads filter active listings while reading by id, mine and liked ha
   const exported = load('../build/src/service/listingService.js', {
     sequelize: require('sequelize'),
   });
-  const service = new exported(model, {}, {}, {}, like, {}, {});
+  const service = new exported(new ListingRepository(model, {}, {}, {}, like, {}));
   await service.getFilteredListingsPage({}, {});
   await service.getFreshListings({});
   await service.getTopListingsByLikes();
