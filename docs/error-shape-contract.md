@@ -106,3 +106,47 @@
 ## Refinements
 
 (пусто)
+
+## Этап 3: валидация id в пути
+
+Статус: **согласован 2026-12-16**. Ветка `refactor/server-validation`.
+План: `docs/server-refactor-plan.md`, этап 3.
+
+### Scope
+
+Входит: общий разбор id ресурса из пути (`src/validation/ids.ts`, `parseResourceId`) в
+`listingController`, `userController`, `likeController`. Перенос парсеров пагинации и тела
+объявления в `src/validation/` (3.2, 3.3) поведения не меняет.
+
+Не входит: id в теле запроса и в WebSocket; изменения клиента; middleware `validate`, zod.
+
+### Правило
+
+Валидный id — строка `^[1-9]\d*$`, значение не больше `2147483647`. Всё остальное отклоняется
+до обращения к сервису, ответом маршрута «не найдено» или «запрещено».
+
+### Изменения поведения (только эти)
+
+| Маршрут | Вход | Было | Станет |
+|---|---|---|---|
+| `GET /api/likes/:listingId` | невалидный id | 500 `LIKES_LOAD_FAILED` или 200 | 404 `LISTING_NOT_FOUND` |
+| `POST /api/likes/:listingId` | невалидный id | 500 `LIKE_CREATE_FAILED` или 404 | 404 `LISTING_NOT_FOUND` |
+| `DELETE /api/likes/:listingId` | невалидный id | 500 `LIKE_DELETE_FAILED` или 200 `{listingId: null, deleted: false}` | 404 `LISTING_NOT_FOUND` |
+| `GET /api/listings/:listingId` | id > 2147483647 | 500 `LISTING_LOAD_FAILED` | 404 `LISTING_NOT_FOUND` |
+| `GET /api/listings/:listingId` | не десятичная запись (`1.0`, `01`, `1e3`, `0x1`) | как числовой id | 404 `LISTING_NOT_FOUND` |
+| `GET /api/users/:userId/summary` | id > 2147483647 | 500 `USER_LOAD_FAILED` | 404 `USER_NOT_FOUND` |
+
+Тело 404 для объявления: `{code:'LISTING_NOT_FOUND', message:'Listing not found'}`.
+
+Не меняется: `GET`/`PATCH /api/users/:userId` (чужой или невалидный id уже даёт 403
+`FORBIDDEN`); `PATCH`, `DELETE /api/listings/:listingId` и `/status` (уже используют это
+правило); ответы для валидного id несуществующего объявления; порядок middleware (без токена
+`POST`/`DELETE /api/likes` по-прежнему отвечают 403 до проверки id).
+
+### Ownership
+
+- **Main session:** этот раздел, журнал, ручная проверка.
+- **backend** (Sonnet): `server/src/validation/*`, `server/src/controllers/{listing,user,like}Controller.ts`,
+  `server/src/service/{like,listing,publishListing,listingManagement}Service.ts`,
+  `server/docs/openapi.yaml` (404 для `/api/likes/{listingId}`), `server/ARCH.md`, `server/tests/*`.
+- **reviewer** (Opus) — diff этапа против этого раздела, плана и `server/ARCH.md`.
