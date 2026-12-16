@@ -2,12 +2,10 @@ import type { Request, Response } from 'express';
 import type { AuthResponse } from '../types/auth';
 import errorDetails = require('../utils/errorDetails');
 
-import likeServiceInstance = require('../service/likeService');
+import LikeService = require('../service/likeService');
 
 class LikeController {
-  constructor(
-    private readonly service: typeof likeServiceInstance,
-  ) {}
+  constructor(private readonly service: LikeService) {}
 
   getLikes = async (req: Request, res: Response) => {
     try {
@@ -48,6 +46,4 @@ class LikeController {
   };
 }
 
-const likeController = new LikeController(likeServiceInstance);
-
-export = likeController;
+export = LikeController;

@@ -1,10 +1,10 @@
 import type { Request, Response } from 'express';
 import errorDetails = require('../utils/errorDetails');
 
-import healthServiceInstance = require('../service/healthService');
+import HealthService = require('../service/healthService');
 
 class HealthController {
-  constructor(private readonly healthService: typeof healthServiceInstance) {}
+  constructor(private readonly healthService: HealthService) {}
 
   getHealth = async (req: Request, res: Response) => {
     try {
@@ -17,6 +17,4 @@ class HealthController {
   };
 }
 
-const healthController = new HealthController(healthServiceInstance);
-
-export = healthController;
+export = HealthController;

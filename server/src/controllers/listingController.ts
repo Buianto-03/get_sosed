@@ -2,9 +2,9 @@ import type { Request, Response } from 'express';
 import type { AuthResponse } from '../types/auth';
 import errorDetails = require('../utils/errorDetails');
 
-import listingServiceInstance = require('../service/listingService');
-import publishListingServiceInstance = require('../service/publishListingService');
-import listingManagementServiceInstance = require('../service/listingManagementService');
+import ListingService = require('../service/listingService');
+import PublishListingService = require('../service/publishListingService');
+import ListingManagementService = require('../service/listingManagementService');
 
 const EXPECTED_MANAGEMENT_ERRORS = new Set([
   '400 INVALID_LISTING_DATA',
@@ -25,9 +25,9 @@ function parseListingId(value: unknown) {
 
 class ListingController {
   constructor(
-    private readonly listingService: typeof listingServiceInstance,
-    private readonly publishListingService: typeof publishListingServiceInstance,
-    private readonly listingManagementService: typeof listingManagementServiceInstance,
+    private readonly listingService: ListingService,
+    private readonly publishListingService: PublishListingService,
+    private readonly listingManagementService: ListingManagementService,
   ) {}
 
   private sendManagementError(
@@ -280,10 +280,4 @@ class ListingController {
   };
 }
 
-const listingController = new ListingController(
-  listingServiceInstance,
-  publishListingServiceInstance,
-  listingManagementServiceInstance,
-);
-
-export = listingController;
+export = ListingController;

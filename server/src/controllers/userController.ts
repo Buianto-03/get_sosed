@@ -2,15 +2,15 @@ import type { Request } from 'express';
 import type { AuthResponse } from '../types/auth';
 import errorDetails = require('../utils/errorDetails');
 
-import userServiceInstance = require('../service/userService');
-import profileServiceInstance = require('../service/profileService');
+import UserService = require('../service/userService');
+import ProfileService = require('../service/profileService');
 
 const isValidId = (value: unknown) =>
   /^[1-9]\d*$/.test(String(value)) && Number.isSafeInteger(Number(value));
 class UserController {
   constructor(
-    private readonly userService: typeof userServiceInstance,
-    private readonly profileService: typeof profileServiceInstance,
+    private readonly userService: UserService,
+    private readonly profileService: ProfileService,
   ) {}
 
   getReceiverUsers = async (req: Request, res: AuthResponse) => {
@@ -95,4 +95,5 @@ class UserController {
     }
   };
 }
-export = new UserController(userServiceInstance, profileServiceInstance);
+
+export = UserController;

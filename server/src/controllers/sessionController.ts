@@ -2,13 +2,11 @@ import type { Request } from 'express';
 import type { AuthResponse } from '../types/auth';
 import errorDetails = require('../utils/errorDetails');
 
-import sessionServiceInstance = require('../service/sessionService');
+import SessionService = require('../service/sessionService');
 import cookiesConfig = require('../configs/cookiesConfig');
 
 class SessionController {
-  constructor(
-    private readonly sessionService: typeof sessionServiceInstance,
-  ) {}
+  constructor(private readonly sessionService: SessionService) {}
 
   // Runs after verifyRefreshToken. A legacy token without `ver`, a version
   // mismatch or a deleted user ends the session: 401 and the cookie is cleared.
@@ -40,4 +38,4 @@ class SessionController {
   };
 }
 
-export = new SessionController(sessionServiceInstance);
+export = SessionController;
