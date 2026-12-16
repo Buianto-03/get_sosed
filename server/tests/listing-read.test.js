@@ -6,12 +6,15 @@ const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const Sequelize = require('sequelize');
 
-function loadWithDependency(file, dependency, replacement, logger = console) {
+function loadModule(file, logger = console) {
   const filename = path.resolve(__dirname, file);
   const localRequire = createRequire(filename);
   const sandbox = {
     module: { exports: {} },
-    require: (name) => name === dependency ? replacement : localRequire(name),
+    require: (name) => {
+      assert.ok(!name.includes('db/models'), name);
+      return localRequire(name);
+    },
     console: logger,
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
@@ -30,8 +33,12 @@ function createService(logger = console) {
     models[model.name] = model;
   }
   for (const model of Object.values(models)) model.associate?.(models);
-  const service = loadWithDependency('../build/src/service/listingService.js', '../../db/models', models, logger);
-  return { service, sequelize, models };
+  const ListingService = loadModule('../build/src/service/listingService.js', logger);
+  const service = new ListingService(
+    models.Listing, models.Location, models.Tags, models.User, models.Like,
+    models.ListingPhoto, models.ListingTags,
+  );
+  return { service, sequelize, models, ListingService };
 }
 
 test('all listing reads generate SQL with safe author fields and tags, preserving empty results', async () => {
@@ -59,7 +66,7 @@ test('all listing reads generate SQL with safe author fields and tags, preservin
 });
 
 test('top listings use the injected model and preserve the result, fields and ranking query', async () => {
-  const { service, models } = createService();
+  const { models, ListingService } = createService();
   models.Listing.findAll = async () => {
     assert.fail('The imported listing model must not be queried');
   };
@@ -75,7 +82,7 @@ test('top listings use the injected model and preserve the result, fields and ra
   const tags = {};
   const user = {};
   const listingPhoto = {};
-  const isolated = new service.constructor(listing, location, tags, user, {}, listingPhoto, {});
+  const isolated = new ListingService(listing, location, tags, user, {}, listingPhoto, {});
   assert.equal(await isolated.getTopListingsByLikes(), rows);
   assert.equal(query.limit, 4);
   assert.deepEqual(Array.from(query.attributes.slice(0, -1)), [
@@ -127,9 +134,8 @@ test('photos use one batch query ordered by ID for multiple listings', async () 
 
 test('details return 200, 404 for absent/invalid IDs, and 500 on rejected reads', async () => {
   const service = { getListingById: async (id) => id === 1 ? { id } : null };
-  const controller = loadWithDependency(
-    '../build/src/controllers/listingController.js', '../service/listingService', service,
-  );
+  const ListingController = loadModule('../build/src/controllers/listingController.js');
+  const controller = new ListingController(service, {}, {});
   const response = () => ({
     code: null, body: null,
     status(code) { this.code = code; return this; },
@@ -168,15 +174,14 @@ test('tag catalog returns stable IDs and only id/name; searching preserves all c
 
 test('tag endpoint accepts absent query, rejects structured query and handles service failures', async () => {
   let receivedQuery;
-  const controller = loadWithDependency(
-    '../build/src/controllers/listingController.js', '../service/listingService', {
-      getTagsLikeStr: async (query) => {
-        receivedQuery = query;
-        if (query === 'fail') throw new Error('offline');
-        return [];
-      },
+  const ListingController = loadModule('../build/src/controllers/listingController.js');
+  const controller = new ListingController({
+    getTagsLikeStr: async (query) => {
+      receivedQuery = query;
+      if (query === 'fail') throw new Error('offline');
+      return [];
     },
-  );
+  }, {}, {});
   for (const [query, expectedStatus] of [
     [{}, 200], [{ query: '  курящ  ' }, 200],
     [{ query: ['a', 'b'] }, 400], [{ query: { name: 'a' } }, 400],

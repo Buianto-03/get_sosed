@@ -14,15 +14,13 @@ function setup(env, { sendError } = {}) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
-      assert.equal(name, 'nodemailer');
-      return {};
+      assert.fail(`Unexpected require: ${name}`);
     },
     console: { error: (...args) => logs.push(args) },
-    process: { env: {} },
     Error,
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  const service = new sandbox.module.exports.constructor((options) => {
+  const service = new sandbox.module.exports((options) => {
     transports.push(options);
     return {
       sendMail: async (message) => {

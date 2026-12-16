@@ -18,8 +18,8 @@ function loadModule(file, dependencies) {
 }
 
 function createOwnUserService(user, userProfile, role) {
-  const exported = loadModule('../build/src/service/ownUserService.js', { '../../db/models': {} });
-  return new exported.constructor(user, userProfile, role);
+  const exported = loadModule('../build/src/service/ownUserService.js', {});
+  return new exported(user, userProfile, role);
 }
 
 function setup({ found = true, matches = true, failure, roleName = 'User' } = {}) {
@@ -48,12 +48,10 @@ function setup({ found = true, matches = true, failure, roleName = 'User' } = {}
     };
   } };
   const exported = loadModule('../build/src/service/loginService.js', {
-    '../../db/models': {},
-    './ownUserService': {},
     bcrypt: { compare: async (...args) => { calls.push(['compare', ...args]); return matches; } },
   });
   const ownUserService = createOwnUserService(user, userProfile, role);
-  return { service: new exported.constructor(user, ownUserService), calls, userProfile };
+  return { service: new exported(user, ownUserService), calls, userProfile };
 }
 const body = { email: 'anna@example.invalid', password: 'password1' };
 

@@ -27,11 +27,8 @@ function load(file, dependencies, logs = []) {
 
 function setup(profileService, userService = {}) {
   const logs = [];
-  const exported = load('../build/src/controllers/userController.js', {
-    '../service/userService': {},
-    '../service/profileService': {},
-  }, logs);
-  return { controller: new exported.constructor(userService, profileService), logs };
+  const exported = load('../build/src/controllers/userController.js', {}, logs);
+  return { controller: new exported(userService, profileService), logs };
 }
 
 function createProfileService(sequelize, user, userProfile) {
@@ -39,10 +36,8 @@ function createProfileService(sequelize, user, userProfile) {
     crypto: {},
     'fs/promises': {},
     sharp: {},
-    '../../db/models': {},
-    './ownUserService': {},
   });
-  return new exported.constructor(sequelize, user, userProfile, {});
+  return new exported(sequelize, user, userProfile, {});
 }
 
 function response() {

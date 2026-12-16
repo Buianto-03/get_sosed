@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function load(file, dependency, replacement) {
+function load(file) {
   const filename = path.resolve(__dirname, file);
   const sandbox = { module: { exports: {} }, require: (name) => {
     if (name === '../utils/errorDetails') {
@@ -13,11 +13,20 @@ function load(file, dependency, replacement) {
     if (name === '../utils/appError') {
       return require('../build/src/utils/appError');
     }
-    assert.equal(name, dependency);
-    return replacement;
+    assert.fail(`Unexpected require: ${name}`);
   } };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
   return sandbox.module.exports;
+}
+
+function createService({ Like, User, UserProfile, Listing }) {
+  const LikeService = load('../build/src/service/likeService.js');
+  return new LikeService(Like, User, UserProfile, Listing);
+}
+
+function createController(likeService) {
+  const LikeController = load('../build/src/controllers/likeController.js');
+  return new LikeController(likeService);
 }
 function response() {
   return { locals: { user: { id: 2 } }, status(code) { this.code = code; return this; },
@@ -25,9 +34,7 @@ function response() {
 }
 
 test('like reads exclude password hashes in the query and preserve the returned rows', async () => {
-  const exported = load('../build/src/service/likeService.js', '../../db/models', {
-    Like: {}, User: {}, UserProfile: {},
-  });
+  const exported = load('../build/src/service/likeService.js');
   const user = {};
   const userProfile = {};
   const row = {
@@ -51,7 +58,7 @@ test('like reads exclude password hashes in the query and preserve the returned 
       return rows;
     },
   };
-  const service = new exported.constructor(like, user, userProfile);
+  const service = new exported(like, user, userProfile);
   const result = await service.getLikesByListingId('7');
   assert.deepEqual(JSON.parse(JSON.stringify(result)), [{
     id: 9,
@@ -70,7 +77,8 @@ test('like reads exclude password hashes in the query and preserve the returned 
 
 test('Sequelize like reads generate SQL without private user columns', async (t) => {
   const db = require('../build/db/models');
-  const service = require('../build/src/service/likeService');
+  const LikeService = require('../build/src/service/likeService');
+  const service = new LikeService(db.Like, db.User, db.UserProfile, db.Listing);
   const queries = [];
   t.mock.method(db.sequelize, 'query', async (sql) => {
     queries.push(sql);
@@ -102,8 +110,8 @@ test('POST returns the same like with 201 then 200, without exposing credentials
     },
   };
   const Listing = { async findByPk(id) { return { id: Number(id) }; } };
-  const service = load('../build/src/service/likeService.js', '../../db/models', { Like, User: {}, UserProfile: {}, Listing });
-  const controller = load('../build/src/controllers/likeController.js', '../service/likeService', service);
+  const service = createService({ Like, User: {}, UserProfile: {}, Listing });
+  const controller = createController(service);
   for (const code of [201, 200]) {
     const res = response();
     await controller.setLike({ params: { listingId: '7' } }, res);
@@ -121,8 +129,8 @@ test('DELETE scopes to current user and consistently returns listingId/deleted',
     exists = false;
     return count;
   } };
-  const service = load('../build/src/service/likeService.js', '../../db/models', { Like });
-  const controller = load('../build/src/controllers/likeController.js', '../service/likeService', service);
+  const service = createService({ Like });
+  const controller = createController(service);
   for (const deleted of [true, false]) {
     const res = response();
     await controller.deleteLike({ params: { listingId: '7' } }, res);
@@ -132,7 +140,7 @@ test('DELETE scopes to current user and consistently returns listingId/deleted',
 });
 
 test('failed mutations return 500, never a successful deletion', async () => {
-  const controller = load('../build/src/controllers/likeController.js', '../service/likeService', {
+  const controller = createController({
     postLike: async () => { throw new Error('offline'); },
     deleteLike: async () => { throw new Error('offline'); },
   });
@@ -146,8 +154,8 @@ test('failed mutations return 500, never a successful deletion', async () => {
 test('POST like for a missing listing returns 404 LISTING_NOT_FOUND without creating a like', async () => {
   const Like = { async findOrCreate() { assert.fail('Unexpected like creation'); } };
   const Listing = { async findByPk() { return null; } };
-  const service = load('../build/src/service/likeService.js', '../../db/models', { Like, User: {}, UserProfile: {}, Listing });
-  const controller = load('../build/src/controllers/likeController.js', '../service/likeService', service);
+  const service = createService({ Like, User: {}, UserProfile: {}, Listing });
+  const controller = createController(service);
   const res = response();
   await controller.setLike({ params: { listingId: '99' } }, res);
   assert.equal(res.code, 404);

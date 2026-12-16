@@ -28,8 +28,6 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
         }
       },
     },
-    '../../db/models': {},
-    './ownUserService': {},
     '../utils/appError': require('../build/src/utils/appError'),
   };
   const sandbox = {
@@ -39,7 +37,7 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
   };
   const filename = path.resolve(__dirname, '../build/src/service/profileService.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  const service = new sandbox.module.exports.constructor(
+  const service = new sandbox.module.exports(
     { transaction: async (callback) => {
       try {
         const value = await callback(transaction);

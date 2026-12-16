@@ -98,10 +98,8 @@ function setup(options = {}) {
     'fs/promises': {},
     sharp: () => ({ webp: () => ({ toBuffer: async () => Buffer.from('i') }) }),
     sequelize: require('sequelize'),
-    '../../db/models': {},
-    './listingService': {},
   });
-  const publishService = new publish.constructor(
+  const publishService = new publish(
     sequelize, listing, location, {}, listingTags, listingPhoto,
     { getReadIncludes: () => [] },
   );
@@ -117,17 +115,9 @@ function setup(options = {}) {
       }
     }
   };
-  const exported = load('../build/src/service/listingManagementService.js', {
-    'fs/promises': { rm: async (filePath) => removed.push(filePath) },
-    '../../db/models': {
-      sequelize, Listing: {}, Location: {}, ListingTags: {}, ListingPhoto: {},
-      Like: {}, User: {}, Role: {},
-    },
-    './publishListingService': {},
-    './ownUserService': {},
-  }, logs);
+  const exported = load('../build/src/service/listingManagementService.js', {}, logs);
   const verified = { value: options.verified ?? true };
-  const service = new exported.constructor(
+  const service = new exported(
     sequelize, listing, location, listingTags, listingPhoto,
     like, user, {}, publishService,
     { isEmailVerified: async () => verified.value },
@@ -236,12 +226,8 @@ test('a failed edit rolls back, removes new files and leaves old files untouched
 
 function controllerSetup(management) {
   const logs = [];
-  const exported = load('../build/src/controllers/listingController.js', {
-    '../service/listingService': {},
-    '../service/publishListingService': {},
-    '../service/listingManagementService': {},
-  }, logs);
-  return { controller: new exported.constructor({}, {}, management), logs };
+  const exported = load('../build/src/controllers/listingController.js', {}, logs);
+  return { controller: new exported({}, {}, management), logs };
 }
 
 function response() {
@@ -281,12 +267,14 @@ test('router applies the verified email check to POST and PATCH but not to statu
   const express = require('express');
   const mw = (name) => Object.assign(() => {}, { mwName: name });
   const controller = new Proxy({}, { get: (_, key) => mw(String(key)) });
-  const router = load('../build/src/router/listingRouter.js', {
+  const createListingRouter = load('../build/src/router/listingRouter.js', {
     express,
-    '../middlewares/verifyAccessToken': mw('auth'),
     '../middlewares/handleUpload': () => mw('upload'),
-    '../middlewares/requireVerifiedEmail': mw('verified'),
-    '../controllers/listingController': controller,
+  });
+  const router = createListingRouter({
+    listingController: controller,
+    verifyAccessToken: mw('auth'),
+    requireVerifiedEmail: mw('verified'),
   });
   const calls = [];
   for (const layer of router.stack) {
@@ -312,9 +300,8 @@ test('public reads filter active listings while reading by id, mine and liked ha
   const like = { findAll: async (q) => { queries.push(q); return []; } };
   const exported = load('../build/src/service/listingService.js', {
     sequelize: require('sequelize'),
-    '../../db/models': { Listing: {}, Location: {}, Tags: {}, User: {}, Like: {}, ListingPhoto: {}, ListingTags: {} },
   });
-  const service = new exported.constructor(model, {}, {}, {}, like, {}, {});
+  const service = new exported(model, {}, {}, {}, like, {}, {});
   await service.getFilteredListingsPage({}, {});
   await service.getFreshListings({});
   await service.getTopListingsByLikes();

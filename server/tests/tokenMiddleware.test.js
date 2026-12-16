@@ -1,8 +1,8 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const jwt = require('jsonwebtoken');
-const verifyAccessToken = require('../build/src/middlewares/verifyAccessToken');
-const verifyRefreshToken = require('../build/src/middlewares/verifyRefreshToken');
+const createVerifyAccessToken = require('../build/src/middlewares/verifyAccessToken');
+const createVerifyRefreshToken = require('../build/src/middlewares/verifyRefreshToken');
 
 function response() {
   return {
@@ -26,19 +26,12 @@ function response() {
   };
 }
 
-test('access middleware exposes the verified user and rejects missing or invalid tokens', (t) => {
-  const previousSecret = process.env.ACCESS_TOKEN_SECRET;
-  process.env.ACCESS_TOKEN_SECRET = 'test-access-secret';
-  t.after(() => {
-    if (previousSecret === undefined) {
-      delete process.env.ACCESS_TOKEN_SECRET;
-    } else {
-      process.env.ACCESS_TOKEN_SECRET = previousSecret;
-    }
-  });
+test('access middleware exposes the verified user and rejects missing or invalid tokens', () => {
+  const secret = 'test-access-secret';
+  const verifyAccessToken = createVerifyAccessToken(secret);
 
   const user = { id: 7, name: 'Anna' };
-  const token = jwt.sign({ user }, process.env.ACCESS_TOKEN_SECRET);
+  const token = jwt.sign({ user }, secret);
   const res = response();
   let nextCalls = 0;
   verifyAccessToken(
@@ -51,7 +44,8 @@ test('access middleware exposes the verified user and rejects missing or invalid
   assert.deepEqual(res.locals.user, user);
   assert.equal(nextCalls, 1);
 
-  for (const authorization of [undefined, 'Bearer invalid']) {
+  const foreignToken = jwt.sign({ user }, 'another-secret');
+  for (const authorization of [undefined, 'Bearer invalid', `Bearer ${foreignToken}`]) {
     const invalidRes = response();
     verifyAccessToken({ headers: { authorization } }, invalidRes, () => {
       assert.fail('Unexpected next');
@@ -61,19 +55,12 @@ test('access middleware exposes the verified user and rejects missing or invalid
   }
 });
 
-test('refresh middleware exposes the user and clears an invalid cookie', (t) => {
-  const previousSecret = process.env.REFRESH_TOKEN_SECRET;
-  process.env.REFRESH_TOKEN_SECRET = 'test-refresh-secret';
-  t.after(() => {
-    if (previousSecret === undefined) {
-      delete process.env.REFRESH_TOKEN_SECRET;
-    } else {
-      process.env.REFRESH_TOKEN_SECRET = previousSecret;
-    }
-  });
+test('refresh middleware exposes the user and clears an invalid cookie', () => {
+  const secret = 'test-refresh-secret';
+  const verifyRefreshToken = createVerifyRefreshToken(secret);
 
   const user = { id: 7, name: 'Anna' };
-  const token = jwt.sign({ user }, process.env.REFRESH_TOKEN_SECRET);
+  const token = jwt.sign({ user }, secret);
   const res = response();
   let nextCalls = 0;
   verifyRefreshToken({ cookies: { refreshToken: token } }, res, () => {
@@ -96,21 +83,10 @@ test('refresh middleware exposes the user and clears an invalid cookie', (t) => 
 
 test('both token middlewares validate signed payloads and preserve compatible user data', (t) => {
   t.mock.method(console, 'log', () => {});
-  const previousSecrets = {
-    ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET,
-    REFRESH_TOKEN_SECRET: process.env.REFRESH_TOKEN_SECRET,
-  };
-  process.env.ACCESS_TOKEN_SECRET = 'payload-access-secret';
-  process.env.REFRESH_TOKEN_SECRET = 'payload-refresh-secret';
-  t.after(() => {
-    for (const [key, value] of Object.entries(previousSecrets)) {
-      if (value === undefined) {
-        delete process.env[key];
-      } else {
-        process.env[key] = value;
-      }
-    }
-  });
+  const accessSecret = 'payload-access-secret';
+  const refreshSecret = 'payload-refresh-secret';
+  const verifyAccessToken = createVerifyAccessToken(accessSecret);
+  const verifyRefreshToken = createVerifyRefreshToken(refreshSecret);
 
   const invalidPayloads = [
     {},
@@ -126,9 +102,9 @@ test('both token middlewares validate signed payloads and preserve compatible us
     { user: { id: 7, name: 42 } },
   ];
   for (const [middleware, secret, status, request] of [
-    [verifyAccessToken, process.env.ACCESS_TOKEN_SECRET, 403,
+    [verifyAccessToken, accessSecret, 403,
       (token) => ({ headers: { authorization: `Bearer ${token}` } })],
-    [verifyRefreshToken, process.env.REFRESH_TOKEN_SECRET, 401,
+    [verifyRefreshToken, refreshSecret, 401,
       (token) => ({ cookies: { refreshToken: token } })],
   ]) {
     for (const payload of invalidPayloads) {

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const express = require('express');
-const { createRateLimiters } = require('../build/src/middlewares/rateLimit');
+const createRateLimiters = require('../build/src/middlewares/rateLimit');
 
 async function withServer(configure, run) {
   const app = express();
@@ -145,13 +145,12 @@ function loadRequireVerifiedEmail(logs) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
-      assert.equal(name, '../service/ownUserService');
-      return {};
+      assert.fail(`Unexpected require: ${name}`);
     },
     console: { error: (...args) => logs.push(args) },
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  return sandbox.module.exports.createRequireVerifiedEmail;
+  return sandbox.module.exports;
 }
 
 function response() {

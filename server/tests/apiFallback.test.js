@@ -4,6 +4,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+function createAppDeps() {
+  const noop = () => {};
+  return {
+    config: { trustProxyHops: 0, isProduction: false },
+    routers: {
+      health: () => {}, listings: () => {}, users: () => {},
+      tokens: () => {}, auth: () => {}, likes: () => {},
+    },
+    upgrade: () => {},
+    wsServer: { on: noop },
+    chatConnections: { connect: () => {} },
+  };
+}
+
 test('unknown API requests return 404 JSON with API_ROUTE_NOT_FOUND', () => {
   const middleware = [];
   const noop = () => {};
@@ -13,7 +27,8 @@ test('unknown API requests return 404 JSON with API_ROUTE_NOT_FOUND', () => {
     get: noop,
     set: (key, value) => { settings[key] = value; },
   };
-  const server = { on: noop };
+  const serverListeners = [];
+  const server = { on: (...args) => serverListeners.push(args) };
   const express = () => app;
   express.static = express.urlencoded = express.json = () => noop;
   const dependencies = {
@@ -23,15 +38,7 @@ test('unknown API requests return 404 JSON with API_ROUTE_NOT_FOUND', () => {
     http: { createServer: () => server },
     'cookie-parser': () => noop,
     helmet: { default: () => noop },
-    './router/tokensRouter': noop,
-    './router/authRouter': noop,
-    './router/listingRouter': noop,
-    './router/userRouter': noop,
-    './router/likeRouter': noop,
-    './router/healthRouter': noop,
-    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './utils/accessLog': {}, './ws/upgrade': noop,
-    './ws/wsServer': { on: noop },
-    './ws/connection': noop,
+    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './utils/accessLog': {},
   };
   const filename = path.resolve(__dirname, '../build/src/app.js');
   const sandbox = {
@@ -44,7 +51,23 @@ test('unknown API requests return 404 JSON with API_ROUTE_NOT_FOUND', () => {
     },
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
-  assert.equal(sandbox.module.exports, server);
+  const deps = createAppDeps();
+  const wsListeners = [];
+  deps.wsServer = { on: (...args) => wsListeners.push(args) };
+  assert.equal(sandbox.module.exports(deps), server);
+  assert.deepEqual(
+    middleware.filter(([route]) => typeof route === 'string' && route.startsWith('/api/')),
+    [
+      ['/api/health', deps.routers.health],
+      ['/api/listings', deps.routers.listings],
+      ['/api/users', deps.routers.users],
+      ['/api/tokens', deps.routers.tokens],
+      ['/api/auth', deps.routers.auth],
+      ['/api/likes', deps.routers.likes],
+    ],
+  );
+  assert.deepEqual(serverListeners, [['upgrade', deps.upgrade]]);
+  assert.deepEqual(wsListeners, [['connection', deps.chatConnections.connect]]);
   const handler = middleware.find(([route]) => route === '/api')[1];
   const res = {
     status(code) { this.statusCode = code; return this; },
@@ -67,9 +90,7 @@ test('global error handler maps body-parser errors and hides internal errors', (
   const dependencies = {
     express, morgan: () => noop, path, http: { createServer: () => ({ on: noop }) },
     'cookie-parser': () => noop, helmet: { default: () => noop },
-    './router/tokensRouter': noop, './router/authRouter': noop, './router/listingRouter': noop,
-    './router/userRouter': noop, './router/likeRouter': noop, './router/healthRouter': noop,
-    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './utils/accessLog': {}, './ws/upgrade': noop, './ws/wsServer': { on: noop }, './ws/connection': noop,
+    './configs/csp': { setCspHeader: noop, cspMiddleware: noop }, './utils/accessLog': {},
   };
   const filename = path.resolve(__dirname, '../build/src/app.js');
   const sandbox = {
@@ -77,6 +98,7 @@ test('global error handler maps body-parser errors and hides internal errors', (
     require(name) { assert.ok(name in dependencies, name); return dependencies[name]; },
   };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
+  sandbox.module.exports(createAppDeps());
   const handler = middleware[middleware.length - 1][0];
   const run = (error) => {
     const res = {
