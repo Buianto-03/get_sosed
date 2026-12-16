@@ -103,6 +103,31 @@ test('parseListingInput trims text, converts numbers and deduplicates tags', () 
   assert.throws(() => parseListingInput({}), invalidListing('Invalid title'));
 });
 
+test('parseListingInput accepts tagIds only as a JSON array string', () => {
+  const fields = {
+    title: 'Room',
+    body: 'Description',
+    city: 'City',
+    address: 'Street',
+    price: '25000',
+    square: '18',
+    rooms: '2',
+    floor: '3',
+  };
+  assert.deepEqual(parseListingInput(fields).tagIds, []);
+  assert.deepEqual(parseListingInput({ ...fields, tagIds: null }).tagIds, []);
+  assert.deepEqual(parseListingInput({ ...fields, tagIds: '[3]' }).tagIds, [3]);
+  // Non-string values are rejected even when their string form is a valid
+  // array (`String(['[1]'])` is '[1]'), e.g. a repeated or `tagIds[]` field.
+  for (const tagIds of [['[1]'], [1], 1, true, {}]) {
+    assert.throws(
+      () => parseListingInput({ ...fields, tagIds }),
+      invalidListing('Invalid tagIds'),
+      JSON.stringify(tagIds),
+    );
+  }
+});
+
 test('parseRemovePhotoIds accepts empty values and id arrays and rejects the rest', () => {
   for (const value of [undefined, null, '']) {
     assert.deepEqual(parseRemovePhotoIds(value), []);
