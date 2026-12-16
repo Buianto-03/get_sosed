@@ -2,6 +2,40 @@
 
 План: `docs/server-refactor-plan.md` (согласован 2026-12-16).
 
+## 2026-12-16 — этап 1 (composition root)
+
+Branch: `refactor/server-composition-root` (от `dev` at `d93b09b`), последний код-коммит `3689d2d`; не запушено, PR не открыт.
+Исполнитель — `backend` (Opus), ревью — `reviewer` (Opus).
+
+### Done
+- 1.1 `f95db97` — `loadConfig` + `AppConfig` (`src/types/config.ts`), тест в `env.test.js`.
+- 1.2 `d2dabe7` — `createTokenGenerator`, тип `GenerateTokens` в `src/types/auth.ts`.
+- 1.3 `2d7b627` — 17 сервисов экспортируют классы.
+- 1.4 `71ee2cd` — 7 контроллеров экспортируют классы.
+- 1.5 `23c2a56` — фабрики `createVerifyAccessToken/RefreshToken`, `createRequireVerifiedEmail`, `createRateLimiters`.
+- 1.6 `9dba42f` — фабрики роутеров, `createWsServer`, `createUpgradeHandler`, `createChatConnections`, `createApp`.
+- 1.7 `d689ead` — `src/container.ts`, `server.ts` через контейнер.
+- 1.8 `ae6b507` — тесты конструируют классы/фабрики напрямую; новый `tests/container.test.js` (порядок и аргументы конструкторов, один `createRateLimiters()`, подписка на отзыв сессий).
+- `440e591` — `server/ARCH.md` «Dependencies and Structure» переписан.
+- По ревью: `a705112` — `scripts/check-listing-collections.js` берёт сервер из контейнера (после 1.6 падал на `server.listen`); `3689d2d` — тест контейнера проверяет общее число экземпляров, в ARCH.md уточнено «`process.env` — внутри `src/`».
+- Коммиты 1.2–1.7 по отдельности не зелёные (экземпляры создаёт только контейнер из 1.7, тесты переезжают в 1.8); зелёные 1.1, 1.8 и всё после.
+
+### Checks
+- `npm run typecheck` — OK; `npm test` — 209 pass / 0 fail; кейсов `test(` — 209 (база 206).
+- `grep -l "db/models"` по сборке service/controllers/middlewares/router/ws — пусто на чистой сборке (`tsc --outDir` во временный каталог). В `server/build/src` лежат 16 неотслеживаемых устаревших файлов без исходников (`service/p0Store.js` и др., вероятно остатки потерянной P0-работы) — не удалялись, из-за них grep по `build/` не пуст.
+- `grep -rn "process.env\|dotenv" src` — только `server.ts`, `configs/env.ts`, `configs/cookiesConfig.ts`, `container.ts`.
+- Ручная: `npm run dev` поднимается; `/api/health` → `{"status":"ok"}`; `/api/nope` → 404; без токена `/api/users/me/summary` → 403; в браузере (клиент из `server/dist`) refresh-токен, «Свежие», избранное, каталог (40 вариантов, фильтры) — OK. Логин и чат — скриптом (scratchpad `chat-check.cjs`, сид-пользователи 1 и 2): логин 200, WS без cookie → 401, `SET_USERS`, `INITIALIZE`, `HISTORY_PAGE`, `ADD_MESSAGE` доставлен в обе вкладки отправителя и получателю.
+- Ревью: блокеров нет; should-fix (скрипт) и nit'ы (тест контейнера, ARCH.md) исправлены.
+
+### Not run
+- Логин и чат в UI в двух вкладках браузера (в панели браузера активна сессия пользователя — проверено на уровне API/WS).
+- `scripts/check-listing-collections.js` на scratch-БД (только `node --check` и сборка контейнера).
+
+### Remaining
+- [ ] PR этапа 1 в `dev`.
+- [ ] Отложено на этап 7: `server/CLAUDE.md` всё ещё говорит «export the instance with `export =`»; `server/ARCH.md` (строка о том, что `ws/connection.ts` подписывается на отзыв сессий — теперь это делает `src/container.ts`).
+- [ ] Nit ревью (не исправлялся, план предписывает `import X = require`): под `tsx` (`npm run dev`) импорты, используемые только в типах, остаются рантайм-`require`; циклов нет, поведение не меняется.
+
 ## 2026-12-16 — этап 0 (базовая линия)
 
 Branch: `dev` at `a89d640`; uncommitted: только этот журнал. Код сервера не менялся.
@@ -16,7 +50,7 @@ Branch: `dev` at `a89d640`; uncommitted: только этот журнал. К�
 - Число кейсов `test(` и число проходящих тестов не должно опускаться ниже 206.
 
 ### Remaining
-- [ ] Этап 1. Composition root и экспорт классов (`refactor/server-composition-root`, `backend` Opus).
+- [x] Этап 1. Composition root и экспорт классов (`refactor/server-composition-root`, `backend` Opus) — см. запись выше.
 - [ ] Этап 2. Единая обработка ошибок HTTP (сначала контракт `docs/error-shape-contract.md`).
 - [ ] Этап 3. Слой валидации входа.
 - [ ] Этап 4. Изображения и файлы.
