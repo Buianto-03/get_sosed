@@ -27,6 +27,9 @@ function load(file, dependencies, logs = []) {
       if (name === '../validation/ids') {
         return require('../build/src/validation/ids');
       }
+      if (name === '../validation/pagination') {
+        return require('../build/src/validation/pagination');
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },
