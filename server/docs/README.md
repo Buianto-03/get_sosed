@@ -1,7 +1,7 @@
 # Документация API
 
 [openapi.yaml](./openapi.yaml) — спецификация HTTP API по
-[OpenAPI 3.0.3](https://spec.openapis.org/oas/v3.0.3.html). Описаны все 20
+[OpenAPI 3.0.3](https://spec.openapis.org/oas/v3.0.3.html). Описаны все 28
 операций из `src/router/`: авторизация, обновление токенов, объявления, профили,
 диалоги и лайки. Документ отражает текущую реализацию; при изменении маршрутов,
 валидации или ответов обновляйте спецификацию вместе с кодом.
@@ -90,13 +90,15 @@ origin API, например `/images/users/user-1/avatar.webp`.
 ## Особенности текущего контракта
 
 - Неверный access token возвращает **403** и HTML-тело `Invalid access token`;
-  неверный refresh token — **401**, текст `Unauthorized` и очистку cookie.
-  Ошибка обработчика обновления токенов возвращает **501**.
-- Форматы ошибок отличаются: `{ code, message }`, `{ message }`, `{ error }` и
-  текстовые ответы. Спецификация сохраняет эти различия.
-- `GET /api/listings` возвращает все объявления. Фильтры принимаются через
-  `POST /api/listings/filters`; второй GET-обработчик в цепочке корневого
-  маршрута не достигается после отправки ответа первым.
+  неверный refresh token — **401** с пустым телом и очистку cookie.
+  Ошибка обработчика обновления токенов возвращает **500**
+  `SESSION_REFRESH_FAILED`.
+- Ошибки API имеют вид `{ code, message }`. Исключения: текст 403 от проверки
+  access token, пустое тело 401 от проверки refresh token, 503 health-проверки,
+  текстовые 404 для `/images` и 426 для `/ws`.
+- Каталог объявлений: `POST /api/listings/filters/page` (страницы) и
+  `GET /api/listings/fresh`; прежние `GET /api/listings` и
+  `POST /api/listings/filters` удалены и возвращают 404.
 - `GET /api/listings/liked` возвращает записи лайков с вложенным `Listing`, а не
   плоский массив объявлений. Пагинацию поддерживают `/api/listings/mine` и `POST /api/listings/filters/page`.
 - `GET /api/users/{userId}` возвращает последние сообщения диалогов текущего

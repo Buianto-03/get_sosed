@@ -6,7 +6,8 @@ info:
     HTTP API сервиса поиска жилья и соседей. Спецификация отражает текущую
     реализацию server/src, включая формат ошибок и известные ограничения.
     Ошибки имеют вид `{code, message}`, кроме текстового тела 403 от
-    verifyAccessToken и 503 health-проверки. Защищённые операции используют
+    verifyAccessToken, пустого тела 401 от verifyRefreshToken, 503
+    health-проверки и текстовых 404 для /images и 426 для /ws. Защищённые операции используют
     JWT Bearer (access token живёт 15 минут); обновление сессии — HttpOnly cookie refreshToken (30 дней,
     Max-Age совпадает со сроком токена). WebSocket /ws описан отдельно в
     README.md, поскольку сообщения WebSocket не входят в HTTP-контракт OpenAPI.
