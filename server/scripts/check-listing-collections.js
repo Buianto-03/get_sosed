@@ -15,7 +15,9 @@ assert.ok(
 );
 
 const db = require('../build/db/models');
-const server = require('../build/src/app');
+const { server } = require('../build/src/container')(
+  require('../build/src/configs/env').loadConfig(),
+);
 
 async function seed(size) {
   const createdAt = new Date('2026-01-01T00:00:00Z');
