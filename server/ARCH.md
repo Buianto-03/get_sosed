@@ -72,8 +72,11 @@ Rate limits live in `middlewares/rateLimit.ts` (in-memory, per process). Keyed b
 
 ## Error Handling
 
-- Services throw errors; controllers translate them into HTTP responses.
-- Services create expected application errors with `utils/appError.ts` (`AppError`), which carries a status, code, and message. Controllers use `utils/errorDetails.ts` to recognize these instances; ordinary errors expose only their message to the controller, and arbitrary thrown values provide no application status or code. Keep expected-error allowlists and HTTP response decisions in the owning controller.
+- Services throw errors; the HTTP layer translates them into responses.
+- Services create expected application errors with `utils/appError.ts` (`AppError`), which carries a status, code, and message.
+- Wrap each controller handler in `utils/asyncHandler.ts`: `name = asyncHandler(async (req, res) => {...}, { code, message, log })`. The handler contains no `try/catch`; it sends success responses and `throw`s errors, including early failures such as an invalid id (`throw new AppError(404, ...)`). `asyncHandler` passes any thrown value to `utils/sendHttpError.ts`.
+- `sendHttpError` applies one rule. An `AppError` with a 4xx status is public: it is sent with its own status, code, and message and is not logged. Everything else (ordinary errors, non-`Error` values, `AppError` 5xx) is logged with `fallback.log` and answered with `{ code: fallback.code, message: fallback.message }`; the status is the `AppError` 5xx status or 500. If headers were already sent, it only logs. Every error body is `{ code, message }`.
+- Do not keep expected-error allowlists in controllers. Throw an `AppError` 4xx only for errors safe to show to the client; give each handler its own fallback code. Handlers with special error flow (`SessionController.refresh`, `HealthController.getHealth`, `AuthController.logout`) may handle errors themselves.
 - Give expected application errors stable codes, such as `USER_NOT_FOUND` or `EMAIL_ALREADY_EXISTS`, and map them to appropriate HTTP statuses.
 - Do not return internal error messages, SQL, or stack traces in `500` responses. Return a generic message and log unexpected error details on the server without exposing credentials or tokens.
 - Preserve the original error or its cause when translating errors; do not replace useful diagnostic context with an unrelated generic exception.
