@@ -141,9 +141,12 @@ function setup(options = {}) {
     photoStorage,
     new ImageProcessor(() => ({ webp: () => ({ toBuffer: async () => Buffer.from('i') }) })),
   );
-  // Every requested tag exists.
+  // Every requested tag exists unless the test asks for unknown ones.
   const tags = {
-    findAll: async (query) => query.where.id[Op.in].map((id) => ({ id })),
+    findAll: async (query) => {
+      assert.equal(query.transaction, transaction);
+      return options.unknownTags ? [] : query.where.id[Op.in].map((id) => ({ id }));
+    },
   };
   const listingRepository = new ListingRepository(listing, location, tags, user, like, listingPhoto);
   const exported = load('../build/src/service/listingManagementService.js', {}, logs);
@@ -212,6 +215,18 @@ test('owner reactivation needs a verified email while archiving does not', async
   eq(await env.service.updateStatus(5, 7, 'active'), { id: 5, status: 'active' });
   env.verified.value = false;
   eq(await env.service.updateStatus(5, 1, 'active'), { id: 5, status: 'active' });
+});
+
+test('editing with an unknown tag id returns 400 and writes nothing', async () => {
+  const env = setup({ unknownTags: true });
+  await rejectsWith(
+    env.service.updateListing(5, 7, { ...fields, tagIds: '[1]' }, [file]),
+    400,
+    'INVALID_LISTING_DATA',
+  );
+  eq(env.events, ['rollback']);
+  eq(env.written, []);
+  eq(env.removed, []);
 });
 
 test('photo count after removePhotoIds must stay between 1 and 10', async () => {
