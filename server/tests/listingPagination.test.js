@@ -14,6 +14,9 @@ function load() {
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
       }
+      if (name === '../validation/pagination') {
+        return require('../build/src/validation/pagination');
+      }
       return require(name);
     },
     console,

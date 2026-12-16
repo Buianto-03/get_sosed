@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 
 function load(file, dependencies, logs = []) {
@@ -10,11 +11,14 @@ function load(file, dependencies, logs = []) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
-      if (name === '../utils/errorDetails') {
-        return require('../build/src/utils/errorDetails');
+      if (name === '../utils/asyncHandler') {
+        return loadErrorUtil('asyncHandler', sandbox.console);
       }
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
+      }
+      if (name === '../validation/ids') {
+        return require('../build/src/validation/ids');
       }
       assert.ok(name in dependencies, name);
       return dependencies[name];
@@ -168,8 +172,18 @@ test('profile server errors retain their status, hide private details and log th
   }
 });
 
+test('profile update sends any AppError 4xx as is', async () => {
+  const failure = new AppError(400, 'UNKNOWN', 'public message');
+  const { controller, logs } = setup({ editProfile: async () => { throw failure; } });
+  const res = response();
+  await controller.patchUser({ params: { userId: '7' }, body: {} }, res);
+  assert.equal(res.statusCode, 400);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code: 'UNKNOWN', message: 'public message' });
+  assert.deepEqual(logs, []);
+});
+
 test('unrecognized error codes cannot expose their messages as expected profile errors', async () => {
-  const failure = new AppError(400, 'UNKNOWN', 'private internal diagnostic');
+  const failure = new Error('private internal diagnostic');
   const { controller, logs } = setup({ editProfile: async () => { throw failure; } });
   const res = response();
   await controller.patchUser({ params: { userId: '7' }, body: {} }, res);
@@ -190,5 +204,18 @@ test('profile success still passes authenticated user, body and file to the serv
   assert.deepEqual(calls, [[7, body, file]]);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body, user);
+  assert.deepEqual(logs, []);
+});
+
+test('user summary ids above the integer range return USER_NOT_FOUND before the service is called', async () => {
+  const { controller, logs } = setup({}, {
+    getSummary: async () => { assert.fail('Unexpected user query'); },
+  });
+  for (const userId of ['2147483648', '01', '1.0']) {
+    const res = response();
+    await controller.getSummary({ params: { userId } }, res);
+    assert.equal(res.statusCode, 404, userId);
+    assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'USER_NOT_FOUND', message: 'User not found' }));
+  }
   assert.deepEqual(logs, []);
 });

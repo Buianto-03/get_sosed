@@ -4,9 +4,10 @@ info:
   version: 1.0.0
   description: |
     HTTP API сервиса поиска жилья и соседей. Спецификация отражает текущую
-    реализацию server/src, включая различающиеся форматы ошибок и известные
-    ограничения. Защищённые операции используют JWT Bearer (access token живёт
-    15 минут); обновление сессии — HttpOnly cookie refreshToken (30 дней,
+    реализацию server/src, включая формат ошибок и известные ограничения.
+    Ошибки имеют вид `{code, message}`, кроме текстового тела 403 от
+    verifyAccessToken и 503 health-проверки. Защищённые операции используют
+    JWT Bearer (access token живёт 15 минут); обновление сессии — HttpOnly cookie refreshToken (30 дней,
     Max-Age совпадает со сроком токена). WebSocket /ws описан отдельно в
     README.md, поскольку сообщения WebSocket не входят в HTTP-контракт OpenAPI.
 
@@ -933,12 +934,18 @@ paths:
               schema:
                 type: object
                 required:
-                  - error
+                  - message
+                  - code
                 properties:
-                  error:
+                  message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - LIKED_LISTINGS_LOAD_FAILED
               example:
-                error: Ошибка при получении избранных объявлений
+                message: Cannot load liked listings
+                code: LIKED_LISTINGS_LOAD_FAILED
         '403':
           $ref: '#/components/responses/InvalidAccessToken'
   /api/listings/top:
@@ -966,12 +973,18 @@ paths:
               schema:
                 type: object
                 required:
-                  - error
+                  - message
+                  - code
                 properties:
-                  error:
+                  message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - TOP_LISTINGS_LOAD_FAILED
               example:
-                error: Ошибка при получении топ-объявлений
+                message: Cannot load top listings
+                code: TOP_LISTINGS_LOAD_FAILED
   /api/listings/tags:
     get:
       tags:
@@ -1003,12 +1016,18 @@ paths:
               schema:
                 type: object
                 required:
-                  - error
+                  - message
+                  - code
                 properties:
-                  error:
+                  message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - INVALID_TAG_QUERY
               example:
-                error: query must be a string
+                message: Query must be a string
+                code: INVALID_TAG_QUERY
         '500':
           description: Ошибка поиска тегов
           content:
@@ -1016,12 +1035,18 @@ paths:
               schema:
                 type: object
                 required:
-                  - error
+                  - message
+                  - code
                 properties:
-                  error:
+                  message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - TAGS_SEARCH_FAILED
               example:
-                error: Ошибка при поиске тегов
+                message: Cannot search tags
+                code: TAGS_SEARCH_FAILED
   /api/listings/mine:
     get:
       tags:
@@ -1112,7 +1137,7 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 9007199254740991
+          maximum: 2147483647
     get:
       tags:
         - Listings
@@ -1153,11 +1178,17 @@ paths:
                 type: object
                 required:
                   - message
+                  - code
                 properties:
                   message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_LOAD_FAILED
               example:
-                message: server error
+                message: Cannot load listing
+                code: LISTING_LOAD_FAILED
     patch:
       tags:
         - Listings
@@ -1355,7 +1386,7 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 9007199254740991
+          maximum: 2147483647
     patch:
       tags:
         - Listings
@@ -1723,7 +1754,7 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 9007199254740991
+          maximum: 2147483647
     get:
       tags:
         - Users
@@ -1786,7 +1817,7 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 9007199254740991
+          maximum: 2147483647
     get:
       tags:
         - Users
@@ -1965,7 +1996,7 @@ paths:
         schema:
           type: integer
           minimum: 1
-          maximum: 9007199254740991
+          maximum: 2147483647
     get:
       tags:
         - Likes
@@ -1980,6 +2011,25 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Like'
+        '404':
+          description: ID объявления некорректен
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_NOT_FOUND
+              example:
+                message: Listing not found
+                code: LISTING_NOT_FOUND
         '500':
           description: Ошибка получения лайков
           content:
@@ -1987,12 +2037,18 @@ paths:
               schema:
                 type: object
                 required:
-                  - error
+                  - message
+                  - code
                 properties:
-                  error:
+                  message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - LIKES_LOAD_FAILED
               example:
-                error: Ошибка получения лайков
+                message: Cannot load likes
+                code: LIKES_LOAD_FAILED
     post:
       tags:
         - Likes
@@ -2017,7 +2073,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreatedLike'
         '404':
-          description: Объявление не найдено
+          description: Объявление не найдено или ID некорректен
           content:
             application/json:
               schema:
@@ -2042,12 +2098,18 @@ paths:
               schema:
                 type: object
                 required:
-                  - error
+                  - message
+                  - code
                 properties:
-                  error:
+                  message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - LIKE_CREATE_FAILED
               example:
-                error: Ошибка добавления лайка
+                message: Cannot like listing
+                code: LIKE_CREATE_FAILED
         '403':
           $ref: '#/components/responses/InvalidAccessToken'
     delete:
@@ -2072,6 +2134,25 @@ paths:
                     type: integer
                   deleted:
                     type: boolean
+        '404':
+          description: ID объявления некорректен
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - code
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: string
+                    enum:
+                      - LISTING_NOT_FOUND
+              example:
+                message: Listing not found
+                code: LISTING_NOT_FOUND
         '500':
           description: Ошибка удаления лайка
           content:
@@ -2079,12 +2160,18 @@ paths:
               schema:
                 type: object
                 required:
-                  - error
+                  - message
+                  - code
                 properties:
-                  error:
+                  message:
                     type: string
+                  code:
+                    type: string
+                    enum:
+                      - LIKE_DELETE_FAILED
               example:
-                error: Ошибка удаления лайка
+                message: Cannot remove like
+                code: LIKE_DELETE_FAILED
         '403':
           $ref: '#/components/responses/InvalidAccessToken'
 components:

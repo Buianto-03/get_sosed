@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 
 // Values built inside vm contexts have foreign prototypes, so compare as JSON.
@@ -14,11 +15,23 @@ function load(file, dependencies, logs = []) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
+      if (name === '../utils/asyncHandler') {
+        return loadErrorUtil('asyncHandler', sandbox.console);
+      }
       if (name === '../utils/appError') {
         return AppError;
       }
       if (name === '../utils/errorDetails') {
         return require('../build/src/utils/errorDetails');
+      }
+      if (name === '../validation/ids') {
+        return require('../build/src/validation/ids');
+      }
+      if (name === '../validation/pagination') {
+        return require('../build/src/validation/pagination');
+      }
+      if (name === '../validation/listingInput') {
+        return require('../build/src/validation/listingInput');
       }
       assert.ok(name in dependencies, name);
       return dependencies[name];
@@ -316,4 +329,30 @@ test('public reads filter active listings while reading by id, mine and liked ha
   assert.equal(queries[0].where, undefined);
   eq(queries[1].where, { userId: 7 });
   assert.equal(queries[2].where.userId, 7);
+});
+
+test('management and filter handlers answer internal failures with their fallback and log the original error', async () => {
+  const failure = new Error('secret sql');
+  const reject = async () => { throw failure; };
+  for (const [method, code, message, log] of [
+    ['updateListing', 'LISTING_UPDATE_FAILED', 'Cannot update listing', 'Cannot update listing:'],
+    ['updateListingStatus', 'LISTING_STATUS_UPDATE_FAILED', 'Cannot update listing status', 'Cannot update listing status:'],
+  ]) {
+    const { controller, logs } = controllerSetup({ updateListing: reject, updateStatus: reject });
+    const res = response();
+    await controller[method]({ params: { listingId: '5' }, body: {}, files: [] }, res);
+    assert.equal(res.statusCode, 500);
+    eq(res.body, { code, message });
+    assert.ok(!JSON.stringify(res.body).includes('secret'));
+    assert.deepEqual(logs, [[log, failure]]);
+  }
+  const logs = [];
+  const exported = load('../build/src/controllers/listingController.js', {}, logs);
+  const controller = new exported({ getFilteredListingsPage: reject }, {}, {});
+  const res = response();
+  await controller.getFilteredListingsPage({ body: {}, query: {} }, res);
+  assert.equal(res.statusCode, 500);
+  eq(res.body, { code: 'FILTERED_LISTINGS_LOAD_FAILED', message: 'Cannot load filtered listings' });
+  assert.ok(!JSON.stringify(res.body).includes('secret'));
+  assert.deepEqual(logs, [['Cannot load filtered listings:', failure]]);
 });

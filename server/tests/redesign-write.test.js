@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const Sequelize = require('sequelize');
+const { parseListingInput } = require('../build/src/validation/listingInput');
 function load(file, dependencies, globals = {}) {
   const filename = path.resolve(__dirname, file);
   const sandbox = {
@@ -11,6 +12,9 @@ function load(file, dependencies, globals = {}) {
     require: (name) => {
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
+      }
+      if (name === '../validation/listingInput') {
+        return require('../build/src/validation/listingInput');
       }
       assert.ok(name in dependencies, name);
       return dependencies[name];
@@ -234,7 +238,7 @@ test('publication rejects invalid photos before opening a transaction or touchin
 });
 test('publication awaits ordered photo writes, deduplicates tags and scopes author to session', async () => {
   const { service, rows, files, sideEffects } = publication();
-  assert.equal(service.parseListing(fields).tagIds.length, 2);
+  assert.equal(parseListingInput(fields).tagIds.length, 2);
   const result = await service.publishListing(
     { ...fields, userId: '999' },
     photos,

@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 
 function load(file, dependencies, logs = []) {
@@ -10,11 +11,17 @@ function load(file, dependencies, logs = []) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
-      if (name === '../utils/errorDetails') {
-        return require('../build/src/utils/errorDetails');
+      if (name === '../utils/asyncHandler') {
+        return loadErrorUtil('asyncHandler', sandbox.console);
       }
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
+      }
+      if (name === '../validation/ids') {
+        return require('../build/src/validation/ids');
+      }
+      if (name === '../validation/listingInput') {
+        return require('../build/src/validation/listingInput');
       }
       assert.ok(name in dependencies, name);
       return dependencies[name];
@@ -174,8 +181,18 @@ test('publication server errors retain their status, hide internal details and l
   }
 });
 
+test('publication sends any AppError 4xx as is', async () => {
+  const failure = new AppError(400, 'UNKNOWN', 'public message');
+  const { controller, logs } = setup({ publishListing: async () => { throw failure; } });
+  const res = response();
+  await controller.createListing({ body: {}, files: [] }, res);
+  assert.equal(res.statusCode, 400);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code: 'UNKNOWN', message: 'public message' });
+  assert.deepEqual(logs, []);
+});
+
 test('unrecognized errors cannot expose their details as expected publication errors', async () => {
-  const failure = new AppError(400, 'UNKNOWN', 'private internal diagnostic');
+  const failure = new Error('private internal diagnostic');
   const { controller, logs } = setup({ publishListing: async () => { throw failure; } });
   const res = response();
   await controller.createListing({ body: {}, files: [] }, res);
@@ -199,4 +216,28 @@ test('publication success passes the authenticated author to the injected servic
   assert.equal(res.statusCode, 201);
   assert.equal(res.body, listing);
   assert.deepEqual(logs, []);
+});
+
+test('listing reads reject non-decimal and out-of-range ids before the service is called', async () => {
+  const { controller, logs } = setup({}, {
+    getListingById: async () => { assert.fail('Unexpected listing query'); },
+  });
+  for (const listingId of ['2147483648', '1.0', '01', '1e3', '0x1', '0', 'abc']) {
+    const res = response();
+    await controller.getListingById({ params: { listingId } }, res);
+    assert.equal(res.statusCode, 404, listingId);
+    assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' }));
+  }
+  assert.deepEqual(logs, []);
+});
+
+test('listing reads pass the largest valid id to the service as a number', async () => {
+  const listing = { id: 2147483647 };
+  const { controller } = setup({}, {
+    getListingById: async (id) => { assert.equal(id, 2147483647); return listing; },
+  });
+  const res = response();
+  await controller.getListingById({ params: { listingId: '2147483647' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body, listing);
 });

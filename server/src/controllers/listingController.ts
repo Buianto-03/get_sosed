@@ -1,26 +1,22 @@
 import type { Request, Response } from 'express';
 import type { AuthResponse } from '../types/auth';
-import errorDetails = require('../utils/errorDetails');
+import AppError = require('../utils/appError');
+import asyncHandler = require('../utils/asyncHandler');
+import ids = require('../validation/ids');
 
 import ListingService = require('../service/listingService');
 import PublishListingService = require('../service/publishListingService');
 import ListingManagementService = require('../service/listingManagementService');
 
-const EXPECTED_MANAGEMENT_ERRORS = new Set([
-  '400 INVALID_LISTING_DATA',
-  '403 FORBIDDEN',
-  '403 EMAIL_NOT_VERIFIED',
-  '404 LISTING_NOT_FOUND',
-]);
+const listingNotFound = () =>
+  new AppError(404, 'LISTING_NOT_FOUND', 'Listing not found');
 
-function parseListingId(value: unknown) {
-  const id = Number(value);
-  return typeof value === 'string' &&
-    /^[1-9]\d*$/.test(value) &&
-    Number.isSafeInteger(id) &&
-    id <= 2 ** 31 - 1
-    ? id
-    : null;
+function requireListingId(value: unknown) {
+  const listingId = ids.parseResourceId(value);
+  if (listingId === null) {
+    throw listingNotFound();
+  }
+  return listingId;
 }
 
 class ListingController {
@@ -30,41 +26,11 @@ class ListingController {
     private readonly listingManagementService: ListingManagementService,
   ) {}
 
-  private sendManagementError(
-    res: Response,
-    error: unknown,
-    failure: { code: string; message: string; log: string },
-  ) {
-    const details = errorDetails(error);
-    if (
-      details.status !== undefined &&
-      details.code !== undefined &&
-      EXPECTED_MANAGEMENT_ERRORS.has(`${details.status} ${details.code}`)
-    ) {
-      return res
-        .status(details.status)
-        .json({ code: details.code, message: details.message });
-    }
-    console.error(failure.log, error);
-    return res
-      .status(500)
-      .json({ code: failure.code, message: failure.message });
-  }
-
-  private listingNotFound(res: Response) {
-    return res
-      .status(404)
-      .json({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' });
-  }
-
-  updateListing = async (req: Request, res: AuthResponse) => {
-    const listingId = parseListingId(req.params.listingId);
-    if (listingId === null) {
-      return this.listingNotFound(res);
-    }
-    try {
+  updateListing = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      const listingId = requireListingId(req.params.listingId);
       const files = Array.isArray(req.files) ? req.files : undefined;
-      return res
+      res
         .status(200)
         .json(
           await this.listingManagementService.updateListing(
@@ -74,22 +40,18 @@ class ListingController {
             files,
           ),
         );
-    } catch (error) {
-      return this.sendManagementError(res, error, {
-        code: 'LISTING_UPDATE_FAILED',
-        message: 'Cannot update listing',
-        log: 'Cannot update listing:',
-      });
-    }
-  };
+    },
+    {
+      code: 'LISTING_UPDATE_FAILED',
+      message: 'Cannot update listing',
+      log: 'Cannot update listing:',
+    },
+  );
 
-  updateListingStatus = async (req: Request, res: AuthResponse) => {
-    const listingId = parseListingId(req.params.listingId);
-    if (listingId === null) {
-      return this.listingNotFound(res);
-    }
-    try {
-      return res
+  updateListingStatus = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      const listingId = requireListingId(req.params.listingId);
+      res
         .status(200)
         .json(
           await this.listingManagementService.updateStatus(
@@ -98,81 +60,63 @@ class ListingController {
             req.body?.status,
           ),
         );
-    } catch (error) {
-      return this.sendManagementError(res, error, {
-        code: 'LISTING_STATUS_UPDATE_FAILED',
-        message: 'Cannot update listing status',
-        log: 'Cannot update listing status:',
-      });
-    }
-  };
+    },
+    {
+      code: 'LISTING_STATUS_UPDATE_FAILED',
+      message: 'Cannot update listing status',
+      log: 'Cannot update listing status:',
+    },
+  );
 
-  deleteListing = async (req: Request, res: AuthResponse) => {
-    const listingId = parseListingId(req.params.listingId);
-    if (listingId === null) {
-      return this.listingNotFound(res);
-    }
-    try {
+  deleteListing = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      const listingId = requireListingId(req.params.listingId);
       await this.listingManagementService.deleteListing(
         listingId,
         res.locals.user.id,
       );
-      return res.status(204).end();
-    } catch (error) {
-      return this.sendManagementError(res, error, {
-        code: 'LISTING_DELETE_FAILED',
-        message: 'Cannot delete listing',
-        log: 'Cannot delete listing:',
-      });
-    }
-  };
+      res.status(204).end();
+    },
+    {
+      code: 'LISTING_DELETE_FAILED',
+      message: 'Cannot delete listing',
+      log: 'Cannot delete listing:',
+    },
+  );
 
-  getListingById = async (req: Request, res: Response) => {
-    try {
-      const listingId = Number(req.params.listingId);
-      if (!Number.isSafeInteger(listingId) || listingId <= 0) {
-        return res.status(404).json({
-          code: 'LISTING_NOT_FOUND',
-          message: 'Listing not found',
-        });
-      }
+  getListingById = asyncHandler(
+    async (req: Request, res: Response) => {
+      const listingId = requireListingId(req.params.listingId);
       const listing = await this.listingService.getListingById(listingId);
       if (!listing) {
-        return res.status(404).json({
-          code: 'LISTING_NOT_FOUND',
-          message: 'Listing not found',
-        });
+        throw listingNotFound();
       }
-      return res.status(200).json(listing);
-    } catch (error) {
-      return res.status(500).json({ message: 'server error' });
-    }
-  };
+      res.status(200).json(listing);
+    },
+    {
+      code: 'LISTING_LOAD_FAILED',
+      message: 'Cannot load listing',
+      log: 'Cannot load listing:',
+    },
+  );
 
-  getMine = async (req: Request, res: AuthResponse) => {
-    try {
-      return res.json(
+  getMine = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      res.json(
         await this.listingService.getMine(res.locals.user.id, req.query),
       );
-    } catch (error) {
-      const details = errorDetails(error);
-      if (details.status === 400 && details.code === 'INVALID_PAGINATION') {
-        return res
-          .status(400)
-          .json({ code: details.code, message: details.message });
-      }
-      console.error('Cannot load own listings:', error);
-      return res.status(500).json({
-        code: 'OWN_LISTINGS_LOAD_FAILED',
-        message: 'Cannot load own listings',
-      });
-    }
-  };
+    },
+    {
+      code: 'OWN_LISTINGS_LOAD_FAILED',
+      message: 'Cannot load own listings',
+      log: 'Cannot load own listings:',
+    },
+  );
 
-  createListing = async (req: Request, res: AuthResponse) => {
-    try {
+  createListing = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
       const files = Array.isArray(req.files) ? req.files : undefined;
-      return res
+      res
         .status(201)
         .json(
           await this.publishListingService.publishListing(
@@ -181,103 +125,81 @@ class ListingController {
             res.locals.user.id,
           ),
         );
-    } catch (error) {
-      const details = errorDetails(error);
-      const isExpectedError =
-        details.status === 400 && details.code === 'INVALID_LISTING_DATA';
-      const status =
-        isExpectedError ||
-        (details.status !== undefined &&
-          details.status >= 500 &&
-          details.status < 600)
-          ? (details.status ?? 500)
-          : 500;
-      if (!isExpectedError) {
-        console.error('Cannot publish listing:', error);
-      }
-      return res.status(status).json({
-        code: isExpectedError ? details.code : 'LISTING_PUBLISH_FAILED',
-        message: isExpectedError ? details.message : 'Cannot publish listing',
-      });
-    }
-  };
+    },
+    {
+      code: 'LISTING_PUBLISH_FAILED',
+      message: 'Cannot publish listing',
+      log: 'Cannot publish listing:',
+    },
+  );
 
-  getFilteredListingsPage = async (req: Request, res: Response) => {
-    try {
+  getFilteredListingsPage = asyncHandler(
+    async (req: Request, res: Response) => {
       const page = await this.listingService.getFilteredListingsPage(
         req.body || {},
         req.query,
       );
-      return res.status(200).json(page);
-    } catch (error) {
-      const details = errorDetails(error);
-      if (details.status === 400 && details.code === 'INVALID_PAGINATION') {
-        return res
-          .status(400)
-          .json({ code: details.code, message: details.message });
-      }
-      console.error('Cannot load filtered listings:', error);
-      return res.status(500).json({
-        code: 'FILTERED_LISTINGS_LOAD_FAILED',
-        message: 'Cannot load filtered listings',
-      });
-    }
-  };
+      res.status(200).json(page);
+    },
+    {
+      code: 'FILTERED_LISTINGS_LOAD_FAILED',
+      message: 'Cannot load filtered listings',
+      log: 'Cannot load filtered listings:',
+    },
+  );
 
-  getFreshListings = async (req: Request, res: Response) => {
-    try {
+  getFreshListings = asyncHandler(
+    async (req: Request, res: Response) => {
       const listings = await this.listingService.getFreshListings(req.query);
-      return res.status(200).json(listings);
-    } catch (error) {
-      const details = errorDetails(error);
-      if (details.status === 400 && details.code === 'INVALID_PAGINATION') {
-        return res
-          .status(400)
-          .json({ code: details.code, message: details.message });
+      res.status(200).json(listings);
+    },
+    {
+      code: 'FRESH_LISTINGS_LOAD_FAILED',
+      message: 'Cannot load fresh listings',
+      log: 'Cannot load fresh listings:',
+    },
+  );
+
+  getTagsBySearch = asyncHandler(
+    async (req: Request, res: Response) => {
+      const query = req.query.query ?? '';
+      if (typeof query !== 'string') {
+        throw new AppError(400, 'INVALID_TAG_QUERY', 'Query must be a string');
       }
-      console.error('Cannot load fresh listings:', error);
-      return res.status(500).json({
-        code: 'FRESH_LISTINGS_LOAD_FAILED',
-        message: 'Cannot load fresh listings',
-      });
-    }
-  };
-
-  getTagsBySearch = async (req: Request, res: Response) => {
-    const query = req.query.query ?? '';
-    if (typeof query !== 'string') {
-      return res.status(400).json({ error: 'query must be a string' });
-    }
-    try {
       const tags = await this.listingService.getTagsLikeStr(query.trim());
-      return res.status(200).json(tags);
-    } catch (error) {
-      return res.status(500).json({ error: 'Ошибка при поиске тегов' });
-    }
-  };
+      res.status(200).json(tags);
+    },
+    {
+      code: 'TAGS_SEARCH_FAILED',
+      message: 'Cannot search tags',
+      log: 'Cannot search tags:',
+    },
+  );
 
-  likedListingsHandler = async (req: Request, res: AuthResponse) => {
-    const { id } = res.locals.user;
-
-    try {
+  likedListingsHandler = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      const { id } = res.locals.user;
       const likedListings = await this.listingService.likedListings(id);
       res.status(200).json(likedListings);
-    } catch (error) {
-      console.log(error);
-      res
-        .status(500)
-        .json({ error: 'Ошибка при получении избранных объявлений' });
-    }
-  };
+    },
+    {
+      code: 'LIKED_LISTINGS_LOAD_FAILED',
+      message: 'Cannot load liked listings',
+      log: 'Cannot load liked listings:',
+    },
+  );
 
-  getTopListingsByLikes = async (req: Request, res: Response) => {
-    try {
+  getTopListingsByLikes = asyncHandler(
+    async (req: Request, res: Response) => {
       const topListings = await this.listingService.getTopListingsByLikes();
       res.status(200).json(topListings);
-    } catch (error) {
-      res.status(500).json({ error: 'Ошибка при получении топ-объявлений' });
-    }
-  };
+    },
+    {
+      code: 'TOP_LISTINGS_LOAD_FAILED',
+      message: 'Cannot load top listings',
+      log: 'Cannot load top listings:',
+    },
+  );
 }
 
 export = ListingController;

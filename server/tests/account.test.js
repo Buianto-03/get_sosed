@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 const { Op } = require('sequelize');
 const AppError = require('../build/src/utils/appError');
 
@@ -12,11 +13,14 @@ function load(file, dependencies, logs = []) {
     Buffer,
     module: { exports: {} },
     require(name) {
-      if (name === '../utils/errorDetails') {
-        return require('../build/src/utils/errorDetails');
+      if (name === '../utils/asyncHandler') {
+        return loadErrorUtil('asyncHandler', sandbox.console);
       }
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
+      }
+      if (name === '../validation/ids') {
+        return require('../build/src/validation/ids');
       }
       assert.ok(name in dependencies, name);
       return dependencies[name];
@@ -290,7 +294,6 @@ test('account controller maps expected errors and hides unexpected ones', async 
     ['changePassword', new AppError(400, 'INVALID_PASSWORD', 'Invalid password'), 400, 'INVALID_PASSWORD'],
     ['changePassword', new AppError(403, 'WRONG_PASSWORD', 'Wrong password'), 403, 'WRONG_PASSWORD'],
     ['changePassword', new AppError(404, 'USER_NOT_FOUND', 'User not found'), 404, 'USER_NOT_FOUND'],
-    ['changePassword', new AppError(400, 'UNKNOWN', 'private'), 500, 'PASSWORD_CHANGE_FAILED'],
     ['changePassword', new Error('private database diagnostic'), 500, 'PASSWORD_CHANGE_FAILED'],
     ['deleteAccount', new AppError(403, 'WRONG_PASSWORD', 'Wrong password'), 403, 'WRONG_PASSWORD'],
     ['deleteAccount', new AppError(404, 'USER_NOT_FOUND', 'User not found'), 404, 'USER_NOT_FOUND'],
@@ -306,6 +309,17 @@ test('account controller maps expected errors and hides unexpected ones', async 
     assert.equal(res.clearedCookie, undefined);
     assert.equal(logs.length, status === 500 ? 1 : 0);
   }
+});
+
+test('account controller sends any AppError 4xx as is', async () => {
+  const { controller, logs } = createController({
+    changePassword: async () => { throw new AppError(400, 'UNKNOWN', 'public message'); },
+  });
+  const res = response();
+  await controller.changePassword({ body: {} }, res);
+  assert.equal(res.statusCode, 400);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code: 'UNKNOWN', message: 'public message' });
+  assert.deepEqual(logs, []);
 });
 
 test('DELETE /users/me returns 204 and clears the refresh cookie', async () => {

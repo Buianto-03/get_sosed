@@ -1,49 +1,62 @@
 import type { Request, Response } from 'express';
 import type { AuthResponse } from '../types/auth';
-import errorDetails = require('../utils/errorDetails');
+import AppError = require('../utils/appError');
+import asyncHandler = require('../utils/asyncHandler');
+import ids = require('../validation/ids');
 
 import LikeService = require('../service/likeService');
+
+function requireListingId(value: unknown) {
+  const listingId = ids.parseResourceId(value);
+  if (listingId === null) {
+    throw new AppError(404, 'LISTING_NOT_FOUND', 'Listing not found');
+  }
+  return listingId;
+}
 
 class LikeController {
   constructor(private readonly service: LikeService) {}
 
-  getLikes = async (req: Request, res: Response) => {
-    try {
-      const { listingId: listingId } = req.params;
+  getLikes = asyncHandler(
+    async (req: Request, res: Response) => {
+      const listingId = requireListingId(req.params.listingId);
       const likes = await this.service.getLikesByListingId(listingId);
       res.status(200).json(likes);
-    } catch (error) {
-      res.status(500).json({ error: errorDetails(error).message });
-    }
-  };
+    },
+    {
+      code: 'LIKES_LOAD_FAILED',
+      message: 'Cannot load likes',
+      log: 'Cannot load likes:',
+    },
+  );
 
-  setLike = async (req: Request, res: AuthResponse) => {
-    try {
-      const { listingId: listingId } = req.params;
+  setLike = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      const listingId = requireListingId(req.params.listingId);
       const userId = res.locals.user.id;
       const { like, created } = await this.service.postLike(listingId, userId);
-      return res.status(created ? 201 : 200).json(like);
-    } catch (error) {
-      const details = errorDetails(error);
-      if (details.status === 404 && details.code === 'LISTING_NOT_FOUND') {
-        return res
-          .status(404)
-          .json({ code: details.code, message: details.message });
-      }
-      res.status(500).json({ error: errorDetails(error).message });
-    }
-  };
+      res.status(created ? 201 : 200).json(like);
+    },
+    {
+      code: 'LIKE_CREATE_FAILED',
+      message: 'Cannot like listing',
+      log: 'Cannot like listing:',
+    },
+  );
 
-  deleteLike = async (req: Request, res: AuthResponse) => {
-    try {
-      const { listingId: listingId } = req.params;
+  deleteLike = asyncHandler(
+    async (req: Request, res: AuthResponse) => {
+      const listingId = requireListingId(req.params.listingId);
       const userId = res.locals.user.id;
       const like = await this.service.deleteLike(listingId, userId);
       res.status(200).json(like);
-    } catch (error) {
-      res.status(500).json({ error: errorDetails(error).message });
-    }
-  };
+    },
+    {
+      code: 'LIKE_DELETE_FAILED',
+      message: 'Cannot remove like',
+      log: 'Cannot remove like:',
+    },
+  );
 }
 
 export = LikeController;

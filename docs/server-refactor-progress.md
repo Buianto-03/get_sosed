@@ -2,9 +2,64 @@
 
 План: `docs/server-refactor-plan.md` (согласован 2026-12-16).
 
+## 2026-12-16 — этап 3 (слой валидации входа)
+
+Branch: `refactor/server-validation` — стек поверх `refactor/server-error-handling` (PR #5 и #6 ещё открыты).
+Последний код-коммит `f6c9101`; не запушено, PR не открыт.
+Контракт: `docs/error-shape-contract.md`, раздел «Этап 3» (согласован 2026-12-16, `f91b9a4`).
+Исполнитель — `backend` (Sonnet), ревью — `reviewer` (Opus).
+
+### Done
+- 3.1 `ef6c5ae` — `validation/ids.ts` (`parseResourceId`) в контроллерах объявлений, пользователей и лайков; `LikeService` принимает `number`; openapi: 404 для likes, `maximum` path id = 2147483647.
+- 3.2 `7dbd0fb` — парсеры пагинации и курсоры в `validation/pagination.ts`.
+- 3.3 `e52eb57` — `validation/listingInput.ts` (`parseListingInput`, `parseRemovePhotoIds`); `ARCH.md`.
+- `f6c9101` — Prettier для `tests/validation.test.js`.
+
+### Checks
+- Сервер: `npm run typecheck` — OK; `npm test` — 235 pass / 0 fail; кейсов `test(` — 235 (было 225).
+- Клиент: `npm test` 440 pass (91 файл), `npm run lint` OK, `npm run build` OK.
+- `grep -rn "parseListingId\|isValidId" server/src` — пусто.
+- Ручная (`npm run dev`): `/likes/abc`, `/likes/01`, `/likes/2147483648`, `/listings/1.0`, `/listings/1e3`, `/listings/2147483648` → 404 `LISTING_NOT_FOUND`; `/likes/1`, `/listings/1` → 200.
+- Ревью: блокеров и should-fix нет.
+
+### Not run
+- `/users/:id/summary` и `POST`/`DELETE /likes` вживую (нужен токен) — покрыты тестами контроллеров.
+
+### Remaining
+- [ ] PR этапа 3 (после или поверх #6).
+- [ ] Этап 4. Изображения и файлы.
+- [ ] Nit ревью (не исправлялись): `publishListingService` импортирует `invalid` из `validation/listingInput`; `requireListingId` повторён в двух контроллерах.
+
+## 2026-12-16 — этап 2 (единая обработка ошибок HTTP)
+
+Branch: `refactor/server-error-handling` — стек поверх `refactor/server-composition-root` (PR #5 ещё не влит в `dev`;
+этап 2 опирается на классы этапа 1). Последний код-коммит `a5f4dd3`; не запушено, PR не открыт.
+Контракт: `docs/error-shape-contract.md` (согласован 2026-12-16, `4eee064`; `docs/*` в `.gitignore` — добавлен `-f`, как остальные контракты).
+Исполнитель — `backend` (Sonnet), ревью — `reviewer` (Opus).
+
+### Done
+- 2.1 `3fc8816` — `utils/sendHttpError.ts`, `utils/asyncHandler.ts`, `tests/asyncHandler.test.js`.
+- 2.2 `43e4e28` — все хендлеры (кроме `refresh`, `getHealth`, `logout`) через `asyncHandler` с fallback'ами из контракта; allowlist'ы, `sendError`, `sendManagementError`, `isExpectedError` удалены; ранние ответы → `throw new AppError`; пустые try/catch в `listingService` (`getTagsLikeStr`, `getTopListingsByLikes`) удалены. Тестовый vm-хелпер `tests/errorUtils.cjs`.
+- 2.3 `1d43e90` — `openapi.yaml` (8 маршрутов на `{code, message}`, 400 `INVALID_TAG_QUERY`), `ARCH.md` «Error Handling».
+- По ревью: `ec4d221` Prettier; `aabed27` тесты на 7 непокрытых fallback'ов и на логирование tags/liked/top, удалены мёртвые ветки загрузчиков; `a5f4dd3` общий тип `ErrorFallback` (`src/types/errors.ts`), формулировки в openapi и ARCH.md.
+- Аудит «AppError 4xx публичен»: исполнитель и reviewer независимо — все достижимые 4xx уже были в allowlist'ах, `AppError` 5xx в коде нет; ответы меняются только по 8 строкам контракта. Пять старых тестов, бросавших `AppError` 4xx с кодом вне allowlist'а и ждавших 500, переведены на обычный `Error` (смысл сохранён), добавлены кейсы «неизвестный AppError 4xx публичен».
+
+### Checks
+- Сервер: `npm run typecheck` — OK; `npm test` — 225 pass / 0 fail; кейсов `test(` — 225 (было 209).
+- `grep -rn "error:" src/controllers` — пусто. `grep -rn "errorDetails(error).message" src/controllers` — одна строка `healthController.ts:14` (только лог; `getHealth` по контракту не трогаем).
+- Клиент: `npm test` 440 pass (91 файл), `npm run lint` OK, `npm run build` OK.
+- Ручная (`npm run dev`): `/api/listings/tags?query[]=a` → 400 `INVALID_TAG_QUERY`; поиск тегов, top, `/listings/1`, `/likes/1` — 200; `/listings/abc`, `/listings/999999` → 404 `LISTING_NOT_FOUND`; login → 401 `INVALID_CREDENTIALS`; verify → 400 `INVALID_TOKEN`; `fresh?limit=abc` → 400 `INVALID_PAGINATION`; без токена → 403 `Invalid access token` (текст).
+- Ревью: блокеров нет; should-fix и nit'ы исправлены.
+
+### Not run
+- 500-ответы вживую (нужен сбой БД) — покрыты тестами контроллеров и `asyncHandler.test.js`.
+
+### Remaining
+- [x] PR этапа 2 — #6 (база — ветка этапа 1).
+
 ## 2026-12-16 — этап 1 (composition root)
 
-Branch: `refactor/server-composition-root` (от `dev` at `d93b09b`), последний код-коммит `3689d2d`; не запушено, PR не открыт.
+Branch: `refactor/server-composition-root` (от `dev` at `d93b09b`), последний код-коммит `3689d2d`; запушено, PR #5 в `dev`.
 Исполнитель — `backend` (Opus), ревью — `reviewer` (Opus).
 
 ### Done
@@ -32,7 +87,7 @@ Branch: `refactor/server-composition-root` (от `dev` at `d93b09b`), после
 - `scripts/check-listing-collections.js` на scratch-БД (только `node --check` и сборка контейнера).
 
 ### Remaining
-- [ ] PR этапа 1 в `dev`.
+- [x] PR этапа 1 в `dev` — #5.
 - [ ] Отложено на этап 7: `server/CLAUDE.md` всё ещё говорит «export the instance with `export =`»; `server/ARCH.md` (строка о том, что `ws/connection.ts` подписывается на отзыв сессий — теперь это делает `src/container.ts`).
 - [ ] Nit ревью (не исправлялся, план предписывает `import X = require`): под `tsx` (`npm run dev`) импорты, используемые только в типах, остаются рантайм-`require`; циклов нет, поведение не меняется.
 
@@ -51,8 +106,8 @@ Branch: `dev` at `a89d640`; uncommitted: только этот журнал. К�
 
 ### Remaining
 - [x] Этап 1. Composition root и экспорт классов (`refactor/server-composition-root`, `backend` Opus) — см. запись выше.
-- [ ] Этап 2. Единая обработка ошибок HTTP (сначала контракт `docs/error-shape-contract.md`).
-- [ ] Этап 3. Слой валидации входа.
+- [x] Этап 2. Единая обработка ошибок HTTP — см. запись выше.
+- [x] Этап 3. Слой валидации входа — см. запись выше.
 - [ ] Этап 4. Изображения и файлы.
 - [ ] Этап 5. Объявления: репозиторий, фильтры, политика доступа.
 - [ ] Этап 6. WebSocket: разборка `connection.ts`.

@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 
 function load(file, dependencies, logs = []) {
@@ -10,8 +11,8 @@ function load(file, dependencies, logs = []) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
-      if (name === '../utils/errorDetails') {
-        return require('../build/src/utils/errorDetails');
+      if (name === '../utils/asyncHandler') {
+        return loadErrorUtil('asyncHandler', sandbox.console);
       }
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
@@ -115,7 +116,7 @@ test('signup unexpected and 5xx errors keep safe responses and log original erro
 
 test('unrecognized signup errors cannot expose internal codes or messages as expected errors', async () => {
   for (const failure of [
-    new AppError(400, 'UNKNOWN', 'private internal diagnostic'),
+    new Error('private internal diagnostic'),
     Object.assign(new Error('private diagnostic'), { status: 400, code: 'INVALID_SIGNUP_DATA' }),
     { status: 400, code: 'INVALID_SIGNUP_DATA', message: 'private diagnostic' },
     Object.assign(new Error('private diagnostic'), { status: 503, code: 'PRIVATE' }),
@@ -135,6 +136,22 @@ test('unrecognized signup errors cannot expose internal codes or messages as exp
     assert.deepEqual(res.cookies, []);
     assert.equal(logs[0][1], failure);
   }
+});
+
+test('signup sends any AppError 4xx as is and keeps AppError 5xx behind the fallback', async () => {
+  const { controller, logs } = setup({ signup: async () => { throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email already exists'); } });
+  let res = response();
+  await controller.signup({ body: {} }, res);
+  assert.equal(res.statusCode, 409);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code: 'EMAIL_ALREADY_EXISTS', message: 'Email already exists' });
+  assert.deepEqual(logs, []);
+  const failure = new AppError(503, 'PRIVATE', 'private diagnostic');
+  const failed = setup({ signup: async () => { throw failure; } });
+  res = response();
+  await failed.controller.signup({ body: {} }, res);
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code: 'SIGNUP_FAILED', message: 'Cannot sign up user' });
+  assert.equal(failed.logs[0][1], failure);
 });
 
 test('token generation failures are handled before setting a refresh cookie', async () => {
@@ -209,15 +226,17 @@ test('login uses injected service and returns tokens with the refresh cookie', a
 
 test('login distinguishes invalid credentials from internal failures without leaking diagnostics', async () => {
   for (const expected of [true, false]) {
-    const failure = new AppError(
-      401, expected ? 'INVALID_CREDENTIALS' : 'INTERNAL_CODE', 'private diagnostic',
-    );
+    const failure = expected
+      ? new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password')
+      : new Error('private diagnostic');
     const { controller, logs } = setup({}, undefined, { login: async () => { throw failure; } });
     const res = response();
     await controller.login({ body: {} }, res);
     assert.equal(res.statusCode, expected ? 401 : 500);
-    assert.equal(res.body.code, expected ? 'INVALID_CREDENTIALS' : 'LOGIN_FAILED');
-    assert.ok(!JSON.stringify(res.body).includes(failure.message));
+    assert.deepEqual(JSON.parse(JSON.stringify(res.body)), expected
+      ? { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' }
+      : { code: 'LOGIN_FAILED', message: 'Cannot log in user' });
+    assert.ok(expected || !JSON.stringify(res.body).includes(failure.message));
     assert.deepEqual(res.cookies, []);
     assert.equal(logs.length, expected ? 0 : 1);
     if (!expected) assert.equal(logs[0][1], failure);
@@ -345,4 +364,24 @@ test('password reset returns 204 and maps INVALID_TOKEN and INVALID_PASSWORD to 
     assert.equal(res.body.code, code);
   }
   assert.deepEqual(logs, []);
+});
+
+test('email and password handlers answer internal failures with their fallback and log the original error', async () => {
+  const failure = new Error('secret diagnostic');
+  const reject = async () => { throw failure; };
+  for (const [method, service, code, message, log] of [
+    ['verifyEmail', 'verifyEmail', 'EMAIL_VERIFICATION_FAILED', 'Cannot verify email', 'Cannot verify email:'],
+    ['resendVerification', 'resendVerification', 'VERIFICATION_RESEND_FAILED', 'Cannot send verification email', 'Cannot resend verification email:'],
+    ['forgotPassword', 'forgotPassword', 'PASSWORD_RESET_REQUEST_FAILED', 'Cannot request password reset', 'Cannot request password reset:'],
+    ['resetPassword', 'resetPassword', 'PASSWORD_RESET_FAILED', 'Cannot reset password', 'Cannot reset password:'],
+  ]) {
+    const { controller, logs } = setup({}, undefined, {}, { [service]: reject });
+    const res = response();
+    res.locals = { user: { id: 7 } };
+    await controller[method]({ body: {} }, res);
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code, message });
+    assert.ok(!JSON.stringify(res.body).includes('secret'));
+    assert.deepEqual(logs, [[log, failure]]);
+  }
 });
