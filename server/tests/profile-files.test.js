@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils.cjs');
 
 function setup({ writeError, updateError, cleanupError, previousPhoto = '/images/users/user-7/old.webp' } = {}) {
   const events = [];
@@ -10,10 +11,11 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   const result = { id: 7 };
   let savedValues;
-  const dependencies = {
-    crypto: { randomUUID: () => 'new-photo' },
-    sharp: () => ({ webp: () => ({ toBuffer: async () => Buffer.from('webp') }) }),
-    'fs/promises': {
+  const imageProcessor = new ImageProcessor(
+    () => ({ webp: () => ({ toBuffer: async () => Buffer.from('webp') }) }),
+  );
+  const photoStorage = new PhotoStorage(
+    {
       mkdir: async () => { events.push('mkdir'); },
       writeFile: async () => {
         events.push('write');
@@ -28,11 +30,20 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
         }
       },
     },
+    () => 'new-photo',
+  );
+  const dependencies = {
     '../utils/appError': require('../build/src/utils/appError'),
   };
   const sandbox = {
     module: { exports: {} },
-    require: (name) => { assert.ok(name in dependencies, name); return dependencies[name]; },
+    require: (name) => {
+      if (name === './fileChangeSet') {
+        return loadFileChangeSet(sandbox.console);
+      }
+      assert.ok(name in dependencies, name);
+      return dependencies[name];
+    },
     console: { error: (...args) => logs.push(args) },
   };
   const filename = path.resolve(__dirname, '../build/src/service/profileService.js');
@@ -60,6 +71,8 @@ function setup({ writeError, updateError, cleanupError, previousPhoto = '/images
       },
     }] },
     { findOwnUser: async () => result },
+    imageProcessor,
+    photoStorage,
   );
   return { service, result, events, logs, savedValues: () => savedValues };
 }

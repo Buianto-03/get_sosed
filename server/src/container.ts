@@ -2,6 +2,7 @@ import bcrypt = require('bcrypt');
 import crypto = require('crypto');
 import fs = require('fs/promises');
 import nodemailer = require('nodemailer');
+import sharp = require('sharp');
 
 import db = require('../db/models');
 import type { AppConfig } from './types/config';
@@ -12,6 +13,9 @@ import ChatService = require('./service/chatService');
 import EmailAuthService = require('./service/emailAuthService');
 import EmailTokenService = require('./service/emailTokenService');
 import HealthService = require('./service/healthService');
+import ImageProcessor = require('./service/imageProcessor');
+import ListingPhotoService = require('./service/listingPhotoService');
+import PhotoStorage = require('./service/photoStorage');
 import LikeService = require('./service/likeService');
 import ListingManagementService = require('./service/listingManagementService');
 import ListingService = require('./service/listingService');
@@ -96,6 +100,13 @@ function createContainer(config: AppConfig) {
     mailService,
     passwordService,
   );
+  const imageProcessor = new ImageProcessor(sharp);
+  const photoStorage = new PhotoStorage(fs);
+  const listingPhotoService = new ListingPhotoService(
+    ListingPhoto,
+    photoStorage,
+    imageProcessor,
+  );
   const signupService = new SignupService(
     sequelize,
     User,
@@ -103,6 +114,8 @@ function createContainer(config: AppConfig) {
     ownUserService,
     passwordService,
     emailAuthService,
+    imageProcessor,
+    photoStorage,
   );
   const loginService = new LoginService(User, ownUserService);
   const accountService = new AccountService(
@@ -120,13 +133,15 @@ function createContainer(config: AppConfig) {
     ownUserService,
     passwordService,
     sessionService,
-    fs,
+    photoStorage,
   );
   const profileService = new ProfileService(
     sequelize,
     User,
     UserProfile,
     ownUserService,
+    imageProcessor,
+    photoStorage,
   );
   const userService = new UserService(User, UserProfile, Chat);
   const likeService = new LikeService(Like, User, UserProfile, Listing);
@@ -145,7 +160,8 @@ function createContainer(config: AppConfig) {
     Location,
     Tags,
     ListingTags,
-    ListingPhoto,
+    listingPhotoService,
+    photoStorage,
     listingService,
   );
   const listingManagementService = new ListingManagementService(
@@ -159,7 +175,8 @@ function createContainer(config: AppConfig) {
     Role,
     publishListingService,
     ownUserService,
-    fs,
+    listingPhotoService,
+    photoStorage,
   );
   const chatService = new ChatService(Chat, User, UserProfile);
   const healthService = new HealthService(sequelize);

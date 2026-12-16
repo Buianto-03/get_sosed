@@ -6,7 +6,8 @@ const vm = require('node:vm');
 
 const serviceNames = [
   'ownUserService', 'sessionService', 'passwordService', 'emailTokenService',
-  'mailService', 'emailAuthService', 'signupService', 'loginService',
+  'mailService', 'emailAuthService', 'imageProcessor', 'photoStorage',
+  'listingPhotoService', 'signupService', 'loginService',
   'accountService', 'profileService', 'userService', 'likeService',
   'listingService', 'publishListingService', 'listingManagementService',
   'chatService', 'healthService',
@@ -48,6 +49,7 @@ function loadContainer() {
     bcrypt: { module: 'bcrypt' },
     crypto: { module: 'crypto' },
     'fs/promises': { module: 'fs/promises' },
+    sharp: { module: 'sharp' },
     nodemailer: { createTransport: record('createTransport', 'transport') },
     '../db/models': db,
     './utils/generateTokens': record('createTokenGenerator', 'tokenGenerator'),
@@ -127,19 +129,26 @@ test('container creates every service once in dependency order with the original
     db.sequelize, db.User, instance('emailTokenService'), instance('mailService'),
     instance('passwordService'),
   ]);
+  assert.deepEqual(args('imageProcessor'), [{ module: 'sharp' }]);
+  assert.deepEqual(args('photoStorage'), [{ module: 'fs/promises' }]);
+  assert.deepEqual(args('listingPhotoService'), [
+    db.ListingPhoto, instance('photoStorage'), instance('imageProcessor'),
+  ]);
   assert.deepEqual(args('signupService'), [
     db.sequelize, db.User, db.UserProfile, instance('ownUserService'),
-    instance('passwordService'), instance('emailAuthService'),
+    instance('passwordService'), instance('emailAuthService'), instance('imageProcessor'),
+    instance('photoStorage'),
   ]);
   assert.deepEqual(args('loginService'), [db.User, instance('ownUserService')]);
   assert.deepEqual(args('accountService'), [
     db.sequelize, db.User, db.UserProfile, db.UserPhoto, db.Listing, db.ListingPhoto,
     db.ListingTags, db.Location, db.Like, db.Chat, db.EmailToken,
     instance('ownUserService'), instance('passwordService'), instance('sessionService'),
-    { module: 'fs/promises' },
+    instance('photoStorage'),
   ]);
   assert.deepEqual(args('profileService'), [
     db.sequelize, db.User, db.UserProfile, instance('ownUserService'),
+    instance('imageProcessor'), instance('photoStorage'),
   ]);
   assert.deepEqual(args('userService'), [db.User, db.UserProfile, db.Chat]);
   assert.deepEqual(args('likeService'), [db.Like, db.User, db.UserProfile, db.Listing]);
@@ -147,13 +156,13 @@ test('container creates every service once in dependency order with the original
     db.Listing, db.Location, db.Tags, db.User, db.Like, db.ListingPhoto, db.ListingTags,
   ]);
   assert.deepEqual(args('publishListingService'), [
-    db.sequelize, db.Listing, db.Location, db.Tags, db.ListingTags, db.ListingPhoto,
-    instance('listingService'),
+    db.sequelize, db.Listing, db.Location, db.Tags, db.ListingTags,
+    instance('listingPhotoService'), instance('photoStorage'), instance('listingService'),
   ]);
   assert.deepEqual(args('listingManagementService'), [
     db.sequelize, db.Listing, db.Location, db.ListingTags, db.ListingPhoto, db.Like,
     db.User, db.Role, instance('publishListingService'), instance('ownUserService'),
-    { module: 'fs/promises' },
+    instance('listingPhotoService'), instance('photoStorage'),
   ]);
   assert.deepEqual(args('chatService'), [db.Chat, db.User, db.UserProfile]);
   assert.deepEqual(args('healthService'), [db.sequelize]);

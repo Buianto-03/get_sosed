@@ -1,14 +1,15 @@
 import type { Transaction } from 'sequelize';
 import { UniqueConstraintError } from 'sequelize';
 import bcrypt = require('bcrypt');
-import fs = require('fs/promises');
-import sharp = require('sharp');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 import OwnUserService = require('./ownUserService');
 import PasswordService = require('./passwordService');
 import EmailAuthService = require('./emailAuthService');
+import ImageProcessor = require('./imageProcessor');
+import PhotoStorage = require('./photoStorage');
+import FileChangeSet = require('./fileChangeSet');
 
 interface SignupInput {
   name: unknown;
@@ -30,6 +31,8 @@ class SignupService {
     private readonly ownUserService: OwnUserService,
     private readonly passwordService: PasswordService,
     private readonly emailAuthService: EmailAuthService,
+    private readonly imageProcessor: ImageProcessor,
+    private readonly photoStorage: PhotoStorage,
   ) {}
 
   isValidName(name: unknown): name is string {
@@ -92,7 +95,7 @@ class SignupService {
       return undefined;
     }
     try {
-      return await sharp(file.buffer).webp().toBuffer();
+      return await this.imageProcessor.toWebp(file.buffer);
     } catch {
       throw signupError(400, 'INVALID_PHOTO', 'Invalid photo');
     }
@@ -120,41 +123,14 @@ class SignupService {
       });
   }
 
-  createPhotoPaths(userId: number) {
-    const directory = `./public/images/users/user-${userId}`;
-    const fileName = `user-${userId}.webp`;
-    return {
-      directory,
-      filePath: `${directory}/${fileName}`,
-      url: `/images/users/user-${userId}/${fileName}`,
-    };
-  }
-
-  async writePhoto(
-    { directory, filePath }: { directory: string; filePath: string },
-    image: Buffer,
-  ) {
-    await fs.mkdir(directory, { recursive: true });
-    await fs.writeFile(filePath, image);
-  }
-
-  async removeCreatedPhoto(photoPath: string | undefined) {
-    if (!photoPath) {
-      return;
-    }
-    try {
-      await fs.rm(photoPath, { force: true });
-    } catch (error) {
-      console.error('Cannot remove signup photo after rollback:', error);
-    }
-  }
-
   async signup(body: SignupInput, file: Express.Multer.File | undefined) {
     const { name, email, password, gender } = this.parseSignup(body);
     await this.ensureEmailAvailable(email);
     const image = await this.preparePhoto(file);
     const hashpass = await bcrypt.hash(password, 10);
-    let photoPath: string | undefined;
+    const files = new FileChangeSet(this.photoStorage, {
+      rollback: 'Cannot remove signup photo after rollback:',
+    });
     let registered;
     try {
       registered = await this.sequelize.transaction(async (transaction) => {
@@ -164,10 +140,13 @@ class SignupService {
         );
         let photo = null;
         if (image) {
-          const paths = this.createPhotoPaths(newUser.id);
-          photoPath = paths.filePath;
-          await this.writePhoto(paths, image);
-          photo = paths.url;
+          const stored = await this.photoStorage.writeUserPhoto(
+            newUser.id,
+            image,
+            `user-${newUser.id}.webp`,
+            (filePath) => files.trackCreated(filePath),
+          );
+          photo = stored.url;
         }
         await this.userProfile.create(
           { userId: newUser.id, gender, photo },
@@ -176,7 +155,7 @@ class SignupService {
         return this.getRegisteredUser(newUser.id, transaction);
       });
     } catch (error) {
-      await this.removeCreatedPhoto(photoPath);
+      await files.rollback();
       if (error instanceof UniqueConstraintError) {
         throw signupError(409, 'EMAIL_ALREADY_EXISTS', 'Email already exists');
       }

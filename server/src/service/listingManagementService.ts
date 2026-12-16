@@ -1,11 +1,13 @@
 import type { Transaction } from 'sequelize';
-import fs = require('fs/promises');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 import listingInput = require('../validation/listingInput');
 import PublishListingService = require('./publishListingService');
 import OwnUserService = require('./ownUserService');
+import ListingPhotoService = require('./listingPhotoService');
+import PhotoStorage = require('./photoStorage');
+import FileChangeSet = require('./fileChangeSet');
 
 const { parseListingInput, parseRemovePhotoIds } = listingInput;
 const STATUSES = ['active', 'archived'];
@@ -28,7 +30,8 @@ class ListingManagementService {
     private readonly role: typeof db.Role,
     private readonly publishListingService: PublishListingService,
     private readonly ownUserService: Pick<OwnUserService, 'isEmailVerified'>,
-    private readonly fileSystem: Pick<typeof fs, 'rm'>,
+    private readonly listingPhotoService: ListingPhotoService,
+    private readonly photoStorage: PhotoStorage,
   ) {}
 
   // The role is always read from the database, never from the token.
@@ -52,29 +55,6 @@ class ListingManagementService {
     return found;
   }
 
-  async removeFiles(paths: string[]) {
-    for (const filePath of paths) {
-      try {
-        await this.fileSystem.rm(filePath, { force: true });
-      } catch (error) {
-        console.error('Cannot remove listing photo file:', error);
-      }
-    }
-  }
-
-  getPhotoFilePath(listingId: number, url: string | null) {
-    const prefix = `/images/listings/listing-${listingId}/`;
-    if (
-      !url ||
-      !url.startsWith(prefix) ||
-      url.includes('..') ||
-      url.slice(prefix.length).includes('/')
-    ) {
-      return null;
-    }
-    return `./public${url}`;
-  }
-
   async updateListing(
     listingId: number,
     actorId: number,
@@ -93,14 +73,14 @@ class ListingManagementService {
 
     const values = parseListingInput(body);
     const removeIds = parseRemovePhotoIds(body.removePhotoIds);
-    const newFiles = Array.isArray(files) ? files : [];
-    if (newFiles.length > 10) {
-      throw invalid('Add 1–10 photos');
-    }
-    const images = await this.publishListingService.convertPhotos(newFiles);
+    const images = await this.listingPhotoService.prepare(files, {
+      required: false,
+    });
 
-    const createdFiles: string[] = [];
-    const removedFiles: string[] = [];
+    const changes = new FileChangeSet(this.photoStorage, {
+      rollback: 'Cannot remove listing photo file:',
+      commit: 'Cannot remove listing photo file:',
+    });
     let result;
     try {
       result = await this.sequelize.transaction(async (transaction) => {
@@ -156,20 +136,22 @@ class ListingManagementService {
           });
           for (const photo of photos) {
             if (removeIds.includes(photo.id)) {
-              const filePath = this.getPhotoFilePath(listingId, photo.photo);
+              const filePath = this.photoStorage.listingPhotoFilePath(
+                listingId,
+                photo.photo,
+              );
               if (filePath) {
-                removedFiles.push(filePath);
+                changes.removeAfterCommit(filePath);
               }
             }
           }
         }
         if (images.length) {
-          await this.publishListingService.saveListingPhotos(
+          await this.listingPhotoService.saveAll(
             listingId,
             images,
-            this.publishListingService.getPhotoDirectory(listingId),
             transaction,
-            createdFiles,
+            changes,
           );
         }
         return this.publishListingService.getPublishedListing(
@@ -178,10 +160,10 @@ class ListingManagementService {
         );
       });
     } catch (error) {
-      await this.removeFiles(createdFiles);
+      await changes.rollback();
       throw error;
     }
-    await this.removeFiles(removedFiles);
+    await changes.commit();
     return result;
   }
 
@@ -228,14 +210,14 @@ class ListingManagementService {
       await this.location.destroy({ where, transaction });
       await row.destroy({ transaction });
     });
-    try {
-      await this.fileSystem.rm(this.publishListingService.getPhotoDirectory(listingId), {
-        recursive: true,
-        force: true,
-      });
-    } catch (error) {
-      console.error('Cannot remove listing photos after delete:', error);
-    }
+    const changes = new FileChangeSet(this.photoStorage, {
+      commit: 'Cannot remove listing photos after delete:',
+    });
+    changes.removeAfterCommit(
+      this.photoStorage.listingDirectory(listingId),
+      true,
+    );
+    await changes.commit();
   }
 }
 

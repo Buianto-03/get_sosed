@@ -1,12 +1,13 @@
 import type { Transaction } from 'sequelize';
 import { Op } from 'sequelize';
-import fs = require('fs/promises');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 import OwnUserService = require('./ownUserService');
 import PasswordService = require('./passwordService');
 import SessionService = require('./sessionService');
+import PhotoStorage = require('./photoStorage');
+import FileChangeSet = require('./fileChangeSet');
 
 const wrongPassword = () =>
   new AppError(403, 'WRONG_PASSWORD', 'Wrong password');
@@ -34,7 +35,7 @@ class AccountService {
       SessionService,
       'notifySessionsRevoked'
     >,
-    private readonly fileSystem: Pick<typeof fs, 'rm'>,
+    private readonly photoStorage: PhotoStorage,
   ) {}
 
   // Locks the user row so concurrent password changes, deletion and listing
@@ -117,24 +118,6 @@ class AccountService {
     await this.user.destroy({ where: { id: userId }, transaction });
   }
 
-  // Removal failures leave orphaned files but must not fail the committed
-  // deletion; they are logged for manual cleanup.
-  async removeAccountFiles(userId: number, listingIds: number[]) {
-    const directories = [
-      `./public/images/users/user-${userId}`,
-      ...listingIds.map(
-        (listingId) => `./public/images/listings/listing-${listingId}`,
-      ),
-    ];
-    for (const directory of directories) {
-      try {
-        await this.fileSystem.rm(directory, { recursive: true, force: true });
-      } catch (error) {
-        console.error('Cannot remove account files:', error);
-      }
-    }
-  }
-
   async deleteAccount(userId: number, password: unknown) {
     if (typeof password !== 'string' || !password) {
       throw wrongPassword();
@@ -150,8 +133,20 @@ class AccountService {
       await this.deleteUserRows(userId, ids, transaction);
       return ids;
     });
+    // Removal failures leave orphaned files but must not fail the committed
+    // deletion; they are logged for manual cleanup.
+    const files = new FileChangeSet(this.photoStorage, {
+      commit: 'Cannot remove account files:',
+    });
+    files.removeAfterCommit(this.photoStorage.userDirectory(userId), true);
+    for (const listingId of listingIds) {
+      files.removeAfterCommit(
+        this.photoStorage.listingDirectory(listingId),
+        true,
+      );
+    }
     this.sessionService.notifySessionsRevoked(userId, null);
-    await this.removeAccountFiles(userId, listingIds);
+    await files.commit();
   }
 }
 

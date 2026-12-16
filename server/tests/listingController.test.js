@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
+const { loadFileChangeSet } = require('./fileUtils.cjs');
+const ListingPhotoService = require('../build/src/service/listingPhotoService');
 
 function load(file, dependencies, logs = []) {
   const filename = path.resolve(__dirname, file);
@@ -23,6 +25,9 @@ function load(file, dependencies, logs = []) {
       if (name === '../validation/listingInput') {
         return require('../build/src/validation/listingInput');
       }
+      if (name === './fileChangeSet') {
+        return loadFileChangeSet(sandbox.console);
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },
@@ -35,12 +40,11 @@ function load(file, dependencies, logs = []) {
 // Validation runs before any database access, so no models are injected.
 function createPublishService() {
   const PublishListingService = load('../build/src/service/publishListingService.js', {
-    'fs/promises': {},
-    crypto: require('node:crypto'),
-    sharp: {},
     sequelize: {},
   });
-  return new PublishListingService();
+  return new PublishListingService(
+    undefined, undefined, undefined, undefined, undefined, new ListingPhotoService(),
+  );
 }
 
 function setup(publishListingService, listingService = {}) {

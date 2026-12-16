@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
+const { loadFileChangeSet } = require('./fileUtils.cjs');
 
 function load(file, dependencies, logs = []) {
   const filename = path.resolve(__dirname, file);
@@ -19,6 +20,9 @@ function load(file, dependencies, logs = []) {
       }
       if (name === '../validation/ids') {
         return require('../build/src/validation/ids');
+      }
+      if (name === './fileChangeSet') {
+        return loadFileChangeSet(sandbox.console);
       }
       assert.ok(name in dependencies, name);
       return dependencies[name];
@@ -36,11 +40,7 @@ function setup(profileService, userService = {}) {
 }
 
 function createProfileService(sequelize, user, userProfile) {
-  const exported = load('../build/src/service/profileService.js', {
-    crypto: {},
-    'fs/promises': {},
-    sharp: {},
-  });
+  const exported = load('../build/src/service/profileService.js', {});
   return new exported(sequelize, user, userProfile, {});
 }
 
