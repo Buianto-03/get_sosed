@@ -5,7 +5,7 @@
 ## 2026-12-16 — этап 4 (изображения и файлы)
 
 Branch: `refactor/server-files` — стек поверх `refactor/server-validation` (PR #5–#7 ещё открыты).
-Последний код-коммит `c0279e3`; не запушено, PR не открыт.
+Последний код-коммит `c0279e3`; запушено, PR #8 в `refactor/server-validation`.
 Исполнитель — main session (Sonnet), ревью — `reviewer` (Opus).
 
 ### Done
@@ -24,7 +24,7 @@ Branch: `refactor/server-files` — стек поверх `refactor/server-valid
 - Те же сценарии через UI клиента.
 
 ### Remaining
-- [ ] PR этапа 4 (после или поверх #7).
+- [x] PR этапа 4 — #8 (база — ветка этапа 3).
 - [ ] Этап 5: `PublishListingService` получает и `PhotoStorage` (нужен для `listingDirectory`), в сигнатуре из п. 5.3 плана его нет.
 
 ## 2026-12-16 — этап 3 (слой валидации входа)
