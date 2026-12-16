@@ -9,7 +9,8 @@ const serviceNames = [
   'mailService', 'emailAuthService', 'imageProcessor', 'photoStorage',
   'listingPhotoService', 'signupService', 'loginService',
   'accountService', 'profileService', 'userService', 'likeService',
-  'listingService', 'publishListingService', 'listingManagementService',
+  'listingService', 'publishListingService', 'roleService', 'listingAccessPolicy',
+  'listingManagementService',
   'chatService', 'healthService',
 ];
 const controllerNames = [
@@ -161,8 +162,12 @@ test('container creates every service once in dependency order with the original
   ]);
   assert.deepEqual(args('listingManagementService'), [
     db.sequelize, db.Listing, db.Location, db.ListingTags, db.ListingPhoto, db.Like,
-    db.User, db.Role, instance('publishListingService'), instance('ownUserService'),
-    instance('listingPhotoService'), instance('photoStorage'),
+    instance('publishListingService'), instance('listingPhotoService'),
+    instance('photoStorage'), instance('listingAccessPolicy'),
+  ]);
+  assert.deepEqual(args('roleService'), [db.User, db.Role]);
+  assert.deepEqual(args('listingAccessPolicy'), [
+    instance('roleService'), instance('ownUserService'),
   ]);
   assert.deepEqual(args('chatService'), [db.Chat, db.User, db.UserProfile]);
   assert.deepEqual(args('healthService'), [db.sequelize]);

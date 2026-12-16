@@ -7,6 +7,8 @@ const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils.cjs');
 const ListingPhotoService = require('../build/src/service/listingPhotoService');
+const RoleService = require('../build/src/service/roleService');
+const ListingAccessPolicy = require('../build/src/service/listingAccessPolicy');
 
 // Values built inside vm contexts have foreign prototypes, so compare as JSON.
 const eq = (actual, expected) =>
@@ -145,13 +147,13 @@ function setup(options = {}) {
   publishService.getPublishedListing = async (id) => ({ id, photos: [] });
   const exported = load('../build/src/service/listingManagementService.js', {}, logs);
   const verified = { value: options.verified ?? true };
+  const roleService = new RoleService(user, {});
   const service = new exported(
     sequelize, listing, location, listingTags, listingPhoto,
-    like, user, {}, publishService,
-    { isEmailVerified: async () => verified.value },
-    listingPhotoService, photoStorage,
+    like, publishService, listingPhotoService, photoStorage,
+    new ListingAccessPolicy(roleService, { isEmailVerified: async () => verified.value }),
   );
-  return { service, events, logs, removed, written, committedAtRemove, state, verified };
+  return { service, roleService, events, logs, removed, written, committedAtRemove, state, verified };
 }
 
 const rejectsWith = (promise, status, code) =>
@@ -173,8 +175,8 @@ test('admin role comes from the database and lets an admin archive and delete ot
   await env.service.deleteListing(5, 1);
   assert.ok(env.events.some((e) => e[0] === 'destroy'));
   eq(env.removed, ['./public/images/listings/listing-5']);
-  assert.equal(await env.service.isAdmin(7), false);
-  assert.equal(await env.service.isAdmin(1), true);
+  assert.equal(await env.roleService.isAdmin(7), false);
+  assert.equal(await env.roleService.isAdmin(1), true);
 });
 
 test('missing listings return 404 and invalid status returns 400', async () => {

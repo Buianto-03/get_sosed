@@ -17,6 +17,7 @@ import ImageProcessor = require('./service/imageProcessor');
 import ListingPhotoService = require('./service/listingPhotoService');
 import PhotoStorage = require('./service/photoStorage');
 import LikeService = require('./service/likeService');
+import ListingAccessPolicy = require('./service/listingAccessPolicy');
 import ListingManagementService = require('./service/listingManagementService');
 import ListingService = require('./service/listingService');
 import LoginService = require('./service/loginService');
@@ -25,6 +26,7 @@ import OwnUserService = require('./service/ownUserService');
 import PasswordService = require('./service/passwordService');
 import ProfileService = require('./service/profileService');
 import PublishListingService = require('./service/publishListingService');
+import RoleService = require('./service/roleService');
 import SessionService = require('./service/sessionService');
 import SignupService = require('./service/signupService');
 import UserService = require('./service/userService');
@@ -164,6 +166,11 @@ function createContainer(config: AppConfig) {
     photoStorage,
     listingService,
   );
+  const roleService = new RoleService(User, Role);
+  const listingAccessPolicy = new ListingAccessPolicy(
+    roleService,
+    ownUserService,
+  );
   const listingManagementService = new ListingManagementService(
     sequelize,
     Listing,
@@ -171,12 +178,10 @@ function createContainer(config: AppConfig) {
     ListingTags,
     ListingPhoto,
     Like,
-    User,
-    Role,
     publishListingService,
-    ownUserService,
     listingPhotoService,
     photoStorage,
+    listingAccessPolicy,
   );
   const chatService = new ChatService(Chat, User, UserProfile);
   const healthService = new HealthService(sequelize);
