@@ -18,7 +18,7 @@ You implement the assignment from the main session within the owned paths in
 - Never run `npm run db` (it drops the database) and never read `.env` files.
 
 Run focused checks while developing. Before finishing, run
-`cd server && npm run typecheck && npm test` if you are the assigned owner of
+`cd server && npm run typecheck && npm run lint && npm test` if you are the assigned owner of
 the full checks, otherwise the focused tests for your change.
 
 Report: changed paths, concise check results (with the relevant error lines on

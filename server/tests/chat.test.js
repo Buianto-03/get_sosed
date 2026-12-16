@@ -381,7 +381,6 @@ test('WebSocket service failures retain safe CHAT_ERROR responses and original s
   assert.ok(!JSON.stringify(socket.events).includes(failure.message));
 });
 
-
 test('WebSocket heartbeat pings live sockets, terminates dead ones and stops on close', () => {
   const callbacks = [];
   const cleared = [];

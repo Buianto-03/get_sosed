@@ -26,7 +26,7 @@ module.exports = {
           key: 'id',
         },
         onDelete: 'CASCADE',
-        defaultValue: 2
+        defaultValue: 2,
       },
       createdAt: {
         allowNull: false,

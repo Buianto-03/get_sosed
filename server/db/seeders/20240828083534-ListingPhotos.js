@@ -6,7 +6,7 @@ const photos = [];
 
 for (let i = 1; i < 41; i++) {
   const dirPath = path.resolve(__dirname, `../../public/images/listings/listing-${i}`);
-  
+
   if (fs.existsSync(dirPath)) {
     const dir = fs.readdirSync(dirPath);
 
@@ -22,7 +22,6 @@ for (let i = 1; i < 41; i++) {
     console.error(`Directory ${dirPath} does not exist`);
   }
 }
-
 
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {

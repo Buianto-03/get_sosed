@@ -1,5 +1,5 @@
-import type { Request } from 'express';
 import type { AuthResponse } from '../types/auth';
+import type { ApiRequest } from '../types/http';
 import AppError = require('../utils/appError');
 import asyncHandler = require('../utils/asyncHandler');
 import ids = require('../validation/ids');
@@ -18,7 +18,7 @@ class UserController {
   ) {}
 
   getReceiverUsers = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       if (ids.parseResourceId(req.params.userId) !== res.locals.user.id) {
         throw forbidden();
       }
@@ -32,7 +32,7 @@ class UserController {
   );
 
   getSummary = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const userId = ids.parseResourceId(req.params.userId);
       if (userId === null) {
         throw userNotFound();
@@ -51,7 +51,7 @@ class UserController {
   );
 
   patchUser = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       if (ids.parseResourceId(req.params.userId) !== res.locals.user.id) {
         throw forbidden();
       }

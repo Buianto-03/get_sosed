@@ -29,11 +29,11 @@ function createService(logger = console) {
   const models = {};
   const modelDirectory = path.resolve(__dirname, '../build/db/models');
   for (const file of fs.readdirSync(modelDirectory)) {
-    if (!file.endsWith('.js') || file === 'index.js') continue;
+    if (!file.endsWith('.js') || file === 'index.js') {continue;}
     const model = require(path.join(modelDirectory, file))(sequelize, Sequelize.DataTypes);
     models[model.name] = model;
   }
-  for (const model of Object.values(models)) model.associate?.(models);
+  for (const model of Object.values(models)) {model.associate?.(models);}
   const ListingService = loadModule('../build/src/service/listingService.js', logger);
   const service = new ListingService(new ListingRepository(
     models.Listing, models.Location, models.Tags, models.User, models.Like,
@@ -190,7 +190,7 @@ test('tag endpoint accepts absent query, rejects structured query and handles se
   const controller = new ListingController({
     getTagsLikeStr: async (query) => {
       receivedQuery = query;
-      if (query === 'fail') throw new Error('offline');
+      if (query === 'fail') {throw new Error('offline');}
       return [];
     },
   }, {}, {});
@@ -226,8 +226,8 @@ test('tag endpoint accepts absent query, rejects structured query and handles se
     if (expectedStatus === 500) {
       assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'TAGS_SEARCH_FAILED', message: 'Cannot search tags' }));
     }
-    if (!query.query) assert.equal(receivedQuery, '');
-    if (query.query === '  курящ  ') assert.equal(receivedQuery, 'курящ');
+    if (!query.query) {assert.equal(receivedQuery, '');}
+    if (query.query === '  курящ  ') {assert.equal(receivedQuery, 'курящ');}
   }
 });
 
@@ -295,4 +295,3 @@ test('tag seeds include all conditions once and preserve demo listing tag IDs', 
     assert.ok(tables.Tags.some((tag) => tag.id === link.tagId));
   }
 });
-

@@ -45,11 +45,11 @@ function buildModels(sequelize) {
   const models = {};
   const directory = path.resolve(__dirname, '../build/db/models');
   for (const file of fs.readdirSync(directory)) {
-    if (!file.endsWith('.js') || file === 'index.js') continue;
+    if (!file.endsWith('.js') || file === 'index.js') {continue;}
     const model = require(path.join(directory, file))(sequelize, Sequelize.DataTypes);
     models[model.name] = model;
   }
-  for (const model of Object.values(models)) model.associate?.(models);
+  for (const model of Object.values(models)) {model.associate?.(models);}
   return models;
 }
 
@@ -66,7 +66,7 @@ async function withOwnListings(rowsData, run) {
     const queries = [];
     sequelize.query = async (sql, options) => {
       queries.push(sql);
-      if (options.plain) return { count: rowsData.filter((row) => row.userId === 7).length };
+      if (options.plain) {return { count: rowsData.filter((row) => row.userId === 7).length };}
       if (options.model === models.Listing) {
         const limit = Number(/LIMIT (\d+)/.exec(sql)[1]);
         const cursor = /date_trunc\('milliseconds', "Listing"\."createdAt"\) < '([^']+)'/.exec(sql);
@@ -241,16 +241,16 @@ test('public filtered page applies tag and location matches before its stable ro
     const models = {};
     const directory = path.resolve(__dirname, '../build/db/models');
     for (const file of fs.readdirSync(directory)) {
-      if (!file.endsWith('.js') || file === 'index.js') continue;
+      if (!file.endsWith('.js') || file === 'index.js') {continue;}
       const model = require(path.join(directory, file))(sequelize, Sequelize.DataTypes);
       models[model.name] = model;
     }
-    for (const model of Object.values(models)) model.associate?.(models);
+    for (const model of Object.values(models)) {model.associate?.(models);}
     const service = createService(models);
     const queries = [];
     sequelize.query = async (sql, options) => {
       queries.push(sql);
-      if (options.plain) return { count: 0 };
+      if (options.plain) {return { count: 0 };}
       return [];
     };
     const result = await service.getFilteredListingsPage({

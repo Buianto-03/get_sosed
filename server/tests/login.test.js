@@ -28,8 +28,8 @@ function setup({ found = true, matches = true, failure, roleName = 'User' } = {}
   const role = {};
   const user = { findOne: async (query) => {
     calls.push(['findOne', query]);
-    if (failure) throw failure;
-    if (!found) return null;
+    if (failure) {throw failure;}
+    if (!found) {return null;}
     const values = {
       id: 7, name: 'Anna', email: 'anna@example.invalid', roleId: 1,
       emailVerifiedAt: new Date('2026-12-01T10:00:00.000Z'),

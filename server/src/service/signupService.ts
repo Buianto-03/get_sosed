@@ -11,9 +11,9 @@ import PhotoStorage = require('./photoStorage');
 import FileChangeSet = require('./fileChangeSet');
 
 interface SignupInput {
-  name: unknown;
-  email: unknown;
-  password: unknown;
+  name?: unknown;
+  email?: unknown;
+  password?: unknown;
   gender?: unknown;
   consent?: unknown;
 }

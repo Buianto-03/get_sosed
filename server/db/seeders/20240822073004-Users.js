@@ -8,7 +8,7 @@ module.exports = {
       {
         name: 'Соколов Артём',
         email: 'artem.sokolov@example.com',
-        hashpass: hashSync('qwerty1234', 10), 
+        hashpass: hashSync('qwerty1234', 10),
         roleId: 1,
         emailVerifiedAt: new Date(),
         createdAt: new Date(),
@@ -17,7 +17,7 @@ module.exports = {
       {
         name: 'Морозов Илья',
         email: 'ilya.morozov@example.com',
-        hashpass: hashSync('qwerty1234', 10), 
+        hashpass: hashSync('qwerty1234', 10),
         roleId: 2,
         emailVerifiedAt: new Date(),
         createdAt: new Date(),
@@ -26,7 +26,7 @@ module.exports = {
       {
         name: 'Волкова Анна',
         email: 'anna.volkova@example.com',
-        hashpass: hashSync('qwerty1234', 10), 
+        hashpass: hashSync('qwerty1234', 10),
         roleId: 2,
         emailVerifiedAt: new Date(),
         createdAt: new Date(),
@@ -35,7 +35,7 @@ module.exports = {
       {
         name: 'Иванова Ивона',
         email: 'ivona@example.com',
-        hashpass: hashSync('qwerty1234', 10), 
+        hashpass: hashSync('qwerty1234', 10),
         roleId: 2,
         emailVerifiedAt: new Date(),
         createdAt: new Date(),
@@ -44,7 +44,7 @@ module.exports = {
       {
         name: 'Попова Анна',
         email: 'anna@example.com',
-        hashpass: hashSync('qwerty1234', 10), 
+        hashpass: hashSync('qwerty1234', 10),
         roleId: 2,
         emailVerifiedAt: new Date(),
         createdAt: new Date(),

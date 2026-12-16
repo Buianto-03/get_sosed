@@ -47,7 +47,7 @@ const toPositiveId = (value: unknown) => {
 
 const parseAction = (raw: WebSocket.RawData) => {
   try {
-    const action: unknown = JSON.parse(raw.toString());
+    const action: unknown = JSON.parse((raw as Buffer).toString());
     return typeof action === 'object' && action !== null
       ? (action as ChatAction)
       : null;

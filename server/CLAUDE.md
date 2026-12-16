@@ -42,4 +42,4 @@ Full rules: `server/ARCH.md` (read it before non-trivial server changes). Key po
 - Migrations, seeders, and Sequelize CLI config stay JavaScript; app code is
   strict TypeScript. Run commands from `server/`.
 
-Checks: `npm run typecheck`, `npm test` (builds first).
+Checks: `npm run typecheck`, `npm run lint`, `npm test` (builds first).

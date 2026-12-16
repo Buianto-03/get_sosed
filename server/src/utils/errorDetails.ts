@@ -14,4 +14,3 @@ function errorDetails(error: unknown): ErrorDetails {
 }
 
 export = errorDetails;
-

@@ -15,7 +15,7 @@ async function cleanup() {
   });
   const ids = users.map((user) => user.id);
   if (ids.length !== saved.users.length)
-    throw new Error('Smoke account identity check failed; cleanup stopped');
+    {throw new Error('Smoke account identity check failed; cleanup stopped');}
   const listings = await db.Listing.findAll({
     where: { userId: { [Op.in]: ids } },
     attributes: ['id'],
@@ -41,10 +41,10 @@ async function cleanup() {
       transaction,
     });
     for (const model of [db.ListingTags, db.ListingPhoto, db.Location])
-      await model.destroy({
+      {await model.destroy({
         where: { listingId: { [Op.in]: listingIds } },
         transaction,
-      });
+      });}
     await db.Listing.destroy({
       where: { id: { [Op.in]: listingIds } },
       transaction,
@@ -60,15 +60,15 @@ async function cleanup() {
     await db.User.destroy({ where: { id: { [Op.in]: ids } }, transaction });
   });
   for (const id of ids)
-    await fs.rm(`./public/images/users/user-${id}`, {
+    {await fs.rm(`./public/images/users/user-${id}`, {
       recursive: true,
       force: true,
-    });
+    });}
   for (const id of listingIds)
-    await fs.rm(`./public/images/listings/listing-${id}`, {
+    {await fs.rm(`./public/images/listings/listing-${id}`, {
       recursive: true,
       force: true,
-    });
+    });}
   await fs.rm('/tmp/get-sosed-redesign-smoke.json');
   console.log(
     `Removed ${ids.length} synthetic accounts and ${listingIds.length} own test listings`,
