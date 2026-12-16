@@ -106,6 +106,12 @@ test('container creates every service once in dependency order with the original
     created.slice(0, serviceNames.length).map(({ name }) => name),
     serviceNames,
   );
+  // One instance per service and controller: duplicates would split state.
+  assert.equal(created.length, serviceNames.length + controllerNames.length);
+  assert.deepEqual(
+    created.slice(serviceNames.length).map(({ name }) => name).sort(),
+    [...controllerNames].sort(),
+  );
   assert.deepEqual(calls.createTokenGenerator, [[{
     accessTokenSecret: 'access-secret', refreshTokenSecret: 'refresh-secret',
   }]]);
