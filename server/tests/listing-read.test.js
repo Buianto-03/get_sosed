@@ -201,13 +201,22 @@ test('tag endpoint accepts absent query, rejects structured query and handles se
       json(body) { this.body = body; return this; },
     };
     const originalError = console.error;
-    console.error = () => {};
+    const logged = [];
+    console.error = (...args) => logged.push(args);
     try {
       await controller.getTagsBySearch({ query }, res);
     } finally {
       console.error = originalError;
     }
     assert.equal(res.code, expectedStatus);
+    if (expectedStatus === 400) {
+      assert.deepEqual(logged, []);
+    }
+    if (expectedStatus === 500) {
+      assert.equal(logged.length, 1);
+      assert.equal(logged[0][0], 'Cannot search tags:');
+      assert.equal(logged[0][1].message, 'offline');
+    }
     if (expectedStatus === 400) {
       assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'INVALID_TAG_QUERY', message: 'Query must be a string' }));
     }
@@ -226,7 +235,8 @@ test('liked and top listing failures return stable codes without internal detail
     getTopListingsByLikes: async () => { throw new Error('secret sql'); },
   }, {}, {});
   const originalError = console.error;
-  console.error = () => {};
+  const logged = [];
+  console.error = (...args) => logged.push(args);
   try {
     for (const [method, code, message] of [
       ['likedListingsHandler', 'LIKED_LISTINGS_LOAD_FAILED', 'Cannot load liked listings'],
@@ -240,7 +250,10 @@ test('liked and top listing failures return stable codes without internal detail
       await controller[method]({}, res);
       assert.equal(res.code, 500);
       assert.equal(JSON.stringify(res.body), JSON.stringify({ code, message }));
+      assert.equal(logged.at(-1)[0], `${message}:`);
+      assert.equal(logged.at(-1)[1].message, 'secret sql');
     }
+    assert.equal(logged.length, 2);
   } finally {
     console.error = originalError;
   }

@@ -8,9 +8,6 @@ const { loadErrorUtil } = require('./errorUtils.cjs');
 function load(file, logs = []) {
   const filename = path.resolve(__dirname, file);
   const sandbox = { module: { exports: {} }, console: { error: (...args) => logs.push(args) }, require: (name) => {
-    if (name === '../utils/errorDetails') {
-      return require('../build/src/utils/errorDetails');
-    }
     if (name === '../utils/asyncHandler') {
       return loadErrorUtil('asyncHandler', sandbox.console);
     }

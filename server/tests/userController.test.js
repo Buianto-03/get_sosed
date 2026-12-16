@@ -11,9 +11,6 @@ function load(file, dependencies, logs = []) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
-      if (name === '../utils/errorDetails') {
-        return require('../build/src/utils/errorDetails');
-      }
       if (name === '../utils/asyncHandler') {
         return loadErrorUtil('asyncHandler', sandbox.console);
       }

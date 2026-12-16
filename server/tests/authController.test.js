@@ -11,9 +11,6 @@ function load(file, dependencies, logs = []) {
   const sandbox = {
     module: { exports: {} },
     require(name) {
-      if (name === '../utils/errorDetails') {
-        return require('../build/src/utils/errorDetails');
-      }
       if (name === '../utils/asyncHandler') {
         return loadErrorUtil('asyncHandler', sandbox.console);
       }
@@ -367,4 +364,24 @@ test('password reset returns 204 and maps INVALID_TOKEN and INVALID_PASSWORD to 
     assert.equal(res.body.code, code);
   }
   assert.deepEqual(logs, []);
+});
+
+test('email and password handlers answer internal failures with their fallback and log the original error', async () => {
+  const failure = new Error('secret diagnostic');
+  const reject = async () => { throw failure; };
+  for (const [method, service, code, message, log] of [
+    ['verifyEmail', 'verifyEmail', 'EMAIL_VERIFICATION_FAILED', 'Cannot verify email', 'Cannot verify email:'],
+    ['resendVerification', 'resendVerification', 'VERIFICATION_RESEND_FAILED', 'Cannot send verification email', 'Cannot resend verification email:'],
+    ['forgotPassword', 'forgotPassword', 'PASSWORD_RESET_REQUEST_FAILED', 'Cannot request password reset', 'Cannot request password reset:'],
+    ['resetPassword', 'resetPassword', 'PASSWORD_RESET_FAILED', 'Cannot reset password', 'Cannot reset password:'],
+  ]) {
+    const { controller, logs } = setup({}, undefined, {}, { [service]: reject });
+    const res = response();
+    res.locals = { user: { id: 7 } };
+    await controller[method]({ body: {} }, res);
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(JSON.parse(JSON.stringify(res.body)), { code, message });
+    assert.ok(!JSON.stringify(res.body).includes('secret'));
+    assert.deepEqual(logs, [[log, failure]]);
+  }
 });
