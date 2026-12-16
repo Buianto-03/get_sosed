@@ -14,6 +14,9 @@ function load(file, logs = []) {
     if (name === '../utils/appError') {
       return require('../build/src/utils/appError');
     }
+    if (name === '../validation/ids') {
+      return require('../build/src/validation/ids');
+    }
     assert.fail(`Unexpected require: ${name}`);
   } };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), sandbox, { filename });
@@ -51,7 +54,7 @@ test('like reads exclude password hashes in the query and preserve the returned 
   let rows = [row];
   const like = {
     findAll: async (query) => {
-      assert.equal(query.where.listingId, '7');
+      assert.equal(query.where.listingId, 7);
       assert.equal(query.include.model, user);
       assert.deepEqual(Array.from(query.include.attributes), ['id', 'name']);
       assert.equal(query.include.include[0].model, userProfile);
@@ -60,7 +63,7 @@ test('like reads exclude password hashes in the query and preserve the returned 
     },
   };
   const service = new exported(like, user, userProfile);
-  const result = await service.getLikesByListingId('7');
+  const result = await service.getLikesByListingId(7);
   assert.deepEqual(JSON.parse(JSON.stringify(result)), [{
     id: 9,
     userId: 2,
@@ -73,7 +76,7 @@ test('like reads exclude password hashes in the query and preserve the returned 
   }]);
   assert.equal(result, rows);
   rows = [];
-  assert.equal((await service.getLikesByListingId('7')).length, 0);
+  assert.equal((await service.getLikesByListingId(7)).length, 0);
 });
 
 test('Sequelize like reads generate SQL without private user columns', async (t) => {
@@ -97,7 +100,7 @@ test('POST returns the same like with 201 then 200, without exposing credentials
   let exists = false;
   const Like = {
     async findOrCreate({ where }) {
-      assert.equal(where.listingId, '7');
+      assert.equal(where.listingId, 7);
       assert.equal(where.userId, 2);
       const created = !exists;
       exists = true;
@@ -124,7 +127,7 @@ test('POST returns the same like with 201 then 200, without exposing credentials
 test('DELETE scopes to current user and consistently returns listingId/deleted', async () => {
   let exists = true;
   const Like = { async destroy({ where }) {
-    assert.equal(where.listingId, '7');
+    assert.equal(where.listingId, 7);
     assert.equal(where.userId, 2);
     const count = exists ? 1 : 0;
     exists = false;
@@ -185,4 +188,24 @@ test('POST like for a missing listing returns 404 LISTING_NOT_FOUND without crea
   await controller.setLike({ params: { listingId: '99' } }, res);
   assert.equal(res.code, 404);
   assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' }));
+});
+
+test('likes with an invalid listing id return 404 LISTING_NOT_FOUND without calling the service', async () => {
+  const unexpected = async () => { assert.fail('Unexpected service call'); };
+  const logs = [];
+  const LikeController = load('../build/src/controllers/likeController.js', logs);
+  const controller = new LikeController({
+    getLikesByListingId: unexpected,
+    postLike: unexpected,
+    deleteLike: unexpected,
+  });
+  for (const method of ['getLikes', 'setLike', 'deleteLike']) {
+    for (const listingId of ['abc', '0', '-1', '01', '1.0', '1e3', '0x1', '2147483648']) {
+      const res = response();
+      await controller[method]({ params: { listingId } }, res);
+      assert.equal(res.code, 404, `${method} ${listingId}`);
+      assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' }));
+    }
+  }
+  assert.deepEqual(logs, []);
 });

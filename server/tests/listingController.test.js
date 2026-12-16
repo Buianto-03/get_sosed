@@ -17,6 +17,9 @@ function load(file, dependencies, logs = []) {
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
       }
+      if (name === '../validation/ids') {
+        return require('../build/src/validation/ids');
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },
@@ -210,4 +213,28 @@ test('publication success passes the authenticated author to the injected servic
   assert.equal(res.statusCode, 201);
   assert.equal(res.body, listing);
   assert.deepEqual(logs, []);
+});
+
+test('listing reads reject non-decimal and out-of-range ids before the service is called', async () => {
+  const { controller, logs } = setup({}, {
+    getListingById: async () => { assert.fail('Unexpected listing query'); },
+  });
+  for (const listingId of ['2147483648', '1.0', '01', '1e3', '0x1', '0', 'abc']) {
+    const res = response();
+    await controller.getListingById({ params: { listingId } }, res);
+    assert.equal(res.statusCode, 404, listingId);
+    assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'LISTING_NOT_FOUND', message: 'Listing not found' }));
+  }
+  assert.deepEqual(logs, []);
+});
+
+test('listing reads pass the largest valid id to the service as a number', async () => {
+  const listing = { id: 2147483647 };
+  const { controller } = setup({}, {
+    getListingById: async (id) => { assert.equal(id, 2147483647); return listing; },
+  });
+  const res = response();
+  await controller.getListingById({ params: { listingId: '2147483647' } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body, listing);
 });

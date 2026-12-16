@@ -17,6 +17,9 @@ function load(file, dependencies, logs = []) {
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
       }
+      if (name === '../validation/ids') {
+        return require('../build/src/validation/ids');
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },
@@ -201,5 +204,18 @@ test('profile success still passes authenticated user, body and file to the serv
   assert.deepEqual(calls, [[7, body, file]]);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body, user);
+  assert.deepEqual(logs, []);
+});
+
+test('user summary ids above the integer range return USER_NOT_FOUND before the service is called', async () => {
+  const { controller, logs } = setup({}, {
+    getSummary: async () => { assert.fail('Unexpected user query'); },
+  });
+  for (const userId of ['2147483648', '01', '1.0']) {
+    const res = response();
+    await controller.getSummary({ params: { userId } }, res);
+    assert.equal(res.statusCode, 404, userId);
+    assert.equal(JSON.stringify(res.body), JSON.stringify({ code: 'USER_NOT_FOUND', message: 'User not found' }));
+  }
   assert.deepEqual(logs, []);
 });

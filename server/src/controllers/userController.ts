@@ -2,12 +2,10 @@ import type { Request } from 'express';
 import type { AuthResponse } from '../types/auth';
 import AppError = require('../utils/appError');
 import asyncHandler = require('../utils/asyncHandler');
+import ids = require('../validation/ids');
 
 import UserService = require('../service/userService');
 import ProfileService = require('../service/profileService');
-
-const isValidId = (value: unknown) =>
-  /^[1-9]\d*$/.test(String(value)) && Number.isSafeInteger(Number(value));
 
 const forbidden = () => new AppError(403, 'FORBIDDEN', 'Forbidden');
 const userNotFound = () =>
@@ -21,10 +19,7 @@ class UserController {
 
   getReceiverUsers = asyncHandler(
     async (req: Request, res: AuthResponse) => {
-      if (
-        !isValidId(req.params.userId) ||
-        Number(req.params.userId) !== res.locals.user.id
-      ) {
+      if (ids.parseResourceId(req.params.userId) !== res.locals.user.id) {
         throw forbidden();
       }
       res.json(await this.userService.getReceiverUsers(res.locals.user.id));
@@ -38,10 +33,11 @@ class UserController {
 
   getSummary = asyncHandler(
     async (req: Request, res: AuthResponse) => {
-      if (!isValidId(req.params.userId)) {
+      const userId = ids.parseResourceId(req.params.userId);
+      if (userId === null) {
         throw userNotFound();
       }
-      const user = await this.userService.getSummary(Number(req.params.userId));
+      const user = await this.userService.getSummary(userId);
       if (!user) {
         throw userNotFound();
       }
@@ -56,10 +52,7 @@ class UserController {
 
   patchUser = asyncHandler(
     async (req: Request, res: AuthResponse) => {
-      if (
-        !isValidId(req.params.userId) ||
-        Number(req.params.userId) !== res.locals.user.id
-      ) {
+      if (ids.parseResourceId(req.params.userId) !== res.locals.user.id) {
         throw forbidden();
       }
       res.json(

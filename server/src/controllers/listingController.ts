@@ -2,26 +2,17 @@ import type { Request, Response } from 'express';
 import type { AuthResponse } from '../types/auth';
 import AppError = require('../utils/appError');
 import asyncHandler = require('../utils/asyncHandler');
+import ids = require('../validation/ids');
 
 import ListingService = require('../service/listingService');
 import PublishListingService = require('../service/publishListingService');
 import ListingManagementService = require('../service/listingManagementService');
 
-function parseListingId(value: unknown) {
-  const id = Number(value);
-  return typeof value === 'string' &&
-    /^[1-9]\d*$/.test(value) &&
-    Number.isSafeInteger(id) &&
-    id <= 2 ** 31 - 1
-    ? id
-    : null;
-}
-
 const listingNotFound = () =>
   new AppError(404, 'LISTING_NOT_FOUND', 'Listing not found');
 
 function requireListingId(value: unknown) {
-  const listingId = parseListingId(value);
+  const listingId = ids.parseResourceId(value);
   if (listingId === null) {
     throw listingNotFound();
   }
@@ -95,10 +86,7 @@ class ListingController {
 
   getListingById = asyncHandler(
     async (req: Request, res: Response) => {
-      const listingId = Number(req.params.listingId);
-      if (!Number.isSafeInteger(listingId) || listingId <= 0) {
-        throw listingNotFound();
-      }
+      const listingId = requireListingId(req.params.listingId);
       const listing = await this.listingService.getListingById(listingId);
       if (!listing) {
         throw listingNotFound();

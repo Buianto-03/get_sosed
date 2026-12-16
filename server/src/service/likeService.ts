@@ -9,7 +9,7 @@ class LikeService {
     private readonly listing: typeof db.Listing,
   ) {}
 
-  async getLikesByListingId(listingId: string | number) {
+  async getLikesByListingId(listingId: number) {
     return this.like.findAll({
       where: { listingId },
       include: {
@@ -25,7 +25,7 @@ class LikeService {
     });
   }
 
-  async postLike(listingId: string | number, userId: number) {
+  async postLike(listingId: number, userId: number) {
     const listing = await this.listing.findByPk(listingId, {
       attributes: ['id'],
     });
@@ -51,9 +51,9 @@ class LikeService {
     return { like, created };
   }
 
-  async deleteLike(listingId: string | number, userId: number) {
+  async deleteLike(listingId: number, userId: number) {
     const count = await this.like.destroy({ where: { listingId, userId } });
-    return { listingId: Number(listingId), deleted: count > 0 };
+    return { listingId, deleted: count > 0 };
   }
 }
 
