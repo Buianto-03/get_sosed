@@ -1,8 +1,16 @@
 import { Router } from 'express';
-import healthController = require('../controllers/healthController');
+import HealthController = require('../controllers/healthController');
 
-const router = Router();
+interface HealthRouterDeps {
+  healthController: HealthController;
+}
 
-router.get('/', healthController.getHealth);
+function createHealthRouter({ healthController }: HealthRouterDeps) {
+  const router = Router();
 
-export = router;
+  router.get('/', healthController.getHealth);
+
+  return router;
+}
+
+export = createHealthRouter;

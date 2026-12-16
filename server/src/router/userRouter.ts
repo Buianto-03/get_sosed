@@ -1,29 +1,46 @@
 import express = require('express');
-import verifyAccessToken = require('../middlewares/verifyAccessToken');
-import controller = require('../controllers/userController');
-import accountController = require('../controllers/accountController');
+import type createVerifyAccessToken = require('../middlewares/verifyAccessToken');
+import type createRateLimiters = require('../middlewares/rateLimit');
+import UserController = require('../controllers/userController');
+import AccountController = require('../controllers/accountController');
 import handleUpload = require('../middlewares/handleUpload');
-import rateLimit = require('../middlewares/rateLimit');
-const router = express.Router();
-// `/me/*` must stay ahead of the `/:userId` routes.
-router.patch(
-  '/me/password',
+
+interface UserRouterDeps {
+  userController: UserController;
+  accountController: AccountController;
+  verifyAccessToken: ReturnType<typeof createVerifyAccessToken>;
+  rateLimiters: ReturnType<typeof createRateLimiters>;
+}
+
+function createUserRouter({
+  userController,
+  accountController,
   verifyAccessToken,
-  rateLimit.accountSettings,
-  accountController.changePassword,
-);
-router.delete(
-  '/me',
-  verifyAccessToken,
-  rateLimit.accountSettings,
-  accountController.deleteAccount,
-);
-router.get('/:userId/summary', verifyAccessToken, controller.getSummary);
-router.get('/:userId', verifyAccessToken, controller.getReceiverUsers);
-router.patch(
-  '/:userId',
-  verifyAccessToken,
-  handleUpload('photo'),
-  controller.patchUser,
-);
-export = router;
+  rateLimiters,
+}: UserRouterDeps) {
+  const router = express.Router();
+  // `/me/*` must stay ahead of the `/:userId` routes.
+  router.patch(
+    '/me/password',
+    verifyAccessToken,
+    rateLimiters.accountSettings,
+    accountController.changePassword,
+  );
+  router.delete(
+    '/me',
+    verifyAccessToken,
+    rateLimiters.accountSettings,
+    accountController.deleteAccount,
+  );
+  router.get('/:userId/summary', verifyAccessToken, userController.getSummary);
+  router.get('/:userId', verifyAccessToken, userController.getReceiverUsers);
+  router.patch(
+    '/:userId',
+    verifyAccessToken,
+    handleUpload('photo'),
+    userController.patchUser,
+  );
+  return router;
+}
+
+export = createUserRouter;
