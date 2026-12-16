@@ -3,9 +3,11 @@ import fs = require('fs/promises');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
+import listingInput = require('../validation/listingInput');
 import PublishListingService = require('./publishListingService');
 import OwnUserService = require('./ownUserService');
 
+const { parseListingInput, parseRemovePhotoIds } = listingInput;
 const STATUSES = ['active', 'archived'];
 
 const invalid = (message: string) =>
@@ -37,30 +39,6 @@ class ListingManagementService {
       transaction,
     });
     return found?.Role?.name === 'Admin';
-  }
-
-  parseRemovePhotoIds(value: unknown): number[] {
-    if (value === undefined || value === null || value === '') {
-      return [];
-    }
-    let ids: unknown = value;
-    if (typeof value === 'string') {
-      try {
-        ids = JSON.parse(value);
-      } catch {
-        throw invalid('Invalid removePhotoIds');
-      }
-    }
-    if (
-      !Array.isArray(ids) ||
-      !ids.every(
-        (id: unknown): id is number =>
-          typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
-      )
-    ) {
-      throw invalid('Invalid removePhotoIds');
-    }
-    return [...new Set(ids)];
   }
 
   async lockListing(listingId: number, transaction: Transaction) {
@@ -113,8 +91,8 @@ class ListingManagementService {
       throw forbidden();
     }
 
-    const values = this.publishListingService.parseListing(body);
-    const removeIds = this.parseRemovePhotoIds(body.removePhotoIds);
+    const values = parseListingInput(body);
+    const removeIds = parseRemovePhotoIds(body.removePhotoIds);
     const newFiles = Array.isArray(files) ? files : [];
     if (newFiles.length > 10) {
       throw invalid('Add 1–10 photos');

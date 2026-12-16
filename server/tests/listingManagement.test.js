@@ -30,6 +30,9 @@ function load(file, dependencies, logs = []) {
       if (name === '../validation/pagination') {
         return require('../build/src/validation/pagination');
       }
+      if (name === '../validation/listingInput') {
+        return require('../build/src/validation/listingInput');
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },

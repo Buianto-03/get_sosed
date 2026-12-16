@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { parseResourceId } = require('../build/src/validation/ids');
 const { parsePageValue, encodeCursor, decodeCursor } = require('../build/src/validation/pagination');
+const { parseListingInput, parseRemovePhotoIds } = require('../build/src/validation/listingInput');
 
 test('parseResourceId accepts decimal ids within the PostgreSQL integer range', () => {
   assert.equal(parseResourceId('1'), 1);
@@ -32,5 +33,31 @@ test('decodeCursor reads encoded cursors and rejects malformed ones', () => {
   });
   for (const value of ['', '!', Buffer.from('{}').toString('base64url'), 1, undefined]) {
     assert.throws(() => decodeCursor(value), invalidPagination, String(value));
+  }
+});
+
+const invalidListing = (message) => ({ status: 400, code: 'INVALID_LISTING_DATA', message });
+
+test('parseListingInput trims text, converts numbers and deduplicates tags', () => {
+  const values = parseListingInput({
+    title: ' Room ', body: 'Description', city: 'City', address: 'Street',
+    price: '25000', square: '18', rooms: '2', floor: '3', tagIds: '[1,1,2]',
+  });
+  assert.equal(values.title, 'Room');
+  assert.equal(values.price, 25000);
+  assert.equal(values.district, null);
+  assert.equal(values.coordinates, null);
+  assert.deepEqual(values.tagIds, [1, 2]);
+  assert.throws(() => parseListingInput({}), invalidListing('Invalid title'));
+});
+
+test('parseRemovePhotoIds accepts empty values and id arrays and rejects the rest', () => {
+  for (const value of [undefined, null, '']) {
+    assert.deepEqual(parseRemovePhotoIds(value), []);
+  }
+  assert.deepEqual(parseRemovePhotoIds('[3,3,4]'), [3, 4]);
+  assert.deepEqual(parseRemovePhotoIds([5]), [5]);
+  for (const value of ['nope', '["1"]', [0], 7]) {
+    assert.throws(() => parseRemovePhotoIds(value), invalidListing('Invalid removePhotoIds'));
   }
 });
