@@ -1,10 +1,35 @@
 # Server refactor progress
 
-План: `docs/server-refactor-plan.md` (согласован 2026-12-16).
+План: `docs/archive/server-refactor-plan.md` (согласован 2026-12-16). Рефакторинг закрыт 2026-12-16.
+
+## 2026-12-16 — этап 7 (документация и финальная проверка) — рефакторинг закрыт
+
+Branch: `refactor/server-docs` — стек поверх `refactor/server-websocket` (PR #5–#10 ещё открыты).
+Исполнитель — main session (Opus), ревью — `reviewer` (Opus).
+
+### Done
+- `server/ARCH.md` сверен с кодом: composition root, `configs/env.ts`, `types/`, `utils/`, `container.ts` и `server.ts`, исключения для `ws/` и прямого `bcrypt` в `LoginService`/`SignupService`, проверка `query` в `getTagsBySearch`, удалённые `GET /api/listings` и `POST /api/listings/filters`, `closeRevokedSocket`.
+- `server/CLAUDE.md` «Key points»: контейнер, `asyncHandler` и три обработчика-исключения, правило ошибок 4xx/5xx, `validation/`, `FileChangeSet`, `ListingAccessPolicy`, WS-модули.
+- По ревью: `server/docs/README.md` (28 операций, единый формат ошибок и его исключения, 401 с пустым телом, 500 `SESSION_REFRESH_FAILED`, удалённые маршруты каталога), заголовок `openapi.yaml` (все исключения из `{code, message}`).
+- План и журнал перенесены в `docs/archive/`.
+
+### Checks
+- Сервер: `npm run typecheck` — OK; `npm test` — 262 pass / 0 fail (база этапа 0 — 206).
+- Клиент: `npm test` 440 pass (91 файл), `npm run lint` OK, `npm run build` OK.
+- Ревью суммарного diff `dev...HEAD` против `docs/error-shape-contract.md` и ARCH.md: critical/high нет; HTTP-ответы меняются только по строкам контракта; средние и низкие замечания — по документации, исправлены.
+- `prettier --check docs/openapi.yaml` падал и до этапа (не трогал форматирование файла).
+
+### Not run
+- Ручной прогон через UI клиента для этапов 1–6 (проверено на уровне HTTP/WS-скриптов).
+- `scripts/check-listing-collections.js` на scratch-БД.
+
+### Remaining
+- [ ] Влить PR #5–#10 и PR этапа 7 по порядку стека.
+- [ ] Не исправлялось (вне объёма рефакторинга): прямые вызовы `bcrypt` в `LoginService`/`SignupService` (описано в ARCH.md как исключение); nit'ы этапов 1, 3, 6 ниже.
 
 ## 2026-12-16 — этап 6 (разборка WebSocket)
 
-Branch: `refactor/server-websocket` — стек поверх `refactor/server-listings`; не запушено, PR не открыт.
+Branch: `refactor/server-websocket` — запушено, PR #10 в `dev` (содержит коммиты этапов 1–5).
 Исполнитель — `backend` (Opus), ревью — `reviewer` (Opus).
 
 ### Done
@@ -20,8 +45,8 @@ Branch: `refactor/server-websocket` — стек поверх `refactor/server-l
 - Чат в UI двух браузеров, включая автоматическое переподключение клиента после смены пароля.
 
 ### Remaining
-- [ ] Push и PR этапа 6 (база — `refactor/server-listings`).
-- [ ] Этап 7. Документация и финальная проверка.
+- [x] PR этапа 6 — #10.
+- [x] Этап 7. Документация и финальная проверка — см. запись выше.
 
 ## 2026-12-16 — этап 5 (репозиторий объявлений и политика доступа)
 
@@ -72,7 +97,7 @@ Branch: `refactor/server-files` — стек поверх `refactor/server-valid
 
 ### Remaining
 - [x] PR этапа 4 — #8 (база — ветка этапа 3).
-- [ ] Этап 5: `PublishListingService` получает и `PhotoStorage` (нужен для `listingDirectory`), в сигнатуре из п. 5.3 плана его нет.
+- [x] Этап 5: `PublishListingService` получает и `PhotoStorage` (нужен для `listingDirectory`), в сигнатуре из п. 5.3 плана его нет.
 
 ## 2026-12-16 — этап 3 (слой валидации входа)
 
@@ -160,7 +185,7 @@ Branch: `refactor/server-composition-root` (от `dev` at `d93b09b`), после
 
 ### Remaining
 - [x] PR этапа 1 в `dev` — #5.
-- [ ] Отложено на этап 7: `server/CLAUDE.md` всё ещё говорит «export the instance with `export =`»; `server/ARCH.md` (строка о том, что `ws/connection.ts` подписывается на отзыв сессий — теперь это делает `src/container.ts`).
+- [x] Сделано на этапе 7: `server/CLAUDE.md` всё ещё говорит «export the instance with `export =`»; `server/ARCH.md` (строка о том, что `ws/connection.ts` подписывается на отзыв сессий — теперь это делает `src/container.ts`).
 - [ ] Nit ревью (не исправлялся, план предписывает `import X = require`): под `tsx` (`npm run dev`) импорты, используемые только в типах, остаются рантайм-`require`; циклов нет, поведение не меняется.
 
 ## 2026-12-16 — этап 0 (базовая линия)
@@ -183,4 +208,4 @@ Branch: `dev` at `a89d640`; uncommitted: только этот журнал. К�
 - [x] Этап 4. Изображения и файлы — см. запись выше.
 - [x] Этап 5. Объявления: репозиторий, фильтры, политика доступа — см. запись выше.
 - [x] Этап 6. WebSocket: разборка `connection.ts` — см. запись выше.
-- [ ] Этап 7. Документация и финальная проверка.
+- [x] Этап 7. Документация и финальная проверка — см. запись выше.
