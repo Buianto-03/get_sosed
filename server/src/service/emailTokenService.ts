@@ -4,8 +4,6 @@ import crypto = require('crypto');
 
 import db = require('../../db/models');
 
-const { EmailToken } = db;
-
 type EmailTokenPurpose = 'verify' | 'reset';
 
 const tokenTtlMs: Record<EmailTokenPurpose, number> = {
@@ -90,4 +88,4 @@ class EmailTokenService {
   }
 }
 
-export = new EmailTokenService(EmailToken, crypto);
+export = EmailTokenService;

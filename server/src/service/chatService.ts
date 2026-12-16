@@ -1,8 +1,6 @@
 import { Op } from 'sequelize';
 import db = require('../../db/models');
 
-const { Chat, User, UserProfile } = db;
-
 const DEFAULT_HISTORY_PAGE_SIZE = 50;
 const MAX_HISTORY_PAGE_SIZE = 100;
 
@@ -110,4 +108,4 @@ class ChatService {
   }
 }
 
-export = new ChatService(Chat, User, UserProfile);
+export = ChatService;

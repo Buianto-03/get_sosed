@@ -5,9 +5,7 @@ import sharp = require('sharp');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
-import ownUserServiceInstance = require('./ownUserService');
-
-const { sequelize, User, UserProfile } = db;
+import OwnUserService = require('./ownUserService');
 
 const invalid = () =>
   new AppError(400, 'INVALID_PROFILE_DATA', 'Invalid profile data');
@@ -17,7 +15,7 @@ class ProfileService {
     private readonly sequelize: typeof db.sequelize,
     private readonly user: typeof db.User,
     private readonly userProfile: typeof db.UserProfile,
-    private readonly ownUserService: typeof ownUserServiceInstance,
+    private readonly ownUserService: OwnUserService,
   ) {}
 
   parseProfile(body: Record<string, unknown>) {
@@ -228,9 +226,4 @@ class ProfileService {
   }
 }
 
-export = new ProfileService(
-  sequelize,
-  User,
-  UserProfile,
-  ownUserServiceInstance,
-);
+export = ProfileService;

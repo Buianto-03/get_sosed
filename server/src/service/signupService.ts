@@ -6,11 +6,9 @@ import sharp = require('sharp');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
-import ownUserServiceInstance = require('./ownUserService');
-import passwordServiceInstance = require('./passwordService');
-import emailAuthServiceInstance = require('./emailAuthService');
-
-const { sequelize, User, UserProfile } = db;
+import OwnUserService = require('./ownUserService');
+import PasswordService = require('./passwordService');
+import EmailAuthService = require('./emailAuthService');
 
 interface SignupInput {
   name: unknown;
@@ -29,9 +27,9 @@ class SignupService {
     private readonly sequelize: typeof db.sequelize,
     private readonly user: typeof db.User,
     private readonly userProfile: typeof db.UserProfile,
-    private readonly ownUserService: typeof ownUserServiceInstance,
-    private readonly passwordService: typeof passwordServiceInstance,
-    private readonly emailAuthService: typeof emailAuthServiceInstance,
+    private readonly ownUserService: OwnUserService,
+    private readonly passwordService: PasswordService,
+    private readonly emailAuthService: EmailAuthService,
   ) {}
 
   isValidName(name: unknown): name is string {
@@ -189,11 +187,4 @@ class SignupService {
   }
 }
 
-export = new SignupService(
-  sequelize,
-  User,
-  UserProfile,
-  ownUserServiceInstance,
-  passwordServiceInstance,
-  emailAuthServiceInstance,
-);
+export = SignupService;

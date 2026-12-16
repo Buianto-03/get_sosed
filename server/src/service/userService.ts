@@ -1,8 +1,6 @@
 import Sequelize = require('sequelize');
 import db = require('../../db/models');
 
-const { User, UserProfile, Chat } = db;
-
 function selectLatestConversations(chats: InstanceType<typeof db.Chat>[]) {
   const seen = new Set<string>();
   return chats.filter((chat) => {
@@ -54,6 +52,4 @@ class UserService {
   }
 }
 
-const userService = new UserService(User, UserProfile, Chat);
-
-export = userService;
+export = UserService;
