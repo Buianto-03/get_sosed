@@ -43,7 +43,7 @@ function createPublishService() {
     sequelize: {},
   });
   return new PublishListingService(
-    undefined, undefined, undefined, undefined, undefined, new ListingPhotoService(),
+    undefined, undefined, undefined, undefined, new ListingPhotoService(),
   );
 }
 

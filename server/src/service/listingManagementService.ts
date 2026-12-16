@@ -3,7 +3,7 @@ import type { Transaction } from 'sequelize';
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 import listingInput = require('../validation/listingInput');
-import PublishListingService = require('./publishListingService');
+import ListingRepository = require('../repositories/listingRepository');
 import ListingAccessPolicy = require('./listingAccessPolicy');
 import ListingPhotoService = require('./listingPhotoService');
 import PhotoStorage = require('./photoStorage');
@@ -20,22 +20,18 @@ const notFound = () =>
 class ListingManagementService {
   constructor(
     private readonly sequelize: typeof db.sequelize,
-    private readonly listing: typeof db.Listing,
+    private readonly listingRepository: ListingRepository,
     private readonly location: typeof db.Location,
     private readonly listingTags: typeof db.ListingTags,
     private readonly listingPhoto: typeof db.ListingPhoto,
     private readonly like: typeof db.Like,
-    private readonly publishListingService: PublishListingService,
     private readonly listingPhotoService: ListingPhotoService,
     private readonly photoStorage: PhotoStorage,
     private readonly listingAccessPolicy: ListingAccessPolicy,
   ) {}
 
   async lockListing(listingId: number, transaction: Transaction) {
-    const found = await this.listing.findByPk(listingId, {
-      transaction,
-      lock: transaction.LOCK.UPDATE,
-    });
+    const found = await this.listingRepository.lockById(listingId, transaction);
     if (!found) {
       throw notFound();
     }
@@ -48,9 +44,7 @@ class ListingManagementService {
     body: Record<string, unknown>,
     files: Express.Multer.File[] | undefined,
   ) {
-    const existing = await this.listing.findByPk(listingId, {
-      attributes: ['id', 'userId'],
-    });
+    const existing = await this.listingRepository.findOwnerById(listingId);
     if (!existing) {
       throw notFound();
     }
@@ -71,10 +65,13 @@ class ListingManagementService {
       result = await this.sequelize.transaction(async (transaction) => {
         const row = await this.lockListing(listingId, transaction);
         this.listingAccessPolicy.assertOwner(row, actorId);
-        await this.publishListingService.validateTagIds(
+        const tagCount = await this.listingRepository.countExistingTags(
           values.tagIds,
           transaction,
         );
+        if (tagCount !== values.tagIds.length) {
+          throw invalid('Unknown tag ID');
+        }
         const photos = await this.listingPhoto.findAll({
           where: { listingId },
           transaction,
@@ -137,10 +134,7 @@ class ListingManagementService {
             changes,
           );
         }
-        return this.publishListingService.getPublishedListing(
-          listingId,
-          transaction,
-        );
+        return this.listingRepository.findReadById(listingId, transaction);
       });
     } catch (error) {
       await changes.rollback();

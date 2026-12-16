@@ -159,13 +159,11 @@ function createContainer(config: AppConfig) {
   const listingService = new ListingService(listingRepository);
   const publishListingService = new PublishListingService(
     sequelize,
-    Listing,
+    listingRepository,
     Location,
-    Tags,
     ListingTags,
     listingPhotoService,
     photoStorage,
-    listingRepository,
   );
   const roleService = new RoleService(User, Role);
   const listingAccessPolicy = new ListingAccessPolicy(
@@ -174,12 +172,11 @@ function createContainer(config: AppConfig) {
   );
   const listingManagementService = new ListingManagementService(
     sequelize,
-    Listing,
+    listingRepository,
     Location,
     ListingTags,
     ListingPhoto,
     Like,
-    publishListingService,
     listingPhotoService,
     photoStorage,
     listingAccessPolicy,

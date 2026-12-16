@@ -1,6 +1,7 @@
 import Sequelize = require('sequelize');
 import type {
   Attributes,
+  CreationAttributes,
   IncludeOptions,
   Transaction,
   WhereAttributeHash,
@@ -49,6 +50,18 @@ class ListingRepository {
         required: false,
       },
     ];
+  }
+
+  create(
+    values: CreationAttributes<InstanceType<typeof db.Listing>>,
+    transaction: Transaction,
+  ) {
+    return this.listing.create(values, { transaction });
+  }
+
+  // Unlocked read of the owner, for checks before a transaction starts.
+  findOwnerById(id: number) {
+    return this.listing.findByPk(id, { attributes: ['id', 'userId'] });
   }
 
   findReadById(id: number, transaction?: Transaction) {

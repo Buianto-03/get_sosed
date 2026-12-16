@@ -159,12 +159,12 @@ test('container creates every service once in dependency order with the original
   ]);
   assert.deepEqual(args('listingService'), [instance('listingRepository')]);
   assert.deepEqual(args('publishListingService'), [
-    db.sequelize, db.Listing, db.Location, db.Tags, db.ListingTags,
-    instance('listingPhotoService'), instance('photoStorage'), instance('listingRepository'),
+    db.sequelize, instance('listingRepository'), db.Location, db.ListingTags,
+    instance('listingPhotoService'), instance('photoStorage'),
   ]);
   assert.deepEqual(args('listingManagementService'), [
-    db.sequelize, db.Listing, db.Location, db.ListingTags, db.ListingPhoto, db.Like,
-    instance('publishListingService'), instance('listingPhotoService'),
+    db.sequelize, instance('listingRepository'), db.Location, db.ListingTags,
+    db.ListingPhoto, db.Like, instance('listingPhotoService'),
     instance('photoStorage'), instance('listingAccessPolicy'),
   ]);
   assert.deepEqual(args('roleService'), [db.User, db.Role]);

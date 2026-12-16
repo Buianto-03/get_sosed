@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
+const { Op } = require('sequelize');
 const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils.cjs');
 const ListingPhotoService = require('../build/src/service/listingPhotoService');
 const RoleService = require('../build/src/service/roleService');
@@ -140,24 +141,20 @@ function setup(options = {}) {
     photoStorage,
     new ImageProcessor(() => ({ webp: () => ({ toBuffer: async () => Buffer.from('i') }) })),
   );
-  const publish = load('../build/src/service/publishListingService.js', {
-    sequelize: require('sequelize'),
-  });
-  const publishService = new publish(
-    sequelize, listing, location, {}, listingTags, listingPhotoService,
-    photoStorage, new ListingRepository(listing),
-  );
-  publishService.validateTagIds = async () => {};
-  publishService.getPublishedListing = async (id) => ({ id, photos: [] });
+  // Every requested tag exists.
+  const tags = {
+    findAll: async (query) => query.where.id[Op.in].map((id) => ({ id })),
+  };
+  const listingRepository = new ListingRepository(listing, location, tags, user, like, listingPhoto);
   const exported = load('../build/src/service/listingManagementService.js', {}, logs);
   const verified = { value: options.verified ?? true };
   const roleService = new RoleService(user, {});
   const service = new exported(
-    sequelize, listing, location, listingTags, listingPhoto,
-    like, publishService, listingPhotoService, photoStorage,
+    sequelize, listingRepository, location, listingTags, listingPhoto,
+    like, listingPhotoService, photoStorage,
     new ListingAccessPolicy(roleService, { isEmailVerified: async () => verified.value }),
   );
-  return { service, roleService, events, logs, removed, written, committedAtRemove, state, verified };
+  return { service, roleService, listing, events, logs, removed, written, committedAtRemove, state, verified };
 }
 
 const rejectsWith = (promise, status, code) =>
@@ -197,7 +194,7 @@ test('delete winning the row lock makes a concurrent edit return 404 and rolls b
   const original = env.state.listing;
   let calls = 0;
   // The edit passes the unlocked pre-check, then the row is gone when it takes the lock.
-  env.service.listing.findByPk = async () => {
+  env.listing.findByPk = async () => {
     calls += 1;
     return calls === 1 ? original : null;
   };

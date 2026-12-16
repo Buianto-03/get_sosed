@@ -124,7 +124,7 @@ function publication(options = {}) {
       },
     },
   };
-  const listingRepository = new ListingRepository(db.Listing);
+  const listingRepository = new ListingRepository(db.Listing, {}, db.Tags);
   listingRepository.readIncludes = () => readIncludes;
   const imageProcessor = new ImageProcessor(() => ({
       webp: () => ({
@@ -168,18 +168,14 @@ function publication(options = {}) {
         }
       },
   });
-  const exported = load('../build/src/service/publishListingService.js', {
-    sequelize: Sequelize,
-  }, { console: { error: (...args) => logs.push(args) } });
+  const exported = load('../build/src/service/publishListingService.js', {}, { console: { error: (...args) => logs.push(args) } });
   const service = new exported(
     db.sequelize,
-    db.Listing,
+    listingRepository,
     db.Location,
-    db.Tags,
     db.ListingTags,
     new ListingPhotoService(db.ListingPhoto, photoStorage, imageProcessor),
     photoStorage,
-    listingRepository,
   );
   return { service, rows, images, sideEffects, locations, tagBatches, files, logs };
 }
