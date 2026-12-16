@@ -1,11 +1,11 @@
 import type { NextFunction, Request } from 'express';
 import type { AuthResponse } from '../types/auth';
-import ownUserServiceInstance = require('../service/ownUserService');
+import OwnUserService = require('../service/ownUserService');
 
 // Must run after verifyAccessToken. Reads the current state from the database
 // so a freshly verified user does not need a new access token.
 function createRequireVerifiedEmail(
-  ownUserService: Pick<typeof ownUserServiceInstance, 'isEmailVerified'>,
+  ownUserService: Pick<OwnUserService, 'isEmailVerified'>,
 ) {
   return async (req: Request, res: AuthResponse, next: NextFunction) => {
     try {
@@ -28,9 +28,4 @@ function createRequireVerifiedEmail(
   };
 }
 
-const requireVerifiedEmail = Object.assign(
-  createRequireVerifiedEmail(ownUserServiceInstance),
-  { createRequireVerifiedEmail },
-);
-
-export = requireVerifiedEmail;
+export = createRequireVerifiedEmail;
