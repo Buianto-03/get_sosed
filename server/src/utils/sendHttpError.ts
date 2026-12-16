@@ -19,9 +19,7 @@ function sendHttpError(
     return;
   }
   if (error instanceof AppError && error.status >= 400 && error.status < 500) {
-    res
-      .status(error.status)
-      .json({ code: error.code, message: error.message });
+    res.status(error.status).json({ code: error.code, message: error.message });
     return;
   }
   console.error(fallback.log, error);

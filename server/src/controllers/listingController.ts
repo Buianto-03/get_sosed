@@ -176,11 +176,7 @@ class ListingController {
     async (req: Request, res: Response) => {
       const query = req.query.query ?? '';
       if (typeof query !== 'string') {
-        throw new AppError(
-          400,
-          'INVALID_TAG_QUERY',
-          'Query must be a string',
-        );
+        throw new AppError(400, 'INVALID_TAG_QUERY', 'Query must be a string');
       }
       const tags = await this.listingService.getTagsLikeStr(query.trim());
       res.status(200).json(tags);
