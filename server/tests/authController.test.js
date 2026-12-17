@@ -239,7 +239,9 @@ test('login distinguishes invalid credentials from internal failures without lea
     assert.ok(expected || !JSON.stringify(res.body).includes(failure.message));
     assert.deepEqual(res.cookies, []);
     assert.equal(logs.length, expected ? 0 : 1);
-    if (!expected) {assert.equal(logs[0][1], failure);}
+    if (!expected) {
+      assert.equal(logs[0][1], failure);
+    }
   }
 });
 

@@ -22,8 +22,9 @@ async function run() {
     const headers = person
       ? { Authorization: `Bearer ${person.token}`, Cookie: person.cookie }
       : {};
-    if (data && !(data instanceof FormData))
-      {headers['Content-Type'] = 'application/json';}
+    if (data && !(data instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+    }
     const response = await fetch(origin + path, {
       method,
       headers,
@@ -76,8 +77,9 @@ async function run() {
       'Питомцы разрешены',
       'Тихие вечера',
       'С рабочим местом',
-    ])
-      {assert.ok(tags.some((tag) => tag.name === name));}
+    ]) {
+      assert.ok(tags.some((tag) => tag.name === name));
+    }
     const people = [];
     for (let i = 0; i < 2; i += 1) {
       const email = `redesign-smoke-${Date.now()}-${i}@example.invalid`;
@@ -194,12 +196,13 @@ async function run() {
     await request('/api/listings', 'POST', bad, a, 400);
     assert.equal(await db.Listing.count({ where: { userId: a.id } }), before);
     const publication = form(fields);
-    for (const name of ['main.png', 'second.png'])
-      {publication.append(
+    for (const name of ['main.png', 'second.png']) {
+      publication.append(
         'files',
         new Blob([image], { type: 'image/png' }),
         name,
-      );}
+      );
+    }
     const listing = (await request('/api/listings', 'POST', publication, a, 201))
       .data;
     saved.listings.push(listing.id);
@@ -317,7 +320,13 @@ async function run() {
     sockets.forEach((socket) => socket.close());
     await new Promise((resolve) => app.close(resolve));
     await db.sequelize.close();
-    if (saved.users.length && process.env.KEEP_REDESIGN_SMOKE !== '1') {execFileSync(process.execPath, [path.join(__dirname, 'redesign-cleanup.cjs')], { cwd: path.resolve(__dirname, '..'), stdio: 'inherit' });}
+    if (saved.users.length && process.env.KEEP_REDESIGN_SMOKE !== '1') {
+      execFileSync(
+        process.execPath,
+        [path.join(__dirname, 'redesign-cleanup.cjs')],
+        { cwd: path.resolve(__dirname, '..'), stdio: 'inherit' },
+      );
+    }
   }
 }
 run().catch((error) => {

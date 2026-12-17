@@ -121,7 +121,7 @@ class ListingController {
         .status(201)
         .json(
           await this.publishListingService.publishListing(
-            req.body,
+            req.body ?? {},
             files,
             res.locals.user.id,
           ),

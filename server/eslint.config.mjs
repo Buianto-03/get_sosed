@@ -55,7 +55,7 @@ export default tseslint.config(
         'error',
         {
           prefer: 'type-imports',
-          fixStyle: 'inline-type-imports',
+          fixStyle: 'separate-type-imports',
           // Models and auth types use `typeof import('...')` for CommonJS types.
           disallowTypeAnnotations: false,
         },

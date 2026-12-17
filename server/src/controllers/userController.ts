@@ -58,7 +58,7 @@ class UserController {
       res.json(
         await this.profileService.editProfile(
           res.locals.user.id,
-          req.body,
+          req.body ?? {},
           req.file,
         ),
       );

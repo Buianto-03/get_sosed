@@ -53,7 +53,7 @@ class AuthController {
     async (req: ApiRequest, res: Response) => {
       const { accessToken, refreshToken, user } =
         await this.sessionService.startSession(
-          await this.signupService.signup(req.body, req.file),
+          await this.signupService.signup(req.body ?? {}, req.file),
         );
       res
         .cookie('refreshToken', refreshToken, cookiesConfig)

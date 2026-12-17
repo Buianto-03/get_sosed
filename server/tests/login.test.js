@@ -22,18 +22,22 @@ function createOwnUserService(user, userProfile, role) {
   return new exported(user, userProfile, role);
 }
 
-function setup({ found = true, matches = true, failure, roleName = 'User' } = {}) {
+function setup({ found = true, matches = true, failure, roleName = 'User', hashpass = 'secret-hash' } = {}) {
   const calls = [];
   const userProfile = {};
   const role = {};
   const user = { findOne: async (query) => {
     calls.push(['findOne', query]);
-    if (failure) {throw failure;}
-    if (!found) {return null;}
+    if (failure) {
+      throw failure;
+    }
+    if (!found) {
+      return null;
+    }
     const values = {
       id: 7, name: 'Anna', email: 'anna@example.invalid', roleId: 1,
       emailVerifiedAt: new Date('2026-12-01T10:00:00.000Z'),
-      hashpass: 'secret-hash', internalFlag: true,
+      hashpass, internalFlag: true,
     };
     const profileInclude = query.include.find((item) => item.model === userProfile);
     const roleInclude = query.include.find((item) => item.model === role);
@@ -118,4 +122,14 @@ test('unexpected database errors preserve the original error for controller logg
   const failure = new Error('database unavailable');
   const { service } = setup({ failure });
   await assert.rejects(service.login(body), (error) => error === failure);
+});
+
+test('a user without a password hash fails as a server error without checking the password', async () => {
+  const { service, calls } = setup({ hashpass: null });
+  await assert.rejects(service.login(body), (error) => {
+    assert.equal(error.message, 'User password hash is missing');
+    assert.equal(error.status, undefined);
+    return true;
+  });
+  assert.equal(calls.some(([name]) => name === 'compare'), false);
 });
