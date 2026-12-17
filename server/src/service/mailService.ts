@@ -79,7 +79,7 @@ class MailService {
         this.env;
       const secure = SMTP_SECURE === 'true';
       this.transport = this.createTransport({
-        host: SMTP_HOST as string,
+        host: SMTP_HOST,
         port: SMTP_PORT ? Number(SMTP_PORT) : undefined,
         secure,
         // Never send credentials over a connection that was not upgraded:

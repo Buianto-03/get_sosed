@@ -19,7 +19,7 @@ function createVerifyAccessToken(accessTokenSecret: string) {
       res.locals.user = getTokenUser(payload);
 
       next();
-    } catch (error) {
+    } catch {
       // The client (client/src/shared/api/client.ts) refreshes the access
       // token only on a 403 without `code`: keep this plain-text response.
       console.log('Invalid access token');

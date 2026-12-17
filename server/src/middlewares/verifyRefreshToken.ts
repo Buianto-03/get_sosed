@@ -12,7 +12,7 @@ function createVerifyRefreshToken(refreshTokenSecret: string) {
     next: NextFunction,
   ) {
     try {
-      const { refreshToken } = req.cookies;
+      const { refreshToken } = req.cookies as Record<string, string>;
       const payload = jwt.verify(refreshToken, refreshTokenSecret);
 
       res.locals.user = getTokenUser(payload);

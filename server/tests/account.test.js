@@ -48,7 +48,7 @@ function createEnv({ password = 'oldpassword1', failAt, listings = [{ id: 11 }, 
   const revocations = [];
   const removed = [];
   const userRow = { id: 7, hashpass: `hash:${password}`, tokenVersion: 0, emailVerifiedAt: null };
-  let committedRows = { users: [userRow] };
+  const committedRows = { users: [userRow] };
   const transaction = {
     LOCK: { UPDATE: 'UPDATE' },
     afterCommit: (hook) => transaction.hooks.push(hook),

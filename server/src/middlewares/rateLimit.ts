@@ -34,7 +34,7 @@ function createLimiter(
 }
 
 function forgotEmailKey(req: Request) {
-  const email: unknown = req.body?.email;
+  const email = (req.body as { email?: unknown } | undefined)?.email;
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
 

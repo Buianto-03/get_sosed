@@ -6,7 +6,7 @@ const photos = [];
 
 for (let i = 1; i < 26; i++) {
   const dirPath = path.resolve(__dirname, `../../public/images/users/user-${i}`);
-  
+
   if (fs.existsSync(dirPath)) {
     const dir = fs.readdirSync(dirPath);
 
@@ -46,5 +46,5 @@ module.exports = {
      * Example:
      * await queryInterface.bulkDelete('People', null, {});
      */
-  }
+  },
 };

@@ -61,10 +61,14 @@ function parseListingInput(body: Record<string, unknown>): ListingValues {
   const rooms = parsePositiveInteger(body.rooms, 'rooms');
   const floor = parsePositiveInteger(body.floor, 'floor');
 
+  const rawTagIds = body.tagIds ?? '[]';
+  if (typeof rawTagIds !== 'string') {
+    throw invalid('Invalid tagIds');
+  }
   let tagIds: unknown;
 
   try {
-    tagIds = JSON.parse(String(body.tagIds ?? '[]'));
+    tagIds = JSON.parse(rawTagIds);
   } catch {
     throw invalid('Invalid tagIds');
   }

@@ -80,7 +80,7 @@ class ProfileService {
         throw invalid();
       }
 
-      values.habits = [...new Set(habits.map((item) => item.trim()))];
+      values.habits = [...new Set(habits.map((item: string) => item.trim()))];
     }
     if (
       body.removePhoto !== undefined &&

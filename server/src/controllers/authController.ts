@@ -1,5 +1,6 @@
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import type { AuthResponse } from '../types/auth';
+import type { ApiRequest } from '../types/http';
 import asyncHandler = require('../utils/asyncHandler');
 
 import SignupService = require('../service/signupService');
@@ -19,7 +20,7 @@ class AuthController {
   // LoginService throws only 401 INVALID_CREDENTIALS as a 4xx error, which the
   // shared handler sends as is.
   login = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const login = await this.loginService.login(req.body);
       const { accessToken, refreshToken, user } =
         await this.sessionService.startSession(
@@ -37,7 +38,7 @@ class AuthController {
     },
   );
 
-  logout = (req: Request, res: Response) => {
+  logout = (req: ApiRequest, res: Response) => {
     try {
       res.clearCookie('refreshToken').sendStatus(200);
     } catch (error) {
@@ -49,10 +50,10 @@ class AuthController {
   };
 
   signup = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const { accessToken, refreshToken, user } =
         await this.sessionService.startSession(
-          await this.signupService.signup(req.body, req.file),
+          await this.signupService.signup(req.body ?? {}, req.file),
         );
       res
         .cookie('refreshToken', refreshToken, cookiesConfig)
@@ -66,7 +67,7 @@ class AuthController {
   );
 
   verifyEmail = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const result = await this.emailAuthService.verifyEmail(req.body?.token);
       res.status(200).json(result);
     },
@@ -78,7 +79,7 @@ class AuthController {
   );
 
   resendVerification = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const result = await this.emailAuthService.resendVerification(
         res.locals.user.id,
       );
@@ -92,7 +93,7 @@ class AuthController {
   );
 
   forgotPassword = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const result = await this.emailAuthService.forgotPassword(
         req.body?.email,
       );
@@ -106,7 +107,7 @@ class AuthController {
   );
 
   resetPassword = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       await this.emailAuthService.resetPassword(
         req.body?.token,
         req.body?.password,

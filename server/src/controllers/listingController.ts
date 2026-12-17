@@ -1,5 +1,6 @@
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import type { AuthResponse } from '../types/auth';
+import type { ApiRequest } from '../types/http';
 import AppError = require('../utils/appError');
 import asyncHandler = require('../utils/asyncHandler');
 import ids = require('../validation/ids');
@@ -27,7 +28,7 @@ class ListingController {
   ) {}
 
   updateListing = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const listingId = requireListingId(req.params.listingId);
       const files = Array.isArray(req.files) ? req.files : undefined;
       res
@@ -49,7 +50,7 @@ class ListingController {
   );
 
   updateListingStatus = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const listingId = requireListingId(req.params.listingId);
       res
         .status(200)
@@ -69,7 +70,7 @@ class ListingController {
   );
 
   deleteListing = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const listingId = requireListingId(req.params.listingId);
       await this.listingManagementService.deleteListing(
         listingId,
@@ -85,7 +86,7 @@ class ListingController {
   );
 
   getListingById = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const listingId = requireListingId(req.params.listingId);
       const listing = await this.listingService.getListingById(listingId);
       if (!listing) {
@@ -101,7 +102,7 @@ class ListingController {
   );
 
   getMine = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       res.json(
         await this.listingService.getMine(res.locals.user.id, req.query),
       );
@@ -114,13 +115,13 @@ class ListingController {
   );
 
   createListing = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const files = Array.isArray(req.files) ? req.files : undefined;
       res
         .status(201)
         .json(
           await this.publishListingService.publishListing(
-            req.body,
+            req.body ?? {},
             files,
             res.locals.user.id,
           ),
@@ -134,7 +135,7 @@ class ListingController {
   );
 
   getFilteredListingsPage = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const page = await this.listingService.getFilteredListingsPage(
         req.body || {},
         req.query,
@@ -149,7 +150,7 @@ class ListingController {
   );
 
   getFreshListings = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const listings = await this.listingService.getFreshListings(req.query);
       res.status(200).json(listings);
     },
@@ -161,7 +162,7 @@ class ListingController {
   );
 
   getTagsBySearch = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const query = req.query.query ?? '';
       if (typeof query !== 'string') {
         throw new AppError(400, 'INVALID_TAG_QUERY', 'Query must be a string');
@@ -177,7 +178,7 @@ class ListingController {
   );
 
   likedListingsHandler = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const { id } = res.locals.user;
       const likedListings = await this.listingService.likedListings(id);
       res.status(200).json(likedListings);
@@ -190,7 +191,7 @@ class ListingController {
   );
 
   getTopListingsByLikes = asyncHandler(
-    async (req: Request, res: Response) => {
+    async (req: ApiRequest, res: Response) => {
       const topListings = await this.listingService.getTopListingsByLikes();
       res.status(200).json(topListings);
     },

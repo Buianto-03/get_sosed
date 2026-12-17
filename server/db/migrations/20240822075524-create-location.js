@@ -7,42 +7,42 @@ module.exports = {
         allowNull: false,
         autoIncrement: true,
         primaryKey: true,
-        type: Sequelize.INTEGER
+        type: Sequelize.INTEGER,
       },
       city: {
-        type: Sequelize.STRING
+        type: Sequelize.STRING,
       },
       district: {
-        type: Sequelize.STRING
+        type: Sequelize.STRING,
       },
       address: {
-        type: Sequelize.STRING
+        type: Sequelize.STRING,
       },
       metro: {
-        type: Sequelize.STRING
+        type: Sequelize.STRING,
       },
       coordinates: {
-        type: Sequelize.STRING
+        type: Sequelize.STRING,
       },
       listingId: {
         type: Sequelize.INTEGER,
         references: {
           model: 'Listings',
-          key: 'id'
+          key: 'id',
         },
         onDelete: 'CASCADE',
       },
       createdAt: {
         allowNull: false,
-        type: Sequelize.DATE
+        type: Sequelize.DATE,
       },
       updatedAt: {
         allowNull: false,
-        type: Sequelize.DATE
-      }
+        type: Sequelize.DATE,
+      },
     });
   },
   async down(queryInterface, Sequelize) {
     await queryInterface.dropTable('Locations');
-  }
+  },
 };

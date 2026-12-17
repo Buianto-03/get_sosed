@@ -85,7 +85,7 @@ class OwnUserService {
     if (!found) {
       return null;
     }
-    return this.toOwnUser(found.get({ plain: true }) as OwnUserSource);
+    return this.toOwnUser(found.get({ plain: true }));
   }
 
   async isEmailVerified(id: number) {

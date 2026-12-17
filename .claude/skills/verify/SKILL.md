@@ -14,7 +14,8 @@ description: Run the full required checks for the packages changed on this branc
    - **client**: `cd client && npm test`, `npm run lint` (includes FSD
      boundaries), `npm run build`. If routes, lazy imports or dependencies
      changed, also `npm run check:bundle` after the build.
-   - **server**: `cd server && npm run typecheck`, `npm test` (builds first).
+   - **server**: `cd server && npm run typecheck`, `npm run lint`, `npm test`
+     (builds first).
      If routes, validation, statuses or response shapes changed, confirm
      `server/docs/openapi.yaml` was updated in the same diff.
    Client and server checks are independent: run them in parallel (two Bash

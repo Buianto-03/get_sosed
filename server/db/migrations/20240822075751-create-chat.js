@@ -27,7 +27,7 @@ module.exports = {
       },
       message: {
         type: Sequelize.TEXT,
-        allowNull: false
+        allowNull: false,
       },
       createdAt: {
         allowNull: false,

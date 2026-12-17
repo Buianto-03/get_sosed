@@ -70,6 +70,7 @@ For dependency injection, transactions, and error handling, see [ARCH.md](ARCH.m
 | Command from `server/` | What it does |
 | --- | --- |
 | `npm run typecheck` | Checks TypeScript types without writing files. |
+| `npm run lint` | Runs ESLint (type-aware for TypeScript) on the server; `npm run lint:fix` applies safe fixes. |
 | `npm test` | Builds the server and runs `tests/*.test.js` with the Node.js test runner. |
 | `npm run build` | Compiles TypeScript to `build/`. |
 | `npm start` | Runs the compiled `build/src/server.js` with `NODE_ENV=production`. Run `npm run build` first. |

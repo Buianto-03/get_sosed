@@ -22,18 +22,22 @@ function createOwnUserService(user, userProfile, role) {
   return new exported(user, userProfile, role);
 }
 
-function setup({ found = true, matches = true, failure, roleName = 'User' } = {}) {
+function setup({ found = true, matches = true, failure, roleName = 'User', hashpass = 'secret-hash' } = {}) {
   const calls = [];
   const userProfile = {};
   const role = {};
   const user = { findOne: async (query) => {
     calls.push(['findOne', query]);
-    if (failure) throw failure;
-    if (!found) return null;
+    if (failure) {
+      throw failure;
+    }
+    if (!found) {
+      return null;
+    }
     const values = {
       id: 7, name: 'Anna', email: 'anna@example.invalid', roleId: 1,
       emailVerifiedAt: new Date('2026-12-01T10:00:00.000Z'),
-      hashpass: 'secret-hash', internalFlag: true,
+      hashpass, internalFlag: true,
     };
     const profileInclude = query.include.find((item) => item.model === userProfile);
     const roleInclude = query.include.find((item) => item.model === role);
@@ -47,11 +51,12 @@ function setup({ found = true, matches = true, failure, roleName = 'User' } = {}
       }),
     };
   } };
-  const exported = loadModule('../build/src/service/loginService.js', {
-    bcrypt: { compare: async (...args) => { calls.push(['compare', ...args]); return matches; } },
-  });
+  const exported = loadModule('../build/src/service/loginService.js', {});
+  const PasswordService = loadModule('../build/src/service/passwordService.js', {});
+  const bcrypt = { compare: async (...args) => { calls.push(['compare', ...args]); return matches; } };
+  const passwordService = new PasswordService(user, bcrypt, {});
   const ownUserService = createOwnUserService(user, userProfile, role);
-  return { service: new exported(user, ownUserService), calls, userProfile };
+  return { service: new exported(user, ownUserService, passwordService), calls, userProfile };
 }
 const body = { email: 'anna@example.invalid', password: 'password1' };
 
@@ -117,4 +122,14 @@ test('unexpected database errors preserve the original error for controller logg
   const failure = new Error('database unavailable');
   const { service } = setup({ failure });
   await assert.rejects(service.login(body), (error) => error === failure);
+});
+
+test('a user without a password hash fails as a server error without checking the password', async () => {
+  const { service, calls } = setup({ hashpass: null });
+  await assert.rejects(service.login(body), (error) => {
+    assert.equal(error.message, 'User password hash is missing');
+    assert.equal(error.status, undefined);
+    return true;
+  });
+  assert.equal(calls.some(([name]) => name === 'compare'), false);
 });

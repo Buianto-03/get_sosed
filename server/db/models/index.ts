@@ -11,6 +11,7 @@ import createTags = require('./tags');
 import createUser = require('./user');
 import createUserPhoto = require('./userphoto');
 import createUserProfile = require('./userprofile');
+import databaseConfigs = require('../../config/database.js');
 
 interface DatabaseConfig extends Sequelize.Options {
   use_env_variable?: string;
@@ -20,7 +21,7 @@ interface DatabaseConfig extends Sequelize.Options {
 }
 
 const env = process.env.NODE_ENV || 'development';
-const config: DatabaseConfig = require('../../config/database.js')[env];
+const config = (databaseConfigs as Record<string, DatabaseConfig>)[env];
 const sequelize = config.use_env_variable
   ? new Sequelize.Sequelize(process.env[config.use_env_variable]!, config)
   : new Sequelize.Sequelize(

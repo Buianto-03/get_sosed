@@ -1,6 +1,5 @@
 import type { Transaction } from 'sequelize';
 import { UniqueConstraintError } from 'sequelize';
-import bcrypt = require('bcrypt');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
@@ -12,9 +11,9 @@ import PhotoStorage = require('./photoStorage');
 import FileChangeSet = require('./fileChangeSet');
 
 interface SignupInput {
-  name: unknown;
-  email: unknown;
-  password: unknown;
+  name?: unknown;
+  email?: unknown;
+  password?: unknown;
   gender?: unknown;
   consent?: unknown;
 }
@@ -127,7 +126,7 @@ class SignupService {
     const { name, email, password, gender } = this.parseSignup(body);
     await this.ensureEmailAvailable(email);
     const image = await this.preparePhoto(file);
-    const hashpass = await bcrypt.hash(password, 10);
+    const hashpass = await this.passwordService.hashPassword(password);
     const files = new FileChangeSet(this.photoStorage, {
       rollback: 'Cannot remove signup photo after rollback:',
     });

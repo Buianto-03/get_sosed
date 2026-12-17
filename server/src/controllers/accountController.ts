@@ -1,5 +1,5 @@
-import type { Request } from 'express';
 import type { AuthResponse } from '../types/auth';
+import type { ApiRequest } from '../types/http';
 import asyncHandler = require('../utils/asyncHandler');
 
 import AccountService = require('../service/accountService');
@@ -18,7 +18,7 @@ class AccountController {
   // refresh, which must already carry the new cookie, or it would be revoked
   // and clear that cookie.
   changePassword = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       const userId = res.locals.user.id;
       const { user, tokenVersion } = await this.accountService.changePassword(
         userId,
@@ -44,7 +44,7 @@ class AccountController {
   );
 
   deleteAccount = asyncHandler(
-    async (req: Request, res: AuthResponse) => {
+    async (req: ApiRequest, res: AuthResponse) => {
       await this.accountService.deleteAccount(
         res.locals.user.id,
         req.body?.password,
