@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const sequelize = require('sequelize');
+const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils.cjs');
 const { UniqueConstraintError } = sequelize;
 
 function loadService(name, dependencies) {
@@ -63,7 +64,7 @@ function setup(options = {}) {
         events.push('remove');
         assert.equal(name, './public/images/users/user-8/user-8.webp');
         assert.equal(args.force, true);
-        assert.equal(args.recursive, undefined);
+        assert.equal(args.recursive, false);
         if (options.cleanupError) {
           throw options.cleanupError;
         }
@@ -162,6 +163,9 @@ function setup(options = {}) {
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
       }
+      if (name === './fileChangeSet') {
+        return loadFileChangeSet(sandbox.console);
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },
@@ -184,6 +188,7 @@ function setup(options = {}) {
   };
   const service = new sandbox.module.exports(
     models.sequelize, models.User, models.UserProfile, ownUserService, passwordService, emailAuthService,
+    new ImageProcessor(dependencies.sharp), new PhotoStorage(dependencies['fs/promises']),
   );
   return {
     verifications,

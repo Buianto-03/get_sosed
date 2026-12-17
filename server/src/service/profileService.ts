@@ -1,11 +1,11 @@
 import type { Attributes, Transaction } from 'sequelize';
-import { randomUUID } from 'crypto';
-import fs = require('fs/promises');
-import sharp = require('sharp');
 
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 import OwnUserService = require('./ownUserService');
+import ImageProcessor = require('./imageProcessor');
+import PhotoStorage = require('./photoStorage');
+import FileChangeSet = require('./fileChangeSet');
 
 const invalid = () =>
   new AppError(400, 'INVALID_PROFILE_DATA', 'Invalid profile data');
@@ -16,6 +16,8 @@ class ProfileService {
     private readonly user: typeof db.User,
     private readonly userProfile: typeof db.UserProfile,
     private readonly ownUserService: OwnUserService,
+    private readonly imageProcessor: ImageProcessor,
+    private readonly photoStorage: PhotoStorage,
   ) {}
 
   parseProfile(body: Record<string, unknown>) {
@@ -105,7 +107,7 @@ class ProfileService {
       throw invalid();
     }
     try {
-      return await sharp(file.buffer).webp().toBuffer();
+      return await this.imageProcessor.toWebp(file.buffer);
     } catch {
       throw invalid();
     }
@@ -140,49 +142,6 @@ class ProfileService {
     return user;
   }
 
-  createPhotoPaths(id: number) {
-    const directory = `./public/images/users/user-${id}`;
-    const fileName = `${randomUUID()}.webp`;
-    return {
-      directory,
-      filePath: `${directory}/${fileName}`,
-      url: `/images/users/user-${id}/${fileName}`,
-    };
-  }
-
-  async writePhoto(
-    { directory, filePath }: { directory: string; filePath: string },
-    image: Buffer,
-  ) {
-    await fs.mkdir(directory, { recursive: true });
-    await fs.writeFile(filePath, image);
-  }
-
-  async removePreviousPhoto(id: number, photoUrl: string | null | undefined) {
-    if (
-      !photoUrl ||
-      !new RegExp(`^/images/users/user-${id}/[^/]+\\.webp$`).test(photoUrl)
-    ) {
-      return;
-    }
-    try {
-      await fs.rm(`./public${photoUrl}`, { force: true });
-    } catch (error) {
-      console.error('Cannot remove previous profile photo:', error);
-    }
-  }
-
-  async removeCreatedPhoto(filePath: string | undefined) {
-    if (!filePath) {
-      return;
-    }
-    try {
-      await fs.rm(filePath, { force: true });
-    } catch (error) {
-      console.error('Cannot remove profile photo after rollback:', error);
-    }
-  }
-
   async editProfile(
     id: number,
     body: Record<string, unknown>,
@@ -191,10 +150,13 @@ class ProfileService {
     const { name, ...profileValues } = this.parseProfile(body);
     const removePhoto = body.removePhoto === 'true';
     const image = await this.preparePhoto(file, removePhoto);
-    let createdFile: string | undefined;
-    let previousPhoto: string | null | undefined;
+    const files = new FileChangeSet(this.photoStorage, {
+      rollback: 'Cannot remove profile photo after rollback:',
+      commit: 'Cannot remove previous profile photo:',
+    });
+    let updated;
     try {
-      const updated = await this.sequelize.transaction(async (transaction) => {
+      updated = await this.sequelize.transaction(async (transaction) => {
         const user = await this.getUserForUpdate(id, transaction);
 
         if (name !== undefined) {
@@ -203,26 +165,35 @@ class ProfileService {
 
         const profile = await this.getOrCreateProfile(id, transaction);
         if (image || removePhoto) {
-          previousPhoto = profile.photo;
+          const previousFile = this.photoStorage.userPhotoFilePath(
+            id,
+            profile.photo,
+          );
+          if (previousFile) {
+            files.removeAfterCommit(previousFile);
+          }
         }
 
         if (image) {
-          const photo = this.createPhotoPaths(id);
-          createdFile = photo.filePath;
-          await this.writePhoto(photo, image);
-          profileValues.photo = photo.url;
+          const stored = await this.photoStorage.writeUserPhoto(
+            id,
+            image,
+            undefined,
+            (filePath) => files.trackCreated(filePath),
+          );
+          profileValues.photo = stored.url;
         } else if (removePhoto) {
           profileValues.photo = null;
         }
         await profile.update(profileValues, { transaction });
         return this.getProfileUser(id, transaction);
       });
-      await this.removePreviousPhoto(id, previousPhoto);
-      return updated;
     } catch (error) {
-      await this.removeCreatedPhoto(createdFile);
+      await files.rollback();
       throw error;
     }
+    await files.commit();
+    return updated;
   }
 }
 

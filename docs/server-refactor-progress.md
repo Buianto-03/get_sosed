@@ -2,6 +2,31 @@
 
 План: `docs/server-refactor-plan.md` (согласован 2026-12-16).
 
+## 2026-12-16 — этап 4 (изображения и файлы)
+
+Branch: `refactor/server-files` — стек поверх `refactor/server-validation` (PR #5–#7 ещё открыты).
+Последний код-коммит `c0279e3`; запушено, PR #8 в `refactor/server-validation`.
+Исполнитель — main session (Sonnet), ревью — `reviewer` (Opus).
+
+### Done
+- 4.1 `17548b6` — `ImageProcessor`, `PhotoStorage`, `FileChangeSet`, `ListingPhotoService`, `tests/files.test.js`.
+- 4.2 `c0279e3` — сервисы и `container.ts` на новых адаптерах; `ARCH.md` «File Operations» и исключение для `FileChangeSet` в «Dependencies and Structure».
+- Отклонения от плана: `writeListingPhoto`/`writeUserPhoto` принимают `beforeWrite` (имя файла рождается в хранилище, а учесть путь надо до записи); `FileChangeSet.trackCreated` пропускает пути внутри уже учтённого каталога (один `rm` и одна строка лога при откате публикации, как раньше), сообщения в нём необязательны; тесты используют настоящие `PhotoStorage`/`ImageProcessor` поверх фейковых `fs`/`sharp` (сохранены точные проверки путей и порядка).
+- Изменённые ожидания в тестах: `mkdir` перед каждым фото объявления (`redesign-write.test.js`), `recursive: false` при удалении файла (`signup.test.js`).
+
+### Checks
+- `npm run typecheck` — OK; `npm test` — 241 pass / 0 fail; кейсов `test(` — 241 (было 235).
+- `grep -rn "sharp\|fs/promises" src/service` — только `imageProcessor.ts`, `photoStorage.ts`.
+- Ручная на временной БД `sosed_stage4_scratch` (удалена после прогона), HTTP против сборки: регистрация с фото; публикация с 3 фото; правка −1/+2 (старый файл удалён, БД совпадает с диском); смена, удаление и повторная загрузка аватара (остаётся только новый файл); удаление объявления и аккаунта (каталоги удалены). Прогон — до правок по ревью, они не меняют поведение.
+- Ревью: блокеров и high нет; замечания исправлены.
+
+### Not run
+- Те же сценарии через UI клиента.
+
+### Remaining
+- [x] PR этапа 4 — #8 (база — ветка этапа 3).
+- [ ] Этап 5: `PublishListingService` получает и `PhotoStorage` (нужен для `listingDirectory`), в сигнатуре из п. 5.3 плана его нет.
+
 ## 2026-12-16 — этап 3 (слой валидации входа)
 
 Branch: `refactor/server-validation` — стек поверх `refactor/server-error-handling` (PR #5 и #6 ещё открыты).
@@ -26,8 +51,8 @@ Branch: `refactor/server-validation` — стек поверх `refactor/server-
 - `/users/:id/summary` и `POST`/`DELETE /likes` вживую (нужен токен) — покрыты тестами контроллеров.
 
 ### Remaining
-- [ ] PR этапа 3 (после или поверх #6).
-- [ ] Этап 4. Изображения и файлы.
+- [x] PR этапа 3 — #7.
+- [x] Этап 4. Изображения и файлы — см. запись выше.
 - [ ] Nit ревью (не исправлялись): `publishListingService` импортирует `invalid` из `validation/listingInput`; `requireListingId` повторён в двух контроллерах.
 
 ## 2026-12-16 — этап 2 (единая обработка ошибок HTTP)
@@ -108,7 +133,7 @@ Branch: `dev` at `a89d640`; uncommitted: только этот журнал. К�
 - [x] Этап 1. Composition root и экспорт классов (`refactor/server-composition-root`, `backend` Opus) — см. запись выше.
 - [x] Этап 2. Единая обработка ошибок HTTP — см. запись выше.
 - [x] Этап 3. Слой валидации входа — см. запись выше.
-- [ ] Этап 4. Изображения и файлы.
+- [x] Этап 4. Изображения и файлы — см. запись выше.
 - [ ] Этап 5. Объявления: репозиторий, фильтры, политика доступа.
 - [ ] Этап 6. WebSocket: разборка `connection.ts`.
 - [ ] Этап 7. Документация и финальная проверка.

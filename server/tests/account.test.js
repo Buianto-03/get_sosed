@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadErrorUtil } = require('./errorUtils.cjs');
 const { Op } = require('sequelize');
+const { loadFileChangeSet, PhotoStorage } = require('./fileUtils.cjs');
 const AppError = require('../build/src/utils/appError');
 
 function load(file, dependencies, logs = []) {
@@ -18,6 +19,9 @@ function load(file, dependencies, logs = []) {
       }
       if (name === '../utils/appError') {
         return require('../build/src/utils/appError');
+      }
+      if (name === './fileChangeSet') {
+        return loadFileChangeSet(sandbox.console);
       }
       if (name === '../validation/ids') {
         return require('../build/src/validation/ids');
@@ -135,9 +139,9 @@ function createEnv({ password = 'oldpassword1', failAt, listings = [{ id: 11 }, 
   const service = new exported(
     sequelize, models.user, models.userProfile, models.userPhoto, models.listing,
     models.listingPhoto, models.listingTags, models.location, models.like, models.chat,
-    models.emailToken, ownUserService, passwordService, sessionService, fileSystem,
+    models.emailToken, ownUserService, passwordService, sessionService, new PhotoStorage(fileSystem),
   );
-  return { service, events, logs, revocations, removed, userRow, transaction };
+  return { service, events, logs, revocations, removed, userRow, transaction, fileSystem };
 }
 
 async function rejectsWith(promise, status, code) {
@@ -229,7 +233,7 @@ test('account deletion keeps files and sessions when the transaction rolls back 
 test('file removal failures after commit are logged and do not fail the deletion', async () => {
   const env = createEnv({ listings: [] });
   const failure = new Error('EACCES');
-  env.service.fileSystem.rm = async () => { throw failure; };
+  env.fileSystem.rm = async () => { throw failure; };
   await env.service.deleteAccount(7, 'oldpassword1');
   assert.deepEqual(env.logs, [['Cannot remove account files:', failure]]);
   assert.deepEqual(env.revocations, [[7, null]]);
@@ -389,7 +393,6 @@ test('PATCH /users/:userId returns the own DTO with role and emailVerifiedAt', a
   };
   const ownUserService = new (load('../build/src/service/ownUserService.js', {}))(user, userProfile, role);
   const profileService = new (load('../build/src/service/profileService.js', {
-    crypto: {}, 'fs/promises': {}, sharp: {},
   }))({ transaction: async (callback) => callback(transaction) }, user, userProfile, ownUserService);
   const exported = load('../build/src/controllers/userController.js', {});
   const controller = new exported({}, profileService);

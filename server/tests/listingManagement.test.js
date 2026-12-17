@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
+const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils.cjs');
+const ListingPhotoService = require('../build/src/service/listingPhotoService');
 
 // Values built inside vm contexts have foreign prototypes, so compare as JSON.
 const eq = (actual, expected) =>
@@ -33,6 +35,9 @@ function load(file, dependencies, logs = []) {
       if (name === '../validation/listingInput') {
         return require('../build/src/validation/listingInput');
       }
+      if (name === './fileChangeSet') {
+        return loadFileChangeSet(sandbox.console);
+      }
       assert.ok(name in dependencies, name);
       return dependencies[name];
     },
@@ -55,6 +60,7 @@ function setup(options = {}) {
   const logs = [];
   const removed = [];
   const written = [];
+  const committedAtRemove = [];
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   const state = {
     listing: options.deleted ? null : { id: 5, userId: 7, status: 'active' },
@@ -96,6 +102,7 @@ function setup(options = {}) {
   const listingPhoto = {
     findAll: async () => state.photos,
     destroy: async (query) => events.push(['photos destroyed', query.where.id]),
+    create: async () => {},
   };
   const listingTags = {
     destroy: async () => events.push(['tags cleared']),
@@ -106,37 +113,45 @@ function setup(options = {}) {
     destroy: async () => events.push(['destroy location']),
     create: async () => events.push(['location created']),
   };
+  const photoStorage = new PhotoStorage(
+    {
+      mkdir: async () => {},
+      writeFile: async (filePath) => {
+        written.push(filePath);
+        if (options.writeFails && written.length === options.writeFails) {
+          throw new Error('disk full');
+        }
+      },
+      rm: async (filePath) => {
+        committedAtRemove.push(events.at(-1) === 'commit');
+        removed.push(filePath);
+      },
+    },
+    () => `new-${written.length}`,
+  );
+  const listingPhotoService = new ListingPhotoService(
+    listingPhoto,
+    photoStorage,
+    new ImageProcessor(() => ({ webp: () => ({ toBuffer: async () => Buffer.from('i') }) })),
+  );
   const publish = load('../build/src/service/publishListingService.js', {
-    crypto: require('node:crypto'),
-    'fs/promises': {},
-    sharp: () => ({ webp: () => ({ toBuffer: async () => Buffer.from('i') }) }),
     sequelize: require('sequelize'),
   });
   const publishService = new publish(
-    sequelize, listing, location, {}, listingTags, listingPhoto,
-    { getReadIncludes: () => [] },
+    sequelize, listing, location, {}, listingTags, listingPhotoService,
+    photoStorage, { getReadIncludes: () => [] },
   );
   publishService.validateTagIds = async () => {};
   publishService.getPublishedListing = async (id) => ({ id, photos: [] });
-  publishService.saveListingPhotos = async (id, images, dir, tx, created) => {
-    for (let index = 0; index < images.length; index += 1) {
-      const filePath = `${dir}/new-${written.length}.webp`;
-      created.push(filePath);
-      written.push(filePath);
-      if (options.writeFails && written.length === options.writeFails) {
-        throw new Error('disk full');
-      }
-    }
-  };
   const exported = load('../build/src/service/listingManagementService.js', {}, logs);
   const verified = { value: options.verified ?? true };
   const service = new exported(
     sequelize, listing, location, listingTags, listingPhoto,
     like, user, {}, publishService,
     { isEmailVerified: async () => verified.value },
-    { rm: async (filePath) => removed.push(filePath) },
+    listingPhotoService, photoStorage,
   );
-  return { service, events, logs, removed, written, state, verified };
+  return { service, events, logs, removed, written, committedAtRemove, state, verified };
 }
 
 const rejectsWith = (promise, status, code) =>
@@ -212,15 +227,9 @@ test('photo count after removePhotoIds must stay between 1 and 10', async () => 
 
 test('removed photo files are deleted only after commit', async () => {
   const env = setup();
-  const original = env.service.removeFiles.bind(env.service);
-  let committedWhenRemoved = false;
-  env.service.removeFiles = async (paths) => {
-    committedWhenRemoved = env.events.at(-1) === 'commit';
-    return original(paths);
-  };
   const result = await env.service.updateListing(5, 7, { ...fields, removePhotoIds: '[1]' }, [file]);
   assert.equal(result.id, 5);
-  assert.equal(committedWhenRemoved, true);
+  eq(env.committedAtRemove, [true]);
   eq(env.removed, ['./public/images/listings/listing-5/p1.webp']);
   eq(env.state.tagBatches[0].map(({ tagId }) => tagId), [1]);
 });
