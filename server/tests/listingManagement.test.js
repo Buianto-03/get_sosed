@@ -5,8 +5,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { loadErrorUtil } = require('./errorUtils.cjs');
 const AppError = require('../build/src/utils/appError');
+const { Op } = require('sequelize');
 const { loadFileChangeSet, PhotoStorage, ImageProcessor } = require('./fileUtils.cjs');
 const ListingPhotoService = require('../build/src/service/listingPhotoService');
+const RoleService = require('../build/src/service/roleService');
+const ListingAccessPolicy = require('../build/src/service/listingAccessPolicy');
+const ListingRepository = require('../build/src/repositories/listingRepository');
 
 // Values built inside vm contexts have foreign prototypes, so compare as JSON.
 const eq = (actual, expected) =>
@@ -34,6 +38,9 @@ function load(file, dependencies, logs = []) {
       }
       if (name === '../validation/listingInput') {
         return require('../build/src/validation/listingInput');
+      }
+      if (name === './listingFilters') {
+        return require('../build/src/service/listingFilters');
       }
       if (name === './fileChangeSet') {
         return loadFileChangeSet(sandbox.console);
@@ -134,24 +141,23 @@ function setup(options = {}) {
     photoStorage,
     new ImageProcessor(() => ({ webp: () => ({ toBuffer: async () => Buffer.from('i') }) })),
   );
-  const publish = load('../build/src/service/publishListingService.js', {
-    sequelize: require('sequelize'),
-  });
-  const publishService = new publish(
-    sequelize, listing, location, {}, listingTags, listingPhotoService,
-    photoStorage, { getReadIncludes: () => [] },
-  );
-  publishService.validateTagIds = async () => {};
-  publishService.getPublishedListing = async (id) => ({ id, photos: [] });
+  // Every requested tag exists unless the test asks for unknown ones.
+  const tags = {
+    findAll: async (query) => {
+      assert.equal(query.transaction, transaction);
+      return options.unknownTags ? [] : query.where.id[Op.in].map((id) => ({ id }));
+    },
+  };
+  const listingRepository = new ListingRepository(listing, location, tags, user, like, listingPhoto);
   const exported = load('../build/src/service/listingManagementService.js', {}, logs);
   const verified = { value: options.verified ?? true };
+  const roleService = new RoleService(user, {});
   const service = new exported(
-    sequelize, listing, location, listingTags, listingPhoto,
-    like, user, {}, publishService,
-    { isEmailVerified: async () => verified.value },
-    listingPhotoService, photoStorage,
+    sequelize, listingRepository, location, listingTags, listingPhoto,
+    like, listingPhotoService, photoStorage,
+    new ListingAccessPolicy(roleService, { isEmailVerified: async () => verified.value }),
   );
-  return { service, events, logs, removed, written, committedAtRemove, state, verified };
+  return { service, roleService, listing, events, logs, removed, written, committedAtRemove, state, verified };
 }
 
 const rejectsWith = (promise, status, code) =>
@@ -173,8 +179,8 @@ test('admin role comes from the database and lets an admin archive and delete ot
   await env.service.deleteListing(5, 1);
   assert.ok(env.events.some((e) => e[0] === 'destroy'));
   eq(env.removed, ['./public/images/listings/listing-5']);
-  assert.equal(await env.service.isAdmin(7), false);
-  assert.equal(await env.service.isAdmin(1), true);
+  assert.equal(await env.roleService.isAdmin(7), false);
+  assert.equal(await env.roleService.isAdmin(1), true);
 });
 
 test('missing listings return 404 and invalid status returns 400', async () => {
@@ -191,7 +197,7 @@ test('delete winning the row lock makes a concurrent edit return 404 and rolls b
   const original = env.state.listing;
   let calls = 0;
   // The edit passes the unlocked pre-check, then the row is gone when it takes the lock.
-  env.service.listing.findByPk = async () => {
+  env.listing.findByPk = async () => {
     calls += 1;
     return calls === 1 ? original : null;
   };
@@ -209,6 +215,18 @@ test('owner reactivation needs a verified email while archiving does not', async
   eq(await env.service.updateStatus(5, 7, 'active'), { id: 5, status: 'active' });
   env.verified.value = false;
   eq(await env.service.updateStatus(5, 1, 'active'), { id: 5, status: 'active' });
+});
+
+test('editing with an unknown tag id returns 400 and writes nothing', async () => {
+  const env = setup({ unknownTags: true });
+  await rejectsWith(
+    env.service.updateListing(5, 7, { ...fields, tagIds: '[1]' }, [file]),
+    400,
+    'INVALID_LISTING_DATA',
+  );
+  eq(env.events, ['rollback']);
+  eq(env.written, []);
+  eq(env.removed, []);
 });
 
 test('photo count after removePhotoIds must stay between 1 and 10', async () => {
@@ -323,7 +341,7 @@ test('public reads filter active listings while reading by id, mine and liked ha
   const exported = load('../build/src/service/listingService.js', {
     sequelize: require('sequelize'),
   });
-  const service = new exported(model, {}, {}, {}, like, {}, {});
+  const service = new exported(new ListingRepository(model, {}, {}, {}, like, {}));
   await service.getFilteredListingsPage({}, {});
   await service.getFreshListings({});
   await service.getTopListingsByLikes();

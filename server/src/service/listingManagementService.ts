@@ -3,8 +3,8 @@ import type { Transaction } from 'sequelize';
 import db = require('../../db/models');
 import AppError = require('../utils/appError');
 import listingInput = require('../validation/listingInput');
-import PublishListingService = require('./publishListingService');
-import OwnUserService = require('./ownUserService');
+import ListingRepository = require('../repositories/listingRepository');
+import ListingAccessPolicy = require('./listingAccessPolicy');
 import ListingPhotoService = require('./listingPhotoService');
 import PhotoStorage = require('./photoStorage');
 import FileChangeSet = require('./fileChangeSet');
@@ -14,41 +14,24 @@ const STATUSES = ['active', 'archived'];
 
 const invalid = (message: string) =>
   new AppError(400, 'INVALID_LISTING_DATA', message);
-const forbidden = () => new AppError(403, 'FORBIDDEN', 'Access denied');
 const notFound = () =>
   new AppError(404, 'LISTING_NOT_FOUND', 'Listing not found');
 
 class ListingManagementService {
   constructor(
     private readonly sequelize: typeof db.sequelize,
-    private readonly listing: typeof db.Listing,
+    private readonly listingRepository: ListingRepository,
     private readonly location: typeof db.Location,
     private readonly listingTags: typeof db.ListingTags,
     private readonly listingPhoto: typeof db.ListingPhoto,
     private readonly like: typeof db.Like,
-    private readonly user: typeof db.User,
-    private readonly role: typeof db.Role,
-    private readonly publishListingService: PublishListingService,
-    private readonly ownUserService: Pick<OwnUserService, 'isEmailVerified'>,
     private readonly listingPhotoService: ListingPhotoService,
     private readonly photoStorage: PhotoStorage,
+    private readonly listingAccessPolicy: ListingAccessPolicy,
   ) {}
 
-  // The role is always read from the database, never from the token.
-  async isAdmin(userId: number, transaction?: Transaction) {
-    const found = await this.user.findByPk(userId, {
-      attributes: ['id'],
-      include: [{ model: this.role, attributes: ['name'] }],
-      transaction,
-    });
-    return found?.Role?.name === 'Admin';
-  }
-
   async lockListing(listingId: number, transaction: Transaction) {
-    const found = await this.listing.findByPk(listingId, {
-      transaction,
-      lock: transaction.LOCK.UPDATE,
-    });
+    const found = await this.listingRepository.lockById(listingId, transaction);
     if (!found) {
       throw notFound();
     }
@@ -61,15 +44,11 @@ class ListingManagementService {
     body: Record<string, unknown>,
     files: Express.Multer.File[] | undefined,
   ) {
-    const existing = await this.listing.findByPk(listingId, {
-      attributes: ['id', 'userId'],
-    });
+    const existing = await this.listingRepository.findOwnerById(listingId);
     if (!existing) {
       throw notFound();
     }
-    if (existing.userId !== actorId) {
-      throw forbidden();
-    }
+    this.listingAccessPolicy.assertOwner(existing, actorId);
 
     const values = parseListingInput(body);
     const removeIds = parseRemovePhotoIds(body.removePhotoIds);
@@ -85,13 +64,14 @@ class ListingManagementService {
     try {
       result = await this.sequelize.transaction(async (transaction) => {
         const row = await this.lockListing(listingId, transaction);
-        if (row.userId !== actorId) {
-          throw forbidden();
-        }
-        await this.publishListingService.validateTagIds(
+        this.listingAccessPolicy.assertOwner(row, actorId);
+        const tagCount = await this.listingRepository.countExistingTags(
           values.tagIds,
           transaction,
         );
+        if (tagCount !== values.tagIds.length) {
+          throw invalid('Unknown tag ID');
+        }
         const photos = await this.listingPhoto.findAll({
           where: { listingId },
           transaction,
@@ -154,10 +134,7 @@ class ListingManagementService {
             changes,
           );
         }
-        return this.publishListingService.getPublishedListing(
-          listingId,
-          transaction,
-        );
+        return this.listingRepository.findReadById(listingId, transaction);
       });
     } catch (error) {
       await changes.rollback();
@@ -174,21 +151,12 @@ class ListingManagementService {
     const nextStatus = status as 'active' | 'archived';
     return this.sequelize.transaction(async (transaction) => {
       const row = await this.lockListing(listingId, transaction);
-      const isOwner = row.userId === actorId;
-      if (!isOwner && !(await this.isAdmin(actorId, transaction))) {
-        throw forbidden();
-      }
-      if (
-        isOwner &&
-        nextStatus === 'active' &&
-        !(await this.ownUserService.isEmailVerified(actorId))
-      ) {
-        throw new AppError(
-          403,
-          'EMAIL_NOT_VERIFIED',
-          'Email is not verified',
-        );
-      }
+      await this.listingAccessPolicy.assertCanSetStatus(
+        row,
+        actorId,
+        nextStatus,
+        transaction,
+      );
       await row.update({ status: nextStatus }, { transaction });
       return { id: row.id, status: nextStatus };
     });
@@ -197,12 +165,11 @@ class ListingManagementService {
   async deleteListing(listingId: number, actorId: number) {
     await this.sequelize.transaction(async (transaction) => {
       const row = await this.lockListing(listingId, transaction);
-      if (
-        row.userId !== actorId &&
-        !(await this.isAdmin(actorId, transaction))
-      ) {
-        throw forbidden();
-      }
+      await this.listingAccessPolicy.assertOwnerOrAdmin(
+        row,
+        actorId,
+        transaction,
+      );
       const where = { listingId };
       await this.like.destroy({ where, transaction });
       await this.listingTags.destroy({ where, transaction });

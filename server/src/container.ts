@@ -7,6 +7,7 @@ import sharp = require('sharp');
 import db = require('../db/models');
 import type { AppConfig } from './types/config';
 import createTokenGenerator = require('./utils/generateTokens');
+import ListingRepository = require('./repositories/listingRepository');
 
 import AccountService = require('./service/accountService');
 import ChatService = require('./service/chatService');
@@ -17,6 +18,7 @@ import ImageProcessor = require('./service/imageProcessor');
 import ListingPhotoService = require('./service/listingPhotoService');
 import PhotoStorage = require('./service/photoStorage');
 import LikeService = require('./service/likeService');
+import ListingAccessPolicy = require('./service/listingAccessPolicy');
 import ListingManagementService = require('./service/listingManagementService');
 import ListingService = require('./service/listingService');
 import LoginService = require('./service/loginService');
@@ -25,6 +27,7 @@ import OwnUserService = require('./service/ownUserService');
 import PasswordService = require('./service/passwordService');
 import ProfileService = require('./service/profileService');
 import PublishListingService = require('./service/publishListingService');
+import RoleService = require('./service/roleService');
 import SessionService = require('./service/sessionService');
 import SignupService = require('./service/signupService');
 import UserService = require('./service/userService');
@@ -145,38 +148,38 @@ function createContainer(config: AppConfig) {
   );
   const userService = new UserService(User, UserProfile, Chat);
   const likeService = new LikeService(Like, User, UserProfile, Listing);
-  const listingService = new ListingService(
+  const listingRepository = new ListingRepository(
     Listing,
     Location,
     Tags,
     User,
     Like,
     ListingPhoto,
-    ListingTags,
   );
+  const listingService = new ListingService(listingRepository);
   const publishListingService = new PublishListingService(
     sequelize,
-    Listing,
+    listingRepository,
     Location,
-    Tags,
     ListingTags,
     listingPhotoService,
     photoStorage,
-    listingService,
+  );
+  const roleService = new RoleService(User, Role);
+  const listingAccessPolicy = new ListingAccessPolicy(
+    roleService,
+    ownUserService,
   );
   const listingManagementService = new ListingManagementService(
     sequelize,
-    Listing,
+    listingRepository,
     Location,
     ListingTags,
     ListingPhoto,
     Like,
-    User,
-    Role,
-    publishListingService,
-    ownUserService,
     listingPhotoService,
     photoStorage,
+    listingAccessPolicy,
   );
   const chatService = new ChatService(Chat, User, UserProfile);
   const healthService = new HealthService(sequelize);

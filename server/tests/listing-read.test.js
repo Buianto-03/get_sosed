@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const Sequelize = require('sequelize');
+const ListingRepository = require('../build/src/repositories/listingRepository');
 
 function loadModule(file, logger = console) {
   const filename = path.resolve(__dirname, file);
@@ -34,10 +35,10 @@ function createService(logger = console) {
   }
   for (const model of Object.values(models)) model.associate?.(models);
   const ListingService = loadModule('../build/src/service/listingService.js', logger);
-  const service = new ListingService(
+  const service = new ListingService(new ListingRepository(
     models.Listing, models.Location, models.Tags, models.User, models.Like,
-    models.ListingPhoto, models.ListingTags,
-  );
+    models.ListingPhoto,
+  ));
   return { service, sequelize, models, ListingService };
 }
 
@@ -82,7 +83,9 @@ test('top listings use the injected model and preserve the result, fields and ra
   const tags = {};
   const user = {};
   const listingPhoto = {};
-  const isolated = new ListingService(listing, location, tags, user, {}, listingPhoto, {});
+  const isolated = new ListingService(
+    new ListingRepository(listing, location, tags, user, {}, listingPhoto),
+  );
   assert.equal(await isolated.getTopListingsByLikes(), rows);
   assert.equal(query.limit, 4);
   assert.deepEqual(Array.from(query.attributes.slice(0, -1)), [

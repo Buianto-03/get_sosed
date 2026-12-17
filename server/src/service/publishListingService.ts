@@ -1,8 +1,7 @@
 import type { Transaction } from 'sequelize';
-import { Op } from 'sequelize';
 
 import db = require('../../db/models');
-import ListingService = require('./listingService');
+import ListingRepository = require('../repositories/listingRepository');
 import ListingPhotoService = require('./listingPhotoService');
 import PhotoStorage = require('./photoStorage');
 import FileChangeSet = require('./fileChangeSet');
@@ -15,24 +14,12 @@ type ListingValues = ReturnType<typeof parseListingInput>;
 class PublishListingService {
   constructor(
     private readonly sequelize: typeof db.sequelize,
-    private readonly listing: typeof db.Listing,
+    private readonly listingRepository: ListingRepository,
     private readonly location: typeof db.Location,
-    private readonly tags: typeof db.Tags,
     private readonly listingTags: typeof db.ListingTags,
     private readonly listingPhotoService: ListingPhotoService,
     private readonly photoStorage: PhotoStorage,
-    private readonly listingService: ListingService,
   ) {}
-
-  async validateTagIds(tagIds: number[], transaction: Transaction) {
-    const tags = await this.tags.findAll({
-      where: { id: { [Op.in]: tagIds } },
-      transaction,
-    });
-    if (tags.length !== tagIds.length) {
-      throw invalid('Unknown tag ID');
-    }
-  }
 
   async createListingWithRelations(
     values: ListingValues,
@@ -41,9 +28,9 @@ class PublishListingService {
   ) {
     const { city, address, district, metro, coordinates, tagIds, ...fields } =
       values;
-    const listing = await this.listing.create(
+    const listing = await this.listingRepository.create(
       { ...fields, userId },
-      { transaction },
+      transaction,
     );
     await this.location.create(
       { city, address, district, metro, coordinates, listingId: listing.id },
@@ -56,13 +43,6 @@ class PublishListingService {
       );
     }
     return listing;
-  }
-
-  getPublishedListing(listingId: number, transaction: Transaction) {
-    return this.listing.findByPk(listingId, {
-      include: this.listingService.getReadIncludes(),
-      transaction,
-    });
   }
 
   async publishListing(
@@ -79,7 +59,13 @@ class PublishListingService {
     });
     try {
       return await this.sequelize.transaction(async (transaction) => {
-        await this.validateTagIds(values.tagIds, transaction);
+        const tagCount = await this.listingRepository.countExistingTags(
+          values.tagIds,
+          transaction,
+        );
+        if (tagCount !== values.tagIds.length) {
+          throw invalid('Unknown tag ID');
+        }
         const listing = await this.createListingWithRelations(
           values,
           userId,
@@ -95,7 +81,7 @@ class PublishListingService {
           transaction,
           changes,
         );
-        return this.getPublishedListing(listing.id, transaction);
+        return this.listingRepository.findReadById(listing.id, transaction);
       });
     } catch (error) {
       await changes.rollback();
